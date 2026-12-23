@@ -43,9 +43,9 @@ test "refuses events that name nothing real" {
 
 test "an exercise made for the learner appears with its concept" {
     let made = bloodletter.lessons.exercises()[0].clone()
-    made.id = "borrow-x1"
+    made.id = "functions-x1"
     let c = course(bloodletter.core.Progress.new(), [made], DAY)
     let found: u64 = 0
-    for s in c.subjects { for v in s.concepts { if v.exercises.any({ x => x.id == "borrow-x1" }) { found += 1 } } }
+    for s in c.subjects { for v in s.concepts { if v.exercises.any({ x => x.id == "functions-x1" }) { found += 1 } } }
     assert found == 1
 }

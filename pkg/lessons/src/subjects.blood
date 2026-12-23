@@ -13,11 +13,74 @@ pub struct Subject {
 pub fn subjects() -> Vec<Subject> {
     [
         Subject {
+            id: "basics"
+            name: "First steps"
+            about: "Functions, numbers, choices, loops and text."
+            concepts: basics()
+            exercises: basics_exercises()
+        },
+        Subject {
+            id: "data"
+            name: "Shaping data"
+            about: "Structs, enums, matching, and values that may be missing."
+            concepts: data()
+            exercises: data_exercises()
+        },
+        Subject {
             id: "ownership"
             name: "Ownership"
             about: "Who may read, change and keep a value."
             concepts: ownership()
             exercises: ownership_exercises()
+        },
+        Subject {
+            id: "collections"
+            name: "Lists, maps and text"
+            about: "Keeping many things, finding them again and putting them in order."
+            concepts: collections()
+            exercises: collections_exercises()
+        },
+        Subject {
+            id: "failures"
+            name: "When things go wrong"
+            about: "Saying what can fail, passing it on and dealing with it."
+            concepts: failures()
+            exercises: failures_exercises()
+        },
+        Subject {
+            id: "services"
+            name: "The outside world"
+            about: "How code asks for a clock, a disk or a network, and how a test swaps them."
+            concepts: services()
+            exercises: services_exercises()
+        },
+        Subject {
+            id: "generics"
+            name: "Code for many types"
+            about: "Generic functions, and promises that types can make."
+            concepts: generics()
+            exercises: generics_exercises()
+        },
+        Subject {
+            id: "checking"
+            name: "Checking your work"
+            about: "Tests, rules for callers and limits on memory."
+            concepts: checking()
+            exercises: checking_exercises()
+        },
+        Subject {
+            id: "concurrency"
+            name: "Many things at once"
+            about: "Tasks that run side by side and can't get lost."
+            concepts: concurrency()
+            exercises: concurrency_exercises()
+        },
+        Subject {
+            id: "bytes"
+            name: "Bytes"
+            about: "Slices, and reading data that others made."
+            concepts: bytes()
+            exercises: bytes_exercises()
         },
     ]
 }

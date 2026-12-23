@@ -1,0 +1,149 @@
+namespace bloodletter.lessons
+
+/// Doing several things at once.
+pub fn concurrency() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "side-by-side"
+            name: "Two things at once"
+            idea: "`let (a, b) = all { load(x), load(y) }` runs both at the same time and goes on when both are done. If one fails, the other is stopped. The function needs `std.tasks.Tasks`, so its signature shows that it does this."
+            topic: "concurrency"
+            needs: ["needs", "passing-on"]
+            errors: ["service_wiring"]
+        },
+        bloodletter.core.Concept {
+            id: "parallel-lists"
+            name: "Many at once, still in order"
+            idea: "`std.tasks.par_map(items, { x => work(x) })` spreads the work over the processor's cores. The results come back in the order of the items, whichever finished first."
+            topic: "concurrency"
+            needs: ["side-by-side", "closures"]
+            errors: ["service_wiring"]
+        },
+        bloodletter.core.Concept {
+            id: "scopes"
+            name: "Tasks can't get lost"
+            idea: "Inside `scope { .. }`, `fork { work() }` starts a task, and `task.join_ok()` waits for its result. The scope doesn't end before all its tasks have, and a task you never join doesn't compile."
+            topic: "concurrency"
+            needs: ["side-by-side", "linear"]
+            errors: ["linear_not_consumed"]
+        },
+    ]
+}
+
+/// The exercises for `concurrency`. `bloodletter verify` checks each one with the compiler.
+pub fn concurrency_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "side-by-side-1"
+            concept: "side-by-side"
+            title: "Breakfast"
+            prompt: "`breakfast` makes the coffee and the toast at the same time, but its signature doesn't say that it runs tasks. Add what it needs."
+            error: "service_wiring"
+            starter: r#"namespace exercise
+
+pub fn coffee(cups: u64) -> u64 { cups * 4 }
+pub fn toast(slices: u64) -> u64 { slices * 2 }
+
+/// The minutes of work in a breakfast. Both parts are done at the same time.
+pub fn breakfast(cups: u64, slices: u64) -> u64 {
+    let (a, b) = all { coffee(cups), toast(slices) }
+    a + b
+}
+"#
+            solution: r#"namespace exercise
+
+pub fn coffee(cups: u64) -> u64 { cups * 4 }
+pub fn toast(slices: u64) -> u64 { slices * 2 }
+
+/// The minutes of work in a breakfast. Both parts are done at the same time.
+pub fn breakfast(cups: u64, slices: u64) -> u64 needs { std.tasks.Tasks } {
+    let (a, b) = all { coffee(cups), toast(slices) }
+    a + b
+}
+"#
+            tests: r#"namespace exercise
+
+test "both parts get done" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert breakfast(2, 3) == 14
+        assert breakfast(0, 1) == 2
+    }
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "parallel-lists-1"
+            concept: "parallel-lists"
+            title: "Thumbnails"
+            prompt: "Write `thumbnails` with `std.tasks.par_map`: call `shrink` on every picture, many at a time."
+            starter: r#"namespace exercise
+
+/// The width of a picture's thumbnail.
+pub fn shrink(width: u64) -> u64 { width / 10 }
+
+/// The width of the thumbnail for each picture, in the same order.
+pub fn thumbnails(widths: Vec<u64>) -> Vec<u64> needs { std.tasks.Tasks } {
+    []
+}
+"#
+            solution: r#"namespace exercise
+
+/// The width of a picture's thumbnail.
+pub fn shrink(width: u64) -> u64 { width / 10 }
+
+/// The width of the thumbnail for each picture, in the same order.
+pub fn thumbnails(widths: Vec<u64>) -> Vec<u64> needs { std.tasks.Tasks } {
+    std.tasks.par_map(widths, { w => shrink(w) })
+}
+"#
+            tests: r#"namespace exercise
+
+test "keeps the order" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert thumbnails([1920, 640, 30]) == [192, 64, 3]
+        assert thumbnails([]).is_empty()
+    }
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "scopes-1"
+            concept: "scopes"
+            title: "Wait for the cake"
+            prompt: "`party` starts baking a cake and forgets about it. Wait for the cake with `join_ok` and add its slices to the count."
+            error: "linear_not_consumed"
+            starter: r#"namespace exercise
+
+/// Bakes a cake and gives its number of slices.
+pub fn bake() -> u64 { 8 }
+
+/// How many things there are to eat: the `snacks` and the slices of a cake.
+pub fn party(snacks: u64) -> u64 needs { std.tasks.Tasks } {
+    scope {
+        let cake = fork { bake() }
+        snacks
+    }
+}
+"#
+            solution: r#"namespace exercise
+
+/// Bakes a cake and gives its number of slices.
+pub fn bake() -> u64 { 8 }
+
+/// How many things there are to eat: the `snacks` and the slices of a cake.
+pub fn party(snacks: u64) -> u64 needs { std.tasks.Tasks } {
+    scope {
+        let cake = fork { bake() }
+        snacks + std.tasks.Task.join_ok(move cake)
+    }
+}
+"#
+            tests: r#"namespace exercise
+
+test "there is cake" {
+    provide { std.tasks.Tasks.Deterministic } { assert party(10) == 18 }
+}
+"#
+        },
+    ]
+}

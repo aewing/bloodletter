@@ -1,0 +1,153 @@
+namespace bloodletter.lessons
+
+/// Services: how code asks for the outside world, and how you swap it.
+pub fn services() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "needs"
+            name: "Asking for what you use"
+            idea: "Code can't reach files, the clock or the network in secret. `fn greet() -> str needs { Clock }` says it uses the service `Clock`, and whoever calls `greet` must need it too or provide it. The signature tells you everything a function can touch."
+            topic: "effects"
+            needs: ["functions", "failing"]
+            errors: ["service_wiring"]
+        },
+        bloodletter.core.Concept {
+            id: "layers"
+            name: "Putting something behind a service"
+            idea: "A `service` lists what can be asked, and a `layer` answers. `layer Noon: Clock { fn hour() -> u64 { 12 } }` is a clock that always says noon. A layer can hold values too: `layer At(h: u64): Clock`."
+            topic: "effects"
+            needs: ["needs"]
+            errors: ["layer_service_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "providing"
+            name: "Choosing who answers"
+            idea: "`provide { Noon } { .. }` picks the layer for the code inside. Real programs do it once, in `main`. Tests put a fake there, so code that uses a clock or a disk can be tested without either."
+            topic: "effects"
+            needs: ["layers"]
+            errors: ["service_wiring", "missing_provider"]
+        },
+    ]
+}
+
+/// The exercises for `services`. `bloodletter verify` checks each one with the compiler.
+pub fn services_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "needs-1"
+            concept: "needs"
+            title: "Good morning"
+            prompt: "`greeting` asks the clock for the hour, but doesn't say that it needs one. Add it to the signature."
+            error: "service_wiring"
+            starter: r#"namespace exercise
+
+pub service Clock { fn hour() -> u64 }
+
+/// A greeting that fits the time of day.
+pub fn greeting() -> str {
+    if Clock.hour() < 12 { "Good morning" } else { "Hello" }
+}
+"#
+            solution: r#"namespace exercise
+
+pub service Clock { fn hour() -> u64 }
+
+/// A greeting that fits the time of day.
+pub fn greeting() -> str needs { Clock } {
+    if Clock.hour() < 12 { "Good morning" } else { "Hello" }
+}
+"#
+            tests: r#"namespace exercise
+
+layer At(h: u64): Clock { fn hour() -> u64 { h } }
+
+test "the greeting follows the clock" {
+    provide { At(8) } { assert greeting() == "Good morning" }
+    provide { At(15) } { assert greeting() == "Hello" }
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "layers-1"
+            concept: "layers"
+            title: "A loaded die"
+            prompt: "`Dice` is a service, so a game can roll without knowing how. Write the layer `Loaded(n)`: a die that always shows `n`."
+            starter: r#"namespace exercise
+
+pub service Dice { fn roll() -> u64 }
+
+/// A die that always shows `n`.
+pub layer Loaded(n: u64): Dice {
+    fn roll() -> u64 { 1 }
+}
+
+/// The sum of two rolls.
+pub fn roll_two() -> u64 needs { Dice } { Dice.roll() + Dice.roll() }
+"#
+            solution: r#"namespace exercise
+
+pub service Dice { fn roll() -> u64 }
+
+/// A die that always shows `n`.
+pub layer Loaded(n: u64): Dice {
+    fn roll() -> u64 { n }
+}
+
+/// The sum of two rolls.
+pub fn roll_two() -> u64 needs { Dice } { Dice.roll() + Dice.roll() }
+"#
+            tests: r#"namespace exercise
+
+test "always rolls the same" {
+    provide { Loaded(6) } { assert roll_two() == 12 }
+    provide { Loaded(2) } { assert roll_two() == 4 }
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "providing-1"
+            concept: "providing"
+            title: "Dry run"
+            prompt: "`preview` should say what `order` would do without sending anything. Run `order(item)` inside a `provide` block with the layer `Pretend`."
+            error: "service_wiring"
+            starter: r#"namespace exercise
+
+pub service Shop { fn send(item: str) -> str }
+
+/// Sends nothing, and says so.
+pub layer Pretend: Shop {
+    fn send(item: str) -> str { "would order $item" }
+}
+
+pub fn order(item: str) -> str needs { Shop } { Shop.send(item) }
+
+/// What `order` would do, without doing it.
+pub fn preview(item: str) -> str {
+    order(item)
+}
+"#
+            solution: r#"namespace exercise
+
+pub service Shop { fn send(item: str) -> str }
+
+/// Sends nothing, and says so.
+pub layer Pretend: Shop {
+    fn send(item: str) -> str { "would order $item" }
+}
+
+pub fn order(item: str) -> str needs { Shop } { Shop.send(item) }
+
+/// What `order` would do, without doing it.
+pub fn preview(item: str) -> str {
+    provide { Pretend } { order(item) }
+}
+"#
+            tests: r#"namespace exercise
+
+test "a preview orders nothing" {
+    assert preview("tea") == "would order tea"
+}
+"#
+        },
+    ]
+}

@@ -192,6 +192,7 @@ pub fn stop_words(detail: str) -> str {
         _ => {}
     }
     if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("(trap 10)") { return "It asked for more memory than its `@budget` allows." }
     if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
     detail.clone()
 }
@@ -205,7 +206,10 @@ pub fn text_at(v: std.json.Value, key: str) -> str {
     if v.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
 }
 
-priv fn refused(reports: Vec<str>) -> Verdict {
+/// One mistake in the code often breaks the tests as well. Then only the reports about the code matter.
+priv fn refused(all: Vec<str>) -> Verdict {
+    let own: Vec<str> = [r.clone() for r in all if r.contains(" at exercise.blood:")]
+    let reports = if own.is_empty() { all.clone() } else { move own }
     let errors: Vec<str> = []
     for report in reports {
         let name = error_name(report)

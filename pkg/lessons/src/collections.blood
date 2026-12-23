@@ -1,0 +1,341 @@
+namespace bloodletter.lessons
+
+/// Lists, maps and text, and the short functions you pass to them.
+pub fn collections() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "lists"
+            name: "Growing a list"
+            idea: "`Vec<T>` is a list. `push` adds at the end, `len()` counts, and `xs[i]` looks at one item but stops the program when `i` is past the end. `xs.get_view(i)` gives an `Option` instead."
+            topic: "std"
+            needs: ["options", "loops"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "list-building"
+            name: "A list from a list"
+            idea: "`[n * 2 for n in numbers]` makes a new list in one line, and `[n for n in numbers if n > 3]` keeps only some items. The old list stays as it was."
+            topic: "std"
+            needs: ["lists"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "closures"
+            name: "Handing over a bit of code"
+            idea: "`words.any { w => w.len() > 5 }` passes a small function: `w` is its parameter, and the part after `=>` its result. It can look at the locals around it. It's written where it's used and can't be kept for later."
+            topic: "language"
+            needs: ["lists"]
+            errors: ["second_class_closure"]
+        },
+        bloodletter.core.Concept {
+            id: "sorting"
+            name: "Putting things in order"
+            idea: "`xs.sort()` puts simple values in order, in place. For your own order, `xs.sort_by { (a: Item, b: Item) -> Ordering => a.price.cmp(b.price) }` says which of two comes first."
+            topic: "std"
+            needs: ["closures"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "maps"
+            name: "Finding things by key"
+            idea: "`Map<str, u64>` finds a value by its key. `insert` takes both over, `get_view(key)` gives an `Option` that looks into the map, and `lookup(key)` gives you a copy. A key that isn't there is `.None`, not an error."
+            topic: "std"
+            needs: ["options", "lists"]
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "splitting"
+            name: "Taking text apart"
+            idea: "`line.split(\",\")` gives a list of pieces, `trim()` drops the spaces around one, and `std.text.join(pieces, \", \")` puts them back together. Each gives you new text and leaves the old one alone."
+            topic: "std"
+            needs: ["lists", "text"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `collections`. `bloodletter verify` checks each one with the compiler.
+pub fn collections_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "lists-1"
+            concept: "lists"
+            title: "Seat finder"
+            prompt: "`sitting_at` stops the program when the seat doesn't exist. Use `guests.get_view(seat)` and answer `\"nobody\"` instead. A view becomes text of your own with `to_owned()`."
+            starter: r#"namespace exercise
+
+/// Who sits at `seat`, or `nobody`.
+pub fn sitting_at(guests: Vec<str>, seat: u64) -> str {
+    guests[seat].clone()
+}
+"#
+            solution: r#"namespace exercise
+
+/// Who sits at `seat`, or `nobody`.
+pub fn sitting_at(guests: Vec<str>, seat: u64) -> str {
+    if guests.get_view(seat) is .Some(name) { name.to_owned() } else { "nobody" }
+}
+"#
+            tests: r#"namespace exercise
+
+test "an empty seat is nobody" {
+    assert sitting_at(["Ada", "Bo"], 1) == "Bo"
+    assert sitting_at(["Ada", "Bo"], 2) == "nobody"
+    assert sitting_at([], 0) == "nobody"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "lists-2"
+            concept: "lists"
+            title: "Running total"
+            prompt: "Write `totals`: a list where each number is the sum of everything up to that point. `[2, 3, 4]` becomes `[2, 5, 9]`."
+            starter: r#"namespace exercise
+
+/// The sum so far after each of `numbers`.
+pub fn totals(numbers: Vec<u64>) -> Vec<u64> {
+    let result: Vec<u64> = []
+    result
+}
+"#
+            solution: r#"namespace exercise
+
+/// The sum so far after each of `numbers`.
+pub fn totals(numbers: Vec<u64>) -> Vec<u64> {
+    let result: Vec<u64> = []
+    let sum: u64 = 0
+    for n in numbers {
+        sum += n
+        result.push(sum)
+    }
+    result
+}
+"#
+            tests: r#"namespace exercise
+
+test "adds up as it goes" {
+    assert totals([2, 3, 4]) == [2, 5, 9]
+    assert totals([7]) == [7]
+    assert totals([]).is_empty()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "list-building-1"
+            concept: "list-building"
+            title: "Price tags"
+            prompt: "Write `tags` in one line: a tag such as `5 coins` for each price that isn't 0."
+            starter: r#"namespace exercise
+
+/// A tag for everything that costs something.
+pub fn tags(prices: Vec<u64>) -> Vec<str> {
+    []
+}
+"#
+            solution: r#"namespace exercise
+
+/// A tag for everything that costs something.
+pub fn tags(prices: Vec<u64>) -> Vec<str> {
+    ["$price coins" for price in prices if price > 0]
+}
+"#
+            tests: r#"namespace exercise
+
+test "free things get no tag" {
+    assert tags([5, 0, 12]) == ["5 coins", "12 coins"]
+    assert tags([0]).is_empty()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "closures-1"
+            concept: "closures"
+            title: "Anyone allergic?"
+            prompt: "Write `is_safe` with `any`: a dish is safe when none of its ingredients is in `allergies`. `allergies.contains(x)` tells you about one ingredient."
+            starter: r#"namespace exercise
+
+/// Whether a dish with `ingredients` is safe for someone with `allergies`.
+pub fn is_safe(ingredients: Vec<str>, allergies: Vec<str>) -> bool {
+    true
+}
+"#
+            solution: r#"namespace exercise
+
+/// Whether a dish with `ingredients` is safe for someone with `allergies`.
+pub fn is_safe(ingredients: Vec<str>, allergies: Vec<str>) -> bool {
+    !ingredients.any { i => allergies.contains(i) }
+}
+"#
+            tests: r#"namespace exercise
+
+test "one bad ingredient is enough" {
+    assert is_safe(["rice", "beans"], ["nuts"])
+    assert !is_safe(["rice", "nuts"], ["milk", "nuts"])
+    assert is_safe([], ["nuts"])
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "closures-2"
+            concept: "closures"
+            title: "Do it twice"
+            prompt: "`twice` takes a function `f` and should apply it two times. A parameter that is a function has a type such as `u64 -> u64`, and you call it like any other."
+            starter: r#"namespace exercise
+
+/// `f` applied to the result of `f(n)`.
+pub fn twice(n: u64, f: u64 -> u64) -> u64 {
+    f(n)
+}
+
+pub fn add_six(n: u64) -> u64 { twice(n) { x => x + 3 } }
+"#
+            solution: r#"namespace exercise
+
+/// `f` applied to the result of `f(n)`.
+pub fn twice(n: u64, f: u64 -> u64) -> u64 {
+    f(f(n))
+}
+
+pub fn add_six(n: u64) -> u64 { twice(n) { x => x + 3 } }
+"#
+            tests: r#"namespace exercise
+
+test "applies it two times" {
+    assert add_six(1) == 7
+    assert twice(3) { x => x * x } == 81
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "sorting-1"
+            concept: "sorting"
+            title: "Cheapest first"
+            prompt: "`by_price` puts the most expensive item first. Turn the order around."
+            starter: r#"namespace exercise
+
+pub struct Item { pub name: str, pub price: u64 }
+
+/// Puts the cheapest item first.
+pub fn by_price(mut items: Vec<Item>) {
+    items.sort_by { (a: Item, b: Item) -> Ordering => b.price.cmp(a.price) }
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Item { pub name: str, pub price: u64 }
+
+/// Puts the cheapest item first.
+pub fn by_price(mut items: Vec<Item>) {
+    items.sort_by { (a: Item, b: Item) -> Ordering => a.price.cmp(b.price) }
+}
+"#
+            tests: r#"namespace exercise
+
+test "the cheapest comes first" {
+    let items: Vec<Item> = [Item { name: "bread", price: 3 }, Item { name: "salt", price: 1 }, Item { name: "cheese", price: 9 }]
+    by_price(mut items)
+    let names: Vec<str> = [i.name.clone() for i in items]
+    assert names == ["salt", "bread", "cheese"]
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "maps-1"
+            concept: "maps"
+            title: "Stock check"
+            prompt: "Looking something up may find nothing, so `lookup` gives an `Option`. Something that isn't in the map is out of stock: answer 0."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+/// How many of `name` are in stock.
+pub fn in_stock(stock: Map<str, u64>, name: str) -> u64 {
+    stock.lookup(name)
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many of `name` are in stock.
+pub fn in_stock(stock: Map<str, u64>, name: str) -> u64 {
+    stock.lookup(name) ?? 0
+}
+"#
+            tests: r#"namespace exercise
+
+test "things that aren't there are out of stock" {
+    let stock: Map<str, u64> = Map.new()
+    stock.insert("tea", 4)
+    assert in_stock(stock, "tea") == 4
+    assert in_stock(stock, "coffee") == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "maps-2"
+            concept: "maps"
+            title: "Count the votes"
+            prompt: "Write `count`: how often each name was voted for. For each vote, look up the number so far, add one and insert it again."
+            starter: r#"namespace exercise
+
+/// The number of votes for each name.
+pub fn count(votes: Vec<str>) -> Map<str, u64> {
+    let result: Map<str, u64> = Map.new()
+    result
+}
+"#
+            solution: r#"namespace exercise
+
+/// The number of votes for each name.
+pub fn count(votes: Vec<str>) -> Map<str, u64> {
+    let result: Map<str, u64> = Map.new()
+    for name in votes {
+        let so_far = result.lookup(name) ?? 0
+        result.insert(name.clone(), so_far + 1)
+    }
+    result
+}
+"#
+            tests: r#"namespace exercise
+
+test "counts every vote" {
+    let result = count(["Ada", "Bo", "Ada"])
+    assert result.len() == 2
+    assert result.lookup("Ada") == Option.Some(2u64)
+    assert result.lookup("Bo") == Option.Some(1u64)
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "splitting-1"
+            concept: "splitting"
+            title: "Tidy the tags"
+            prompt: "People type tags like ` tea ,, green`. Write `tidy`: split at the commas, trim each piece, leave out the empty ones and join them with one comma and a space."
+            starter: r#"namespace exercise
+
+/// The tags in `text`, neatly separated.
+pub fn tidy(text: str) -> str {
+    text.clone()
+}
+"#
+            solution: r#"namespace exercise
+
+/// The tags in `text`, neatly separated.
+pub fn tidy(text: str) -> str {
+    let tags: Vec<str> = []
+    for piece in text.split(",") {
+        let tag = piece.trim()
+        if !tag.is_empty() { tags.push(move tag) }
+    }
+    std.text.join(tags, ", ")
+}
+"#
+            tests: r#"namespace exercise
+
+test "spaces and empty tags go" {
+    assert tidy(" tea ,, green") == "tea, green"
+    assert tidy("one") == "one"
+    assert tidy(" , ") == ""
+}
+"#
+        },
+    ]
+}

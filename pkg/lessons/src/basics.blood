@@ -1,0 +1,388 @@
+namespace bloodletter.lessons
+
+/// First steps: functions, numbers, choices, loops and text.
+pub fn basics() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "functions"
+            name: "Functions give back their last line"
+            idea: "`fn double(n: u64) -> u64 { n * 2 }` takes a number and gives one back. The last expression is the result, so you rarely write `return`. There are no semicolons, and every parameter states its type."
+            topic: "language"
+            needs: []
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "numbers"
+            name: "Numbers don't mix by themselves"
+            idea: "`u8`, `u64`, `i64` and `f64` are different types, and Blood never turns one into another for you. You say it: `small.to_u64()`. A bare `5` takes whatever type fits, or you write `5u64`."
+            topic: "language"
+            needs: ["functions"]
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "overflow"
+            name: "Arithmetic that can't lie"
+            idea: "When a sum doesn't fit its type, the program stops with `integer_overflow` instead of giving a wrong number. Taking 5 from an unsigned 3 does the same. Check first, or use a wider type."
+            topic: "traps"
+            needs: ["numbers"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "choices"
+            name: "if gives a value"
+            idea: "`let fee = if age < 12 { 0 } else { 8 }` picks a value. Every branch must give the same type. `let` makes a local that you can change later, with no extra word."
+            topic: "language"
+            needs: ["functions"]
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "loops"
+            name: "Going through things"
+            idea: "`for i in 0..n` counts from 0 up to but not including `n`, and `1..=n` includes it. `for x in xs` looks at each item. `while` repeats as long as something holds, and `break` leaves early."
+            topic: "language"
+            needs: ["choices", "numbers"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "text"
+            name: "Putting text together"
+            idea: r#"In `"Hi $name, you are ${age + 1}"`, `$` drops in a name and `${}` any expression. `text.push("more")` adds to the end, and `text.len()` counts bytes, not letters."#
+            topic: "language"
+            needs: ["functions"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `basics`. `bloodletter verify` checks each one with the compiler.
+pub fn basics_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "functions-1"
+            concept: "functions"
+            title: "Minutes to seconds"
+            prompt: "`seconds` works out the answer but never gives it back. Make the last line the result."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+/// How many seconds there are in `minutes`.
+pub fn seconds(minutes: u64) -> u64 {
+    let total = minutes * 60
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many seconds there are in `minutes`.
+pub fn seconds(minutes: u64) -> u64 {
+    minutes * 60
+}
+"#
+            tests: r#"namespace exercise
+
+test "a minute has 60 seconds" {
+    assert seconds(1) == 60
+    assert seconds(0) == 0
+    assert seconds(90) == 5400
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "functions-2"
+            concept: "functions"
+            title: "Area of a frame"
+            prompt: "Write `frame`: the area of a picture's frame. `outer` and `inner` are the sides of two squares, one inside the other. Use `square` for both."
+            starter: r#"namespace exercise
+
+pub fn square(side: u64) -> u64 { side * side }
+
+/// The area between a square with sides of `outer` and the one with sides of `inner` inside it.
+pub fn frame(outer: u64, inner: u64) -> u64 {
+    0
+}
+"#
+            solution: r#"namespace exercise
+
+pub fn square(side: u64) -> u64 { side * side }
+
+/// The area between a square with sides of `outer` and the one with sides of `inner` inside it.
+pub fn frame(outer: u64, inner: u64) -> u64 {
+    square(outer) - square(inner)
+}
+"#
+            tests: r#"namespace exercise
+
+test "the frame is what is left of the outer square" {
+    assert frame(5, 3) == 16
+    assert frame(10, 10) == 0
+    assert frame(4, 0) == 16
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "numbers-1"
+            concept: "numbers"
+            title: "Load the lift"
+            prompt: "Each person's weight is a small number and the total is a big one, so the compiler refuses to add them. Convert the weight on purpose."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+/// The load after someone who weighs `kilos` steps in.
+pub fn step_in(load: u64, kilos: u8) -> u64 {
+    load + kilos
+}
+"#
+            solution: r#"namespace exercise
+
+/// The load after someone who weighs `kilos` steps in.
+pub fn step_in(load: u64, kilos: u8) -> u64 {
+    load + kilos.to_u64()
+}
+"#
+            tests: r#"namespace exercise
+
+test "adds the person to the load" {
+    assert step_in(0, 80) == 80
+    assert step_in(1000, 255) == 1255
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "overflow-1"
+            concept: "overflow"
+            title: "Halfway between"
+            prompt: "`halfway` stops with `integer_overflow` for big values, because the sum doesn't fit in a `u8` even though the answer does. Do the sum in a wider type and bring the answer back with `.to_u8()`."
+            starter: r#"namespace exercise
+
+/// The value halfway between two brightness levels.
+pub fn halfway(a: u8, b: u8) -> u8 {
+    (a + b) / 2
+}
+"#
+            solution: r#"namespace exercise
+
+/// The value halfway between two brightness levels.
+pub fn halfway(a: u8, b: u8) -> u8 {
+    ((a.to_u64() + b.to_u64()) / 2).to_u8()
+}
+"#
+            tests: r#"namespace exercise
+
+test "works for dark and bright" {
+    assert halfway(10, 20) == 15
+    assert halfway(250, 254) == 252
+    assert halfway(255, 255) == 255
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "overflow-2"
+            concept: "overflow"
+            title: "Take damage"
+            prompt: "Health can't go below zero, but a hard hit makes `hit` stop with `integer_overflow`. Give 0 when the damage is more than what is left."
+            starter: r#"namespace exercise
+
+/// The health left after a hit.
+pub fn hit(health: u64, damage: u64) -> u64 {
+    health - damage
+}
+"#
+            solution: r#"namespace exercise
+
+/// The health left after a hit.
+pub fn hit(health: u64, damage: u64) -> u64 {
+    if damage > health { 0 } else { health - damage }
+}
+"#
+            tests: r#"namespace exercise
+
+test "health stops at zero" {
+    assert hit(10, 3) == 7
+    assert hit(10, 10) == 0
+    assert hit(3, 5) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "choices-1"
+            concept: "choices"
+            title: "Ticket price"
+            prompt: "The two branches give different types, so `price` has no type of its own. Make both branches give a number: children under 12 get in for free."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+/// The price of a ticket for someone of `age`.
+pub fn price(age: u64) -> u64 {
+    if age < 12 { "free" } else { 8 }
+}
+"#
+            solution: r#"namespace exercise
+
+/// The price of a ticket for someone of `age`.
+pub fn price(age: u64) -> u64 {
+    if age < 12 { 0 } else { 8 }
+}
+"#
+            tests: r#"namespace exercise
+
+test "children get in for free" {
+    assert price(5) == 0
+    assert price(11) == 0
+    assert price(12) == 8
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "choices-2"
+            concept: "choices"
+            title: "Keep it in range"
+            prompt: "Write `clamp`: `n` itself when it lies between `low` and `high`, or else the nearer of the two."
+            starter: r#"namespace exercise
+
+/// `n`, but never less than `low` or more than `high`.
+pub fn clamp(n: i64, low: i64, high: i64) -> i64 {
+    n
+}
+"#
+            solution: r#"namespace exercise
+
+/// `n`, but never less than `low` or more than `high`.
+pub fn clamp(n: i64, low: i64, high: i64) -> i64 {
+    if n < low { low } else if n > high { high } else { n }
+}
+"#
+            tests: r#"namespace exercise
+
+test "stays in range" {
+    assert clamp(5, 0, 10) == 5
+    assert clamp(-3, 0, 10) == 0
+    assert clamp(42, 0, 10) == 10
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "loops-1"
+            concept: "loops"
+            title: "Stack of cans"
+            prompt: "A stack of cans has 1 can in the top row, 2 in the next, and so on. `cans` misses the bottom row. Fix the range."
+            starter: r#"namespace exercise
+
+/// How many cans a stack with `rows` rows has.
+pub fn cans(rows: u64) -> u64 {
+    let total: u64 = 0
+    for row in 1..rows { total += row }
+    total
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many cans a stack with `rows` rows has.
+pub fn cans(rows: u64) -> u64 {
+    let total: u64 = 0
+    for row in 1..=rows { total += row }
+    total
+}
+"#
+            tests: r#"namespace exercise
+
+test "counts every row" {
+    assert cans(0) == 0
+    assert cans(1) == 1
+    assert cans(4) == 10
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "loops-2"
+            concept: "loops"
+            title: "Best score"
+            prompt: "Write `best`: the highest score in the list, or 0 when it is empty."
+            starter: r#"namespace exercise
+
+/// The highest of `scores`, or 0 when there are none.
+pub fn best(scores: Vec<u64>) -> u64 {
+    let top: u64 = 0
+    top
+}
+"#
+            solution: r#"namespace exercise
+
+/// The highest of `scores`, or 0 when there are none.
+pub fn best(scores: Vec<u64>) -> u64 {
+    let top: u64 = 0
+    for score in scores {
+        if score > top { top = score }
+    }
+    top
+}
+"#
+            tests: r#"namespace exercise
+
+test "finds the highest score" {
+    assert best([3, 9, 4]) == 9
+    assert best([7]) == 7
+    assert best([]) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "text-1"
+            concept: "text"
+            title: "Name badge"
+            prompt: "Write `badge` with one piece of text and no loop. For Ada, aged 35, it says `Ada (36 next year)`."
+            starter: r#"namespace exercise
+
+/// The text on a visitor's badge.
+pub fn badge(name: str, age: u64) -> str {
+    "name (age next year)"
+}
+"#
+            solution: r#"namespace exercise
+
+/// The text on a visitor's badge.
+pub fn badge(name: str, age: u64) -> str {
+    "$name (${age + 1} next year)"
+}
+"#
+            tests: r#"namespace exercise
+
+test "shows the name and the next age" {
+    assert badge("Ada", 35) == "Ada (36 next year)"
+    assert badge("Bo", 0) == "Bo (1 next year)"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "text-2"
+            concept: "text"
+            title: "Progress bar"
+            prompt: "Write `bar`: `done` times `=`, then dots up to `width`, between square brackets. `bar(2, 5)` is `[==...]`. Start from `\"[\"` and use `push`."
+            starter: r#"namespace exercise
+
+/// A bar such as `[==...]`: `done` marks out of `width`.
+pub fn bar(done: u64, width: u64) -> str {
+    let line = "["
+    line
+}
+"#
+            solution: r#"namespace exercise
+
+/// A bar such as `[==...]`: `done` marks out of `width`.
+pub fn bar(done: u64, width: u64) -> str {
+    let line = "["
+    for i in 0..width { line.push(if i < done { "=" } else { "." }) }
+    line.push("]")
+    line
+}
+"#
+            tests: r#"namespace exercise
+
+test "draws marks and dots" {
+    assert bar(2, 5) == "[==...]"
+    assert bar(0, 3) == "[...]"
+    assert bar(3, 3) == "[===]"
+    assert bar(0, 0) == "[]"
+}
+"#
+        },
+    ]
+}

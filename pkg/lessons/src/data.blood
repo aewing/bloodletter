@@ -1,0 +1,443 @@
+namespace bloodletter.lessons
+
+/// Shaping data: structs, methods, enums, matching and values that may be missing.
+pub fn data() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "structs"
+            name: "Grouping values in a struct"
+            idea: "`struct Line { sku: str, qty: u64 = 1 }` keeps values together under names. You build one with `Line { sku: \"tea\" }`, and fields with a default may be left out. `Line { qty: 6, ..old }` takes the rest from another one."
+            topic: "language"
+            needs: ["functions"]
+            errors: ["missing_struct_field"]
+        },
+        bloodletter.core.Concept {
+            id: "methods"
+            name: "Functions that belong to a type"
+            idea: "`fn Line.total(l: Line) -> u64` belongs to `Line`, and since it takes a `Line` first you can call it as `line.total()`. A function that makes one is usually called `Line.new`."
+            topic: "language"
+            needs: ["structs"]
+            errors: ["dot_call"]
+        },
+        bloodletter.core.Concept {
+            id: "enums"
+            name: "One of several shapes"
+            idea: "An enum value is exactly one of its variants, and each variant can carry its own data: `enum Parcel { Waiting, Sent { day: u64 } }`. Where the type is known, `.Waiting` is enough."
+            topic: "language"
+            needs: ["structs"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "match"
+            name: "Handling every case with match"
+            idea: "`match` looks at which variant a value is and takes out its data. The compiler refuses a `match` that forgets a case, so adding a variant later shows you every place to update."
+            topic: "language"
+            needs: ["enums", "choices"]
+            errors: ["non_exhaustive_match"]
+        },
+        bloodletter.core.Concept {
+            id: "options"
+            name: "Values that may be missing"
+            idea: "Blood has no null. `Option<T>` is either `.Some(value)` or `.None`, and you must look before you use it: `if x is .Some(v) { .. }`, `x ?? fallback`, or `let .Some(v) = x else { return .. }`."
+            topic: "language"
+            needs: ["match"]
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "derive"
+            name: "Letting Blood write the obvious"
+            idea: "`@derive(Eq)` lets you compare two values with `==`, `Show` turns them into text, and `Copy` makes small values copy by themselves instead of moving. Without them, Blood refuses rather than guesses."
+            topic: "language"
+            needs: ["structs"]
+            errors: ["trait_impl"]
+        },
+        bloodletter.core.Concept {
+            id: "limits"
+            name: "Types with a rule"
+            idea: "`type Percent = u64 where self <= 100` is a number that can't be wrong. `Percent.check(n)` gives an `Option`, so bad input is caught once, where it comes in. The compiler refuses a plain number it can't prove to be in range."
+            topic: "language"
+            needs: ["options"]
+            errors: ["type_mismatch"]
+        },
+    ]
+}
+
+/// The exercises for `data`. `bloodletter verify` checks each one with the compiler.
+pub fn data_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "structs-1"
+            concept: "structs"
+            title: "Order a coffee"
+            prompt: "`order` leaves out a field that has no default. Fill it in from the parameter. The sugar can stay as it is."
+            error: "missing_struct_field"
+            starter: r#"namespace exercise
+
+pub struct Coffee { pub kind: str, pub sugars: u64 = 0 }
+
+/// A coffee of `kind`, without sugar.
+pub fn order(kind: str) -> Coffee {
+    Coffee { }
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Coffee { pub kind: str, pub sugars: u64 = 0 }
+
+/// A coffee of `kind`, without sugar.
+pub fn order(kind: str) -> Coffee {
+    Coffee { kind: kind.clone() }
+}
+"#
+            tests: r#"namespace exercise
+
+test "the kind is yours and the sugar is the default" {
+    let c = order("flat white")
+    assert c.kind == "flat white"
+    assert c.sugars == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "structs-2"
+            concept: "structs"
+            title: "Turn down the light"
+            prompt: "`dim` should change only the brightness and keep everything else. Use `..lamp` so you don't have to list the other fields."
+            starter: r#"namespace exercise
+
+@derive(Copy)
+pub struct Lamp { pub on: bool, pub warmth: u64, pub brightness: u64 }
+
+/// The same lamp at half the brightness.
+pub fn dim(lamp: Lamp) -> Lamp {
+    Lamp { on: false, warmth: 0, brightness: lamp.brightness / 2 }
+}
+"#
+            solution: r#"namespace exercise
+
+@derive(Copy)
+pub struct Lamp { pub on: bool, pub warmth: u64, pub brightness: u64 }
+
+/// The same lamp at half the brightness.
+pub fn dim(lamp: Lamp) -> Lamp {
+    Lamp { brightness: lamp.brightness / 2, ..lamp }
+}
+"#
+            tests: r#"namespace exercise
+
+test "only the brightness changes" {
+    let after = dim(Lamp { on: true, warmth: 2700, brightness: 80 })
+    assert after.brightness == 40
+    assert after.on
+    assert after.warmth == 2700
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "methods-1"
+            concept: "methods"
+            title: "Is it square?"
+            prompt: "The tests call `shape.area()`, but `area` doesn't belong to `Rect` yet. Make it a method. Don't change what it works out."
+            error: "dot_call"
+            starter: r#"namespace exercise
+
+@derive(Copy)
+pub struct Rect { pub w: u64, pub h: u64 }
+
+pub fn area(r: Rect) -> u64 { r.w * r.h }
+
+pub fn describe(r: Rect) -> str { "${r.w} by ${r.h}, area ${r.area()}" }
+"#
+            solution: r#"namespace exercise
+
+@derive(Copy)
+pub struct Rect { pub w: u64, pub h: u64 }
+
+pub fn Rect.area(r: Rect) -> u64 { r.w * r.h }
+
+pub fn describe(r: Rect) -> str { "${r.w} by ${r.h}, area ${r.area()}" }
+"#
+            tests: r#"namespace exercise
+
+test "area is a method" {
+    let shape = Rect { w: 3, h: 4 }
+    assert describe(shape) == "3 by 4, area 12"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "methods-2"
+            concept: "methods"
+            title: "A counter of your own"
+            prompt: "Write `Counter.new`, which starts at zero, and make `bump` add one to the counter it is given. `bump` changes the counter, so its parameter is `mut`."
+            starter: r#"namespace exercise
+
+pub struct Counter { pub count: u64 }
+
+pub fn Counter.new() -> Counter { Counter { count: 99 } }
+
+/// Adds one.
+pub fn Counter.bump(mut c: Counter) {
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Counter { pub count: u64 }
+
+pub fn Counter.new() -> Counter { Counter { count: 0 } }
+
+/// Adds one.
+pub fn Counter.bump(mut c: Counter) {
+    c.count += 1
+}
+"#
+            tests: r#"namespace exercise
+
+test "starts at zero and counts up" {
+    let c = Counter.new()
+    assert c.count == 0
+    c.bump()
+    c.bump()
+    assert c.count == 2
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "enums-1"
+            concept: "enums"
+            title: "Traffic light"
+            prompt: "`next` always gives red. Make it go from red to green, green to yellow, and yellow to red. Compare with `is`, as in `light is .Red`."
+            starter: r#"namespace exercise
+
+@derive(Copy, Eq, Show)
+pub enum Light { Red, Yellow, Green }
+
+/// The light that comes after `light`.
+pub fn next(light: Light) -> Light {
+    .Red
+}
+"#
+            solution: r#"namespace exercise
+
+@derive(Copy, Eq, Show)
+pub enum Light { Red, Yellow, Green }
+
+/// The light that comes after `light`.
+pub fn next(light: Light) -> Light {
+    if light is .Red { .Green } else if light is .Green { .Yellow } else { .Red }
+}
+"#
+            tests: r#"namespace exercise
+
+test "goes round" {
+    assert next(.Red) == Light.Green
+    assert next(.Green) == Light.Yellow
+    assert next(.Yellow) == Light.Red
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "match-1"
+            concept: "match"
+            title: "Where is my parcel?"
+            prompt: "Someone added the `Lost` variant and forgot this `match`. Add the missing case. A lost parcel says `Lost since day 9`, with its own day."
+            error: "non_exhaustive_match"
+            starter: r#"namespace exercise
+
+pub enum Parcel { Waiting, Sent { day: u64 }, Lost { day: u64 } }
+
+pub fn status(p: Parcel) -> str {
+    match p {
+        .Waiting => "Not sent yet"
+        .Sent { day } => "Sent on day $day"
+    }
+}
+"#
+            solution: r#"namespace exercise
+
+pub enum Parcel { Waiting, Sent { day: u64 }, Lost { day: u64 } }
+
+pub fn status(p: Parcel) -> str {
+    match p {
+        .Waiting => "Not sent yet"
+        .Sent { day } => "Sent on day $day"
+        .Lost { day } => "Lost since day $day"
+    }
+}
+"#
+            tests: r#"namespace exercise
+
+test "says something about every parcel" {
+    assert status(.Waiting) == "Not sent yet"
+    assert status(.Sent { day: 3 }) == "Sent on day 3"
+    assert status(.Lost { day: 9 }) == "Lost since day 9"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "match-2"
+            concept: "match"
+            title: "A tiny calculator"
+            prompt: "Write `run` with a `match`. `Add` and `Times` carry the number to use, `Negate` flips the sign and `Clear` gives 0."
+            starter: r#"namespace exercise
+
+pub enum Key { Add(i64), Times(i64), Negate, Clear }
+
+/// What the display shows after pressing `key`.
+pub fn run(display: i64, key: Key) -> i64 {
+    display
+}
+"#
+            solution: r#"namespace exercise
+
+pub enum Key { Add(i64), Times(i64), Negate, Clear }
+
+/// What the display shows after pressing `key`.
+pub fn run(display: i64, key: Key) -> i64 {
+    match key {
+        .Add(n) => display + n
+        .Times(n) => display * n
+        .Negate => -display
+        .Clear => 0
+    }
+}
+"#
+            tests: r#"namespace exercise
+
+test "each key does its job" {
+    assert run(2, .Add(3)) == 5
+    assert run(5, .Times(4)) == 20
+    assert run(20, .Negate) == -20
+    assert run(-20, .Clear) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "options-1"
+            concept: "options"
+            title: "Nickname or name"
+            prompt: "`nickname` may be missing, so it isn't a `str` yet. Use the nickname when there is one, and `name` otherwise."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+pub struct Person { pub name: str, pub nickname: Option<str> }
+
+/// What to call `p`.
+pub fn greeting_name(p: Person) -> str {
+    p.nickname.clone()
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Person { pub name: str, pub nickname: Option<str> }
+
+/// What to call `p`.
+pub fn greeting_name(p: Person) -> str {
+    p.nickname.clone() ?? p.name.clone()
+}
+"#
+            tests: r#"namespace exercise
+
+test "prefers the nickname" {
+    assert greeting_name(Person { name: "Margaret", nickname: .Some("Peg") }) == "Peg"
+    assert greeting_name(Person { name: "Margaret", nickname: .None }) == "Margaret"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "options-2"
+            concept: "options"
+            title: "First long word"
+            prompt: "Write `first_long`: the first word with more than `n` letters, or `.None` when there isn't one. Return early with `return .Some(..)`."
+            starter: r#"namespace exercise
+
+/// The first of `words` that is longer than `n`.
+pub fn first_long(words: Vec<str>, n: u64) -> Option<str> {
+    .None
+}
+"#
+            solution: r#"namespace exercise
+
+/// The first of `words` that is longer than `n`.
+pub fn first_long(words: Vec<str>, n: u64) -> Option<str> {
+    for word in words {
+        if word.len() > n { return .Some(word.clone()) }
+    }
+    .None
+}
+"#
+            tests: r#"namespace exercise
+
+test "finds it, or says there is none" {
+    assert first_long(["a", "tiny", "elephant", "elephants"], 5) == Option.Some("elephant")
+    assert first_long(["a", "tiny"], 5).is_none()
+    assert first_long([], 0).is_none()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "derive-1"
+            concept: "derive"
+            title: "Same card?"
+            prompt: "Blood doesn't know what it means for two cards to be equal. Let it write the comparison for you."
+            error: "trait_impl"
+            starter: r#"namespace exercise
+
+pub struct Card { pub suit: str, pub rank: u64 }
+
+/// Whether both players hold the same card.
+pub fn is_pair(a: Card, b: Card) -> bool { a == b }
+"#
+            solution: r#"namespace exercise
+
+@derive(Eq)
+pub struct Card { pub suit: str, pub rank: u64 }
+
+/// Whether both players hold the same card.
+pub fn is_pair(a: Card, b: Card) -> bool { a == b }
+"#
+            tests: r#"namespace exercise
+
+test "compares suit and rank" {
+    let a = Card { suit: "hearts", rank: 7 }
+    assert is_pair(a, Card { suit: "hearts", rank: 7 })
+    assert !is_pair(a, Card { suit: "spades", rank: 7 })
+    assert !is_pair(a, Card { suit: "hearts", rank: 8 })
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "limits-1"
+            concept: "limits"
+            title: "Set the volume"
+            prompt: "`Volume` can't be above 11, and the compiler can't tell that `wanted` fits. Use `Volume.check(wanted)`, and keep the current volume when the wish is out of range."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+pub type Volume = u64 where self <= 11
+
+/// The new volume, or the current one when `wanted` is too loud.
+pub fn set(current: Volume, wanted: u64) -> Volume {
+    wanted
+}
+"#
+            solution: r#"namespace exercise
+
+pub type Volume = u64 where self <= 11
+
+/// The new volume, or the current one when `wanted` is too loud.
+pub fn set(current: Volume, wanted: u64) -> Volume {
+    Volume.check(wanted) ?? current
+}
+"#
+            tests: r#"namespace exercise
+
+test "ignores a wish that is too loud" {
+    assert set(5, 7) == 7
+    assert set(5, 11) == 11
+    assert set(5, 12) == 5
+}
+"#
+        },
+    ]
+}

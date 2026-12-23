@@ -1,0 +1,275 @@
+namespace bloodletter.lessons
+
+/// When things go wrong: saying so, passing it on and dealing with it.
+pub fn failures() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "failing"
+            name: "Saying what can go wrong"
+            idea: "`fn read(..) -> u64 fails { TooLong }` puts the failure in the signature, and `fail TooLong { by: 3 }` raises it. The compiler refuses a `fail` that the signature doesn't mention, so callers always know."
+            topic: "effects"
+            needs: ["structs", "choices"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "passing-on"
+            name: "Passing a failure on with ?"
+            idea: "You can't ignore a call that may fail. `parse(text)?` goes on when it works, and otherwise ends your function with the same failure. Your own signature must then list that failure too."
+            topic: "effects"
+            needs: ["failing"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "fallbacks"
+            name: "A value for when it fails"
+            idea: "`parse(text) ?? 0` uses 0 when the call fails, and your function no longer fails for that reason. Use it only when the fallback is really right, because the reason is lost."
+            topic: "effects"
+            needs: ["passing-on", "options"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "catching"
+            name: "Dealing with each failure"
+            idea: "`try { work()? } catch { TooLong { by } => .., Empty { .. } => .. }` handles failures one by one, with their data. The compiler checks that you covered them all."
+            topic: "effects"
+            needs: ["passing-on", "match"]
+            errors: ["non_exhaustive_match", "unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "cleanup"
+            name: "Tidying up no matter what"
+            idea: "`defer lamp.off()` runs when the block ends, whether it ends normally, with `return` or with a failure. `errdefer` runs only after a failure. Several of them run last one first."
+            topic: "effects"
+            needs: ["passing-on", "methods"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `failures`. `bloodletter verify` checks each one with the compiler.
+pub fn failures_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "failing-1"
+            concept: "failing"
+            title: "Pack the suitcase"
+            prompt: "`pack` can fail with `TooHeavy`, but its signature keeps that a secret. Say so in the signature, after the return type."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+pub struct TooHeavy { pub by: u64 }
+
+/// The weight of the suitcase with `item` in it. The limit is 23.
+pub fn pack(weight: u64, item: u64) -> u64 {
+    let total = weight + item
+    if total > 23 { fail TooHeavy { by: total - 23 } }
+    total
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct TooHeavy { pub by: u64 }
+
+/// The weight of the suitcase with `item` in it. The limit is 23.
+pub fn pack(weight: u64, item: u64) -> u64 fails { TooHeavy } {
+    let total = weight + item
+    if total > 23 { fail TooHeavy { by: total - 23 } }
+    total
+}
+"#
+            tests: r#"namespace exercise
+
+test "says by how much it is too heavy" {
+    assert pack(20, 3)? == 23
+    let over = try { pack(20, 5)? } catch { TooHeavy { by } => by + 1000 }
+    assert over == 1002
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "passing-on-1"
+            concept: "passing-on"
+            title: "Two dice"
+            prompt: "`roll_two` calls `die`, which can fail. Pass the failure on: add `?` to both calls, and tell your callers in the signature."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+pub struct NotADie { pub shown: u64 }
+
+/// The value of a die that shows `n`.
+pub fn die(n: u64) -> u64 fails { NotADie } {
+    if n < 1 || n > 6 { fail NotADie { shown: n } }
+    n
+}
+
+/// The sum of two dice.
+pub fn roll_two(a: u64, b: u64) -> u64 {
+    die(a) + die(b)
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct NotADie { pub shown: u64 }
+
+/// The value of a die that shows `n`.
+pub fn die(n: u64) -> u64 fails { NotADie } {
+    if n < 1 || n > 6 { fail NotADie { shown: n } }
+    n
+}
+
+/// The sum of two dice.
+pub fn roll_two(a: u64, b: u64) -> u64 fails { NotADie } {
+    die(a)? + die(b)?
+}
+"#
+            tests: r#"namespace exercise
+
+test "adds real dice and passes on the bad one" {
+    assert roll_two(2, 6)? == 8
+    let shown = try { roll_two(3, 9)? } catch { NotADie { shown } => shown }
+    assert shown == 9
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "fallbacks-1"
+            concept: "fallbacks"
+            title: "How many copies?"
+            prompt: "`std.num.parse_u64` fails when the text isn't a number. Someone who leaves the box empty, or types nonsense, wants one copy. Give that fallback."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+/// The number of copies to print, as typed by the user.
+pub fn copies(typed: str) -> u64 {
+    std.num.parse_u64(typed)
+}
+"#
+            solution: r#"namespace exercise
+
+/// The number of copies to print, as typed by the user.
+pub fn copies(typed: str) -> u64 {
+    std.num.parse_u64(typed) ?? 1
+}
+"#
+            tests: r#"namespace exercise
+
+test "one copy unless told otherwise" {
+    assert copies("12") == 12
+    assert copies("") == 1
+    assert copies("lots") == 1
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "catching-1"
+            concept: "catching"
+            title: "Tell the customer"
+            prompt: "`message` handles an empty account but forgets a locked one. Add the missing case, which says `Locked until day 4`, with the day from the failure."
+            error: "non_exhaustive_match"
+            starter: r#"namespace exercise
+
+pub struct Locked { pub until: u64 }
+pub struct TooLittle { pub missing: u64 }
+
+pub fn withdraw(balance: u64, amount: u64, locked_until: u64) -> u64 fails { Locked, TooLittle } {
+    if locked_until > 0 { fail Locked { until: locked_until } }
+    if amount > balance { fail TooLittle { missing: amount - balance } }
+    balance - amount
+}
+
+/// What to show after someone tries to withdraw money.
+pub fn message(balance: u64, amount: u64, locked_until: u64) -> str {
+    try {
+        let left = withdraw(balance, amount, locked_until)?
+        "$left left"
+    } catch {
+        TooLittle { missing } => "You need $missing more"
+    }
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Locked { pub until: u64 }
+pub struct TooLittle { pub missing: u64 }
+
+pub fn withdraw(balance: u64, amount: u64, locked_until: u64) -> u64 fails { Locked, TooLittle } {
+    if locked_until > 0 { fail Locked { until: locked_until } }
+    if amount > balance { fail TooLittle { missing: amount - balance } }
+    balance - amount
+}
+
+/// What to show after someone tries to withdraw money.
+pub fn message(balance: u64, amount: u64, locked_until: u64) -> str {
+    try {
+        let left = withdraw(balance, amount, locked_until)?
+        "$left left"
+    } catch {
+        TooLittle { missing } => "You need $missing more"
+        Locked { until } => "Locked until day $until"
+    }
+}
+"#
+            tests: r#"namespace exercise
+
+test "every outcome has a message" {
+    assert message(10, 4, 0) == "6 left"
+    assert message(10, 15, 0) == "You need 5 more"
+    assert message(10, 4, 4) == "Locked until day 4"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "cleanup-1"
+            concept: "cleanup"
+            title: "Close the door"
+            prompt: "`visit` forgets to close the door when the room is on fire, because `?` leaves early. Use `defer` right after opening it."
+            starter: r#"namespace exercise
+
+pub struct Fire {}
+pub struct Door { pub open: bool }
+
+pub fn Door.close(mut d: Door) { d.open = false }
+
+pub fn look_around(on_fire: bool) fails { Fire } {
+    if on_fire { fail Fire {} }
+}
+
+/// Goes in, looks around and closes the door again.
+pub fn visit(mut door: Door, on_fire: bool) fails { Fire } {
+    door.open = true
+    look_around(on_fire)?
+    door.close()
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Fire {}
+pub struct Door { pub open: bool }
+
+pub fn Door.close(mut d: Door) { d.open = false }
+
+pub fn look_around(on_fire: bool) fails { Fire } {
+    if on_fire { fail Fire {} }
+}
+
+/// Goes in, looks around and closes the door again.
+pub fn visit(mut door: Door, on_fire: bool) fails { Fire } {
+    door.open = true
+    defer door.close()
+    look_around(on_fire)?
+}
+"#
+            tests: r#"namespace exercise
+
+test "the door is closed, even after a fire" {
+    let door = Door { open: false }
+    visit(mut door, false)?
+    assert !door.open
+    let burned = try { visit(mut door, true)?; false } catch { Fire {} => true }
+    assert burned
+    assert !door.open
+}
+"#
+        },
+    ]
+}

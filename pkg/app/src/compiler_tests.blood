@@ -5,10 +5,25 @@ test "code that compiles gives no verdict yet" {
 }
 
 test "a refusal names each error once" {
-    let json = r#"{"ok":false,"diagnostics":["[access] rejected use_after_move: `a` at exercise.blood:5:13 (expr 8)\n --> x","[access] rejected use_after_move: `b`","[check] rejected live_view: c"]}"#
+    let json = r#"{"ok":false,"diagnostics":["[access] rejected use_after_move: `a` at exercise.blood:5:13 (expr 8)\n --> x","[access] rejected use_after_move: `b` at exercise.blood:6:1","[check] rejected live_view: c at exercise.blood:7:1"]}"#
     let .Some(.Refused { errors, report }) = verdict_of_check(json) else { assert false; return }
     assert errors == ["use_after_move", "live_view"]
     assert report.contains("exercise.blood:5:13")
+}
+
+test "a mistake in the code hides what it broke in the tests" {
+    let own = "[check] rejected unhandled_failure: x at exercise.blood:8:21"
+    let tests = "[check] rejected type_mismatch: y at exercise_tests.blood:4:12"
+    let both = "{\"ok\":false,\"diagnostics\":[\"$tests\",\"$own\"]}"
+    assert verdict_of_check(both) == Option.Some(Verdict.Refused { errors: ["unhandled_failure"], report: own })
+    let only_tests = "{\"ok\":false,\"diagnostics\":[\"$tests\"]}"
+    assert verdict_of_check(only_tests) == Option.Some(Verdict.Refused { errors: ["type_mismatch"], report: tests })
+}
+
+test "says in plain words why runaway code was stopped" {
+    assert stop_words("the VM stopped without a verdict (trap 7)").contains("never ends")
+    assert stop_words("VM byte cap spent (67108864)").contains("memory")
+    assert stop_words("assertion_failed: 1 != 2") == "assertion_failed: 1 != 2"
 }
 
 test "an answer that isn't JSON never counts as compiling" {

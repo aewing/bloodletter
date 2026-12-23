@@ -8,7 +8,7 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
             name: "Parameters borrow"
             idea: "A plain parameter such as `name: str` lets a function read a value that the caller still owns. The function can't keep it or give it away."
             topic: "ownership"
-            needs: []
+            needs: ["functions", "structs"]
             errors: ["moved_read_param"]
         },
         bloodletter.core.Concept {

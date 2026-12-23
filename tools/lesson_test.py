@@ -92,7 +92,7 @@ def main():
         check("lists seven tools", len(tools) == 7, tools)
 
         failed, text = c.call("list_concepts")
-        check("starts with the first concept", not failed and "Next: `borrow`" in text, text)
+        check("starts with the first concept", not failed and "Next: `functions`" in text, text)
         failed, text = c.call("read_manual", topic="ownership")
         check("reads the manual", not failed and len(text) > 1000, text)
         failed, text = c.call("read_manual", topic="--help")
@@ -115,15 +115,17 @@ def main():
         check("stops an answer that eats memory", "Not yet" in text and "too much memory" in text, text)
         failed, text = submit(READS_FILES)
         check("refuses code that reads files", "Not yet" in text and "Fs" in text, text)
-        failed, text = c.call("list_concepts")
+        failed, text = c.call("list_concepts", subject="ownership")
         check("failed answers record nothing", "Explained, not solved yet" in text, text)
         failed, text = submit(FIXED)
         check("accepts a right answer", text.startswith("Passed") and "next review tomorrow" in text, text)
         c.close()
 
         c = Client(program, home)
-        failed, text = c.call("list_concepts")
-        check("remembers after a restart", "Solved alone" in text and "Next: `mutate`" in text, text)
+        failed, text = c.call("list_concepts", subject="ownership")
+        check("remembers after a restart", "Parameters borrow. Solved alone" in text, text)
+        failed, text = c.call("list_concepts", subject="cooking")
+        check("names an unknown subject", failed and "cooking" in text, text)
 
         new = {
             "concept": "move",
@@ -197,7 +199,7 @@ def main():
             t.start()
         for t in threads:
             t.join()
-        failed, text = apps[0].call("list_concepts")
+        failed, text = apps[0].call("list_concepts", subject="ownership")
         check("two apps at once lose nothing", text.count("Explained, not solved yet") == 10, text)
         for app in apps:
             app.close()

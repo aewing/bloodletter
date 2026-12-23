@@ -1,0 +1,150 @@
+namespace bloodletter.lessons
+
+/// Checking your own work: tests, promises about values and limits on memory.
+pub fn checking() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "tests"
+            name: "Tests live next to the code"
+            idea: "`test \"adds up\" { assert add(1, 2) == 3 }` is a test. `assert` stops at the first thing that isn't true and shows both sides of an `==`. Inside a test, `?` on a call that fails makes the test fail."
+            topic: "testing"
+            needs: ["functions", "passing-on"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "contracts"
+            name: "Rules for calling a function"
+            idea: "`fn share(n: u64, by: u64) -> u64 requires by > 0` states what a caller must make sure of. A call that clearly breaks the rule doesn't compile, and any other is checked while the program runs. `ensures` promises something about the result."
+            topic: "language"
+            needs: ["choices", "overflow"]
+            errors: ["contract_violation_static"]
+        },
+        bloodletter.core.Concept {
+            id: "budgets"
+            name: "Keeping memory use at zero"
+            idea: "`@budget(max_heap_allocs: 0)` above a function says it must not ask for memory, and Blood holds it to that. Looking through views and counting is free. Building new text or lists isn't."
+            topic: "perf"
+            needs: ["views", "splitting"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `checking`. `bloodletter verify` checks each one with the compiler.
+pub fn checking_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "tests-1"
+            concept: "tests"
+            title: "Trust the test"
+            prompt: "The test at the bottom of your code says what `initials` should do, and it fails. Read what it expects, then fix `initials`."
+            starter: r#"namespace exercise
+
+/// The first letter of each word in `name`.
+pub fn initials(name: str) -> str {
+    let result = ""
+    for word in name.split(" ") { result.push(word) }
+    result
+}
+
+test "takes the first letter of each word" {
+    assert initials("Ada Lovelace") == "AL"
+}
+"#
+            solution: r#"namespace exercise
+
+/// The first letter of each word in `name`.
+pub fn initials(name: str) -> str {
+    let result = ""
+    for word in name.split(" ") {
+        if !word.is_empty() { result.push(word[0..1]) }
+    }
+    result
+}
+
+test "takes the first letter of each word" {
+    assert initials("Ada Lovelace") == "AL"
+}
+"#
+            tests: r#"namespace exercise
+
+test "works for any number of words" {
+    assert initials("Grace Brewster Hopper") == "GBH"
+    assert initials("Ada") == "A"
+    assert initials("") == ""
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "contracts-1"
+            concept: "contracts"
+            title: "Nobody came"
+            prompt: "`party` breaks the rule of `share`, and the compiler can already see it. Give 0 when there are no guests, and share the sweets among the guests otherwise."
+            error: "contract_violation_static"
+            starter: r#"namespace exercise
+
+/// How many sweets each child gets.
+pub fn share(sweets: u64, children: u64) -> u64 requires children > 0 {
+    sweets / children
+}
+
+/// How many sweets each guest gets, or 0 without guests.
+pub fn party(sweets: u64, guests: u64) -> u64 {
+    if guests == 0 { return share(sweets, 0) }
+    share(sweets, guests)
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many sweets each child gets.
+pub fn share(sweets: u64, children: u64) -> u64 requires children > 0 {
+    sweets / children
+}
+
+/// How many sweets each guest gets, or 0 without guests.
+pub fn party(sweets: u64, guests: u64) -> u64 {
+    if guests == 0 { return 0 }
+    share(sweets, guests)
+}
+"#
+            tests: r#"namespace exercise
+
+test "no guests, no sweets, no crash" {
+    assert party(12, 4) == 3
+    assert party(12, 0) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "budgets-1"
+            concept: "budgets"
+            title: "Count without copying"
+            prompt: "`count_words` splits the text into new pieces only to count them, and that breaks its budget. Count the spaces instead: `text.byte(i)` looks at one byte without copying, and a space is `' '`. There is always one space between two words."
+            starter: r#"namespace exercise
+
+/// How many words `text` has. It must not ask for memory.
+@budget(max_heap_allocs: 0)
+pub fn count_words(text: str) -> u64 {
+    text.split(" ").len()
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many words `text` has. It must not ask for memory.
+@budget(max_heap_allocs: 0)
+pub fn count_words(text: str) -> u64 {
+    let spaces: u64 = 0
+    for i in 0..text.len() { if text.byte(i) == ' ' { spaces += 1 } }
+    spaces + 1
+}
+"#
+            tests: r#"namespace exercise
+
+test "counts words without asking for memory" {
+    assert count_words("one") == 1
+    assert count_words("a rather longer sentence with seven words") == 7
+}
+"#
+        },
+    ]
+}

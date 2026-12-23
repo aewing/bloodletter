@@ -1,7 +1,8 @@
 namespace bloodletter.app
 
 priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over standard input and output
-       bloodletter verify [ID]  check the built-in exercises with the compiler
+       bloodletter verify [ID].. check the built-in exercises with the compiler,
+                                 or only those of a subject, concept or exercise
        bloodletter --version
 "
 
@@ -19,7 +20,7 @@ priv fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, st
     try {
         match command {
             "mcp" if args.len() == 1 => serve()?,
-            "verify" if args.len() <= 2 => return verify(if args.len() == 2 { args[1].clone() } else { "" })?,
+            "verify" => return verify([a.clone() for a in args[1..]])?,
             "--version" => std.sys.Stdio.write_out("bloodletter $VERSION\n")?,
             _ => {
                 std.sys.Stdio.eprintln(USAGE.trim())
@@ -53,21 +54,32 @@ priv fn serve() needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sy
     }
 }
 
-/// Checks the built-in exercise `only`, or all of them, and prints what is wrong.
-priv fn verify(only: str) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
-    let checked: u64 = 0
+/// Checks the built-in exercises that `wanted` names, or all of them, and prints what is wrong. A name
+/// is the id of a subject, a concept or an exercise.
+priv fn verify(wanted: Vec<str>) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
+    let used: Vec<str> = []
     let bad: u64 = 0
-    for e in bloodletter.lessons.exercises() {
-        if !only.is_empty() && e.id != only { continue }
-        checked += 1
-        let problems = problems_of(e)?
-        if problems.is_empty() {
-            std.sys.Stdio.write_out("ok   ${e.id}\n")?
-        } else {
-            bad += 1
-            std.sys.Stdio.write_out("FAIL ${e.id}\n${std.text.join(problems, "\n")}\n")?
+    for s in bloodletter.lessons.subjects() {
+        for e in s.exercises {
+            let named = false
+            for id in wanted {
+                if id == s.id || id == e.concept || id == e.id {
+                    named = true
+                    used.push(id.clone())
+                }
+            }
+            if !named && !wanted.is_empty() { continue }
+            let problems = problems_of(e)?
+            if problems.is_empty() {
+                std.sys.Stdio.write_out("ok   ${e.id}\n")?
+            } else {
+                bad += 1
+                std.sys.Stdio.write_out("FAIL ${e.id}\n${std.text.join(problems, "\n")}\n")?
+            }
         }
     }
-    if checked == 0 { fail Trouble { message: "There is no built-in exercise `$only`." } }
+    for id in wanted {
+        if !used.contains(id) { fail Trouble { message: "No built-in subject, concept or exercise is called `$id`." } }
+    }
     if bad == 0 { 0 } else { 1 }
 }

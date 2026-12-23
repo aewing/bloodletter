@@ -1,0 +1,148 @@
+namespace bloodletter.lessons
+
+/// Below text: bytes, slices and reading data that others made.
+pub fn bytes() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "bytes-and-text"
+            name: "Bytes aren't text yet"
+            idea: "Files and networks give you bytes, `[u8]`. Text, `str`, is always valid UTF-8, so turning bytes into text can fail: `std.bytes.to_str(data)?`. The other way always works: `std.bytes.of_str(text)`."
+            topic: "bytes"
+            needs: ["text", "passing-on"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "slices"
+            name: "A window onto a list"
+            idea: "`data[2..5]` looks at items 2, 3 and 4 without copying them, and a parameter of type `[u8]` takes any such window. `data[1..]` leaves out the first. Going past the end stops the program, so check the length first."
+            topic: "bytes"
+            needs: ["views", "lists"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "reading-data"
+            name: "Reading data piece by piece"
+            idea: "`std.bytes.Reader.new(data)` walks through bytes: `r.u8()` and `r.u16_be()` take the next number, and give `.None` when there isn't enough left. So cut-off data can't make your program read past the end."
+            topic: "bytes"
+            needs: ["slices", "options"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `bytes`. `bloodletter verify` checks each one with the compiler.
+pub fn bytes_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "bytes-and-text-1"
+            concept: "bytes-and-text"
+            title: "Message from afar"
+            prompt: "The bytes come from the network, so they may not be text at all. Give the text when they are, and `(not text)` when they aren't."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+/// The message in `data`, ready to show.
+pub fn show(data: [u8]) -> str {
+    std.bytes.to_str(data)
+}
+"#
+            solution: r#"namespace exercise
+
+/// The message in `data`, ready to show.
+pub fn show(data: [u8]) -> str {
+    std.bytes.to_str(data) ?? "(not text)"
+}
+"#
+            tests: r#"namespace exercise
+
+test "shows text and survives anything else" {
+    assert show(b"hello") == "hello"
+    let broken: Vec<u8> = [104, 255, 254]
+    assert show(broken) == "(not text)"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "slices-1"
+            concept: "slices"
+            title: "Without the wrapping"
+            prompt: "Each packet has 2 bytes in front and 1 at the end around its contents. `size_of_contents` counts everything. Pass `count` a slice with only the contents, and give 0 for a packet that is too short."
+            starter: r#"namespace exercise
+
+/// How many bytes of `data` aren't zero.
+pub fn count(data: [u8]) -> u64 {
+    let n: u64 = 0
+    for b in data { if b != 0 { n += 1 } }
+    n
+}
+
+/// How many bytes of the packet's contents aren't zero.
+pub fn size_of_contents(packet: [u8]) -> u64 {
+    count(packet)
+}
+"#
+            solution: r#"namespace exercise
+
+/// How many bytes of `data` aren't zero.
+pub fn count(data: [u8]) -> u64 {
+    let n: u64 = 0
+    for b in data { if b != 0 { n += 1 } }
+    n
+}
+
+/// How many bytes of the packet's contents aren't zero.
+pub fn size_of_contents(packet: [u8]) -> u64 {
+    if packet.len() < 3 { return 0 }
+    count(packet[2..packet.len() - 1])
+}
+"#
+            tests: r#"namespace exercise
+
+test "counts only what is inside" {
+    let packet: Vec<u8> = [1, 1, 7, 0, 7, 9]
+    assert size_of_contents(packet) == 2
+    let empty: Vec<u8> = [1, 1, 9]
+    assert size_of_contents(empty) == 0
+    let cut_off: Vec<u8> = [1]
+    assert size_of_contents(cut_off) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "reading-data-1"
+            concept: "reading-data"
+            title: "How big is the picture?"
+            prompt: "The data starts with one byte for the version, then the width and the height as big-endian `u16`. Read all three in order, and give the width times the height, or `.None` when the data is cut off."
+            starter: r#"namespace exercise
+
+/// The number of dots in the picture, or `.None` when `data` is cut off.
+pub fn dots(data: [u8]) -> Option<u64> {
+    let r = std.bytes.Reader.new(data)
+    let .Some(width) = r.u16_be() else { return .None }
+    let .Some(height) = r.u16_be() else { return .None }
+    .Some(width.to_u64() * height.to_u64())
+}
+"#
+            solution: r#"namespace exercise
+
+/// The number of dots in the picture, or `.None` when `data` is cut off.
+pub fn dots(data: [u8]) -> Option<u64> {
+    let r = std.bytes.Reader.new(data)
+    let .Some(_version) = r.u8() else { return .None }
+    let .Some(width) = r.u16_be() else { return .None }
+    let .Some(height) = r.u16_be() else { return .None }
+    .Some(width.to_u64() * height.to_u64())
+}
+"#
+            tests: r#"namespace exercise
+
+test "reads the size after the version" {
+    let data: Vec<u8> = [1, 1, 0, 0, 100]
+    assert dots(data) == Option.Some(25600u64)
+    let cut_off: Vec<u8> = [1, 1, 0, 0]
+    assert dots(cut_off).is_none()
+}
+"#
+        },
+    ]
+}
