@@ -1,0 +1,527 @@
+namespace bloodletter.lessons
+
+/// The parts of the standard library that most programs need sooner or later.
+pub fn toolbox() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "parsing"
+            name: "Numbers out of text"
+            idea: "`std.num.parse_u64(text)?` turns text into a number. It can fail in two ways: `std.Malformed` when the text isn't a number, and `std.Overflow` when the number is too big. It accepts no spaces, so `text.trim()` first. There is one for each type, such as `parse_i64` and `parse_f64`."
+            topic: "std"
+            needs: ["splitting", "fallbacks"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "sets"
+            name: "Have I seen this before?"
+            idea: "A `Set` holds each value once. `seen.insert(x)` gives `true` if `x` is new and `false` if it was there already, so one call both asks and remembers. `seen.contains(x)` only asks."
+            topic: "std"
+            needs: ["maps"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "files"
+            name: "Keep files at the edge"
+            idea: "`std.sys.Fs.read_text(path)?` reads a file and `std.sys.write_text(path, text)?` replaces it. Put them in one layer, behind a small service of your own such as `Notes`. Everything else asks for `Notes`, so you can test it with a layer that holds plain text instead of a disk."
+            topic: "effects"
+            needs: ["providing", "fallbacks"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "paths"
+            name: "Paths can climb out"
+            idea: "A path is text with rules. `std.path.file_name(path)?` gives its last part, and `std.path.normalize(path)` works out every `..`. That matters when a name comes from someone else: `photos/../notes` starts with `photos`, but leads out of it. In a real program, `std.path.join` puts paths together."
+            topic: "std"
+            needs: ["text", "fallbacks"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "durations"
+            name: "Time comes with a unit"
+            idea: "Is 500 a lot? It depends on the unit, so Blood has a type for it: `std.time.millis(500)` and `std.time.seconds(2)` both make a `std.time.Duration`. You can compare durations with each other, but not with a plain number."
+            topic: "std"
+            needs: ["structs"]
+            errors: ["type_mismatch"]
+        },
+        bloodletter.core.Concept {
+            id: "dates"
+            name: "Let the calendar do the counting"
+            idea: "`std.time.parse_date(\"2028-02-27\")?` reads a date, and `std.time.add_days(date, 3)` knows about short months and leap years. `std.time.format_date` turns it back into text, and `std.time.weekday` tells you the day of the week."
+            topic: "std"
+            needs: ["passing-on", "match"]
+            errors: ["unhandled_failure"]
+        },
+        bloodletter.core.Concept {
+            id: "json"
+            name: "JSON from a struct"
+            idea: "Put `@derive(std.Json)` on a struct, and `std.json.encode(song)` writes it as JSON while `std.json.decode<Song>(text)?` reads it back. Reading fails if a field is missing, unless its type is an `Option`. Fields you don't know are skipped."
+            topic: "std"
+            needs: ["derive", "options", "passing-on"]
+            errors: ["trait_impl"]
+        },
+        bloodletter.core.Concept {
+            id: "json-parts"
+            name: "One thing out of a big JSON"
+            idea: "Sometimes you want one value and don't care about the rest. `std.json.Cursor.new(bytes)` points at the start, `.field(\"user\")?` and `.index(0)?` step inside, and `.as_str()?` or `.as_u64()?` takes the value. `.u64_or(\"port\", 80)?` has an answer ready if the field is missing."
+            topic: "std"
+            needs: ["json", "bytes-and-text"]
+            errors: []
+        },
+    ]
+}
+
+/// The exercises for `toolbox`. `bloodletter verify` checks each one with the compiler.
+pub fn toolbox_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "parsing-1"
+            concept: "parsing"
+            title: "Two ways to fail"
+            prompt: "`double` admits that the text may not be a number, but forgets that the number may be too big. Say so in the signature."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+/// Twice the number in `text`.
+pub fn double(text: str) -> u64 fails { std.Malformed } {
+    std.num.parse_u64(text)? * 2
+}
+"#
+            solution: r#"namespace exercise
+
+/// Twice the number in `text`.
+pub fn double(text: str) -> u64 fails { std.Malformed, std.Overflow } {
+    std.num.parse_u64(text)? * 2
+}
+"#
+            tests: r#"namespace exercise
+
+test "doubles a number and refuses anything else" {
+    assert double("21")? == 42
+    let word: Option<u64> = try double("many")
+    assert word.is_none()
+    let huge: Option<u64> = try double("99999999999999999999999")
+    assert huge.is_none()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "parsing-2"
+            concept: "parsing"
+            title: "The shopping bill"
+            prompt: "Each line should hold one price. Add up the prices, and count a line that isn't a number as 0. Some lines have spaces around the price, and those are lost right now."
+            starter: r#"namespace exercise
+
+/// The sum of the prices in `bill`, which has one on each line.
+pub fn total(bill: str) -> u64 {
+    let sum: u64 = 0
+    for line in bill.lines() { sum += std.num.parse_u64(line) ?? 0 }
+    sum
+}
+"#
+            solution: r#"namespace exercise
+
+/// The sum of the prices in `bill`, which has one on each line.
+pub fn total(bill: str) -> u64 {
+    let sum: u64 = 0
+    for line in bill.lines() { sum += std.num.parse_u64(line.trim()) ?? 0 }
+    sum
+}
+"#
+            tests: r#"namespace exercise
+
+test "adds up every price" {
+    assert total("3\n 4\n5 ") == 12
+}
+
+test "a line without a number counts as nothing" {
+    assert total("3\nbread\n\n4") == 7
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "sets-1"
+            concept: "sets"
+            title: "Said twice"
+            prompt: "Give the first word that has already appeared earlier in the list, or `.None` if no word repeats. Go through the list only once."
+            starter: r#"namespace exercise
+
+/// The first word in `words` that was there before.
+pub fn first_repeat(words: [str]) -> Option<str> {
+    let seen: Set<str> = Set.new()
+    .None
+}
+"#
+            solution: r#"namespace exercise
+
+/// The first word in `words` that was there before.
+pub fn first_repeat(words: [str]) -> Option<str> {
+    let seen: Set<str> = Set.new()
+    for w in words {
+        if !seen.insert(w.clone()) { return .Some(w.clone()) }
+    }
+    .None
+}
+"#
+            tests: r#"namespace exercise
+
+test "finds the first word that comes back" {
+    assert first_repeat(["a", "b", "c", "b", "a"]) == .Some("b")
+}
+
+test "a list without repeats has none" {
+    assert first_repeat(["a", "b"]) == .None
+    assert first_repeat([]) == .None
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "files-1"
+            concept: "files"
+            title: "Hello, whoever you are"
+            prompt: "`greeting` reads a name from the notes, but there may be no such note. Greet a `stranger` then."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+/// Where notes are kept. In the real program, a layer reads them with `std.sys.Fs`.
+pub service Notes { fn read(name: str) -> str fails { std.NotFound } }
+
+/// Greets the person whose name is in `note`.
+pub fn greeting(note: str) -> str needs { Notes } {
+    let name = Notes.read(note)
+    "Hello, ${name.trim()}!"
+}
+"#
+            solution: r#"namespace exercise
+
+/// Where notes are kept. In the real program, a layer reads them with `std.sys.Fs`.
+pub service Notes { fn read(name: str) -> str fails { std.NotFound } }
+
+/// Greets the person whose name is in `note`.
+pub fn greeting(note: str) -> str needs { Notes } {
+    let name = Notes.read(note) ?? "stranger"
+    "Hello, ${name.trim()}!"
+}
+"#
+            tests: r#"namespace exercise
+
+/// Holds a single note, called `me`.
+layer Paper(): Notes {
+    fn read(name: str) -> str fails { std.NotFound } {
+        if name == "me" { "Ada\n" } else { fail std.NotFound {} }
+    }
+}
+
+test "greets by name, or a stranger" {
+    provide { Paper() } {
+        assert greeting("me") == "Hello, Ada!"
+        assert greeting("you") == "Hello, stranger!"
+    }
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "paths-1"
+            concept: "paths"
+            title: "Into the backup folder"
+            prompt: "`backup_of(\"notes/today.txt\")` should be `backup/today.txt`: the same file name, in the folder `backup`. A path without a file name goes to `backup/unnamed`."
+            starter: r#"namespace exercise
+
+/// Where the copy of the file at `path` goes.
+pub fn backup_of(path: str) -> str {
+    "backup/$path"
+}
+"#
+            solution: r#"namespace exercise
+
+/// Where the copy of the file at `path` goes.
+pub fn backup_of(path: str) -> str {
+    "backup/${std.path.file_name(path) ?? "unnamed"}"
+}
+"#
+            tests: r#"namespace exercise
+
+test "only the file name counts" {
+    assert backup_of("notes/today.txt") == "backup/today.txt"
+    assert backup_of("/home/ada/list.txt") == "backup/list.txt"
+    assert backup_of("") == "backup/unnamed"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "paths-2"
+            concept: "paths"
+            title: "Stay in the folder"
+            prompt: "Visitors choose `name`, and must only get files from `photos`. Work out where the path really leads, and give `.None` unless it starts with `photos/`."
+            starter: r#"namespace exercise
+
+/// The path of a visitor's photo, if it is in `photos`.
+pub fn photo(name: str) -> Option<str> {
+    let path = "photos/$name"
+    .Some(path)
+}
+"#
+            solution: r#"namespace exercise
+
+/// The path of a visitor's photo, if it is in `photos`.
+pub fn photo(name: str) -> Option<str> {
+    let path = std.path.normalize("photos/$name")
+    if path.starts_with("photos/") { .Some(path) } else { .None }
+}
+"#
+            tests: r#"namespace exercise
+
+test "finds photos" {
+    assert photo("cat.png") == .Some("photos/cat.png")
+    assert photo("2028/../cat.png") == .Some("photos/cat.png")
+}
+
+test "nobody gets out of the folder" {
+    assert photo("../secret.txt") == .None
+    assert photo("2028/../../secret.txt") == .None
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "durations-1"
+            concept: "durations"
+            title: "Half a second"
+            prompt: "An answer is slow if it took longer than 500 milliseconds. Tell the compiler which 500 you mean."
+            error: "type_mismatch"
+            starter: r#"namespace exercise
+
+/// Whether an answer that took this long is too slow.
+pub fn is_slow(took: std.time.Duration) -> bool {
+    took > 500
+}
+"#
+            solution: r#"namespace exercise
+
+/// Whether an answer that took this long is too slow.
+pub fn is_slow(took: std.time.Duration) -> bool {
+    took > std.time.millis(500)
+}
+"#
+            tests: r#"namespace exercise
+
+test "slow means more than half a second" {
+    assert is_slow(std.time.seconds(1))
+    assert !is_slow(std.time.millis(500))
+    assert !is_slow(std.time.millis(20))
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "dates-1"
+            concept: "dates"
+            title: "Back to the library"
+            prompt: "A book is due 14 days after you borrow it. Take the day as text, such as `2028-02-20`, and give the due date the same way."
+            error: "unhandled_failure"
+            starter: r#"namespace exercise
+
+/// When a book borrowed on `day` has to be back.
+pub fn due(day: str) -> str fails { std.Malformed } {
+    let borrowed = std.time.parse_date(day)
+    std.time.format_date(borrowed)
+}
+"#
+            solution: r#"namespace exercise
+
+/// When a book borrowed on `day` has to be back.
+pub fn due(day: str) -> str fails { std.Malformed } {
+    let borrowed = std.time.parse_date(day)?
+    std.time.format_date(std.time.add_days(borrowed, 14))
+}
+"#
+            tests: r#"namespace exercise
+
+test "counts through the end of a month" {
+    assert due("2027-05-03")? == "2027-05-17"
+    assert due("2027-02-20")? == "2027-03-06"
+}
+
+test "a leap year has one day more" {
+    assert due("2028-02-20")? == "2028-03-05"
+}
+
+test "refuses a day that doesn't exist" {
+    let never: Option<str> = try due("2027-02-30")
+    assert never.is_none()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "dates-2"
+            concept: "dates"
+            title: "Is it the weekend?"
+            prompt: "`std.time.weekday(date)` gives a `std.time.Weekday`, an enum with `.Mon` to `.Sun`. Say whether the date is a Saturday or a Sunday."
+            starter: r#"namespace exercise
+
+/// Whether `date` is a Saturday or a Sunday.
+pub fn is_weekend(date: std.time.Date) -> bool {
+    false
+}
+"#
+            solution: r#"namespace exercise
+
+/// Whether `date` is a Saturday or a Sunday.
+pub fn is_weekend(date: std.time.Date) -> bool {
+    match std.time.weekday(date) {
+        .Sat | .Sun => true
+        _ => false
+    }
+}
+"#
+            tests: r#"namespace exercise
+
+test "two days out of seven" {
+    assert is_weekend(std.time.parse_date("2028-01-01")?)
+    assert is_weekend(std.time.parse_date("2028-01-02")?)
+    assert !is_weekend(std.time.parse_date("2028-01-03")?)
+    assert !is_weekend(std.time.parse_date("2028-01-07")?)
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "json-1"
+            concept: "json"
+            title: "Save the song"
+            prompt: "`save` wants to write a song as JSON, but `Song` doesn't know how. Give it that ability with one line."
+            error: "trait_impl"
+            starter: r#"namespace exercise
+
+pub struct Song { title: str, seconds: u64 }
+
+/// The song as JSON.
+pub fn save(song: Song) -> str {
+    std.json.encode(song)
+}
+"#
+            solution: r#"namespace exercise
+
+@derive(std.Json)
+pub struct Song { title: str, seconds: u64 }
+
+/// The song as JSON.
+pub fn save(song: Song) -> str {
+    std.json.encode(song)
+}
+"#
+            tests: r#"namespace exercise
+
+test "writes every field" {
+    assert save(Song { title: "Red", seconds: 200 }) == "{\"title\":\"Red\",\"seconds\":200}"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "json-2"
+            concept: "json"
+            title: "Not everyone has a nickname"
+            prompt: "`shown_name` fails for people without a nickname, because `nickname` has to be there. Make it optional, and show the name instead when it's missing."
+            starter: r#"namespace exercise
+
+@derive(std.Json)
+pub struct Person { name: str, nickname: str }
+
+/// What to call the person described in `text`.
+pub fn shown_name(text: str) -> str fails { std.json.Bad } {
+    let person = std.json.decode<Person>(text)?
+    person.nickname.clone()
+}
+"#
+            solution: r#"namespace exercise
+
+@derive(std.Json)
+pub struct Person { name: str, nickname: Option<str> }
+
+/// What to call the person described in `text`.
+pub fn shown_name(text: str) -> str fails { std.json.Bad } {
+    let person = std.json.decode<Person>(text)?
+    person.nickname.clone() ?? person.name.clone()
+}
+"#
+            tests: r#"namespace exercise
+
+test "uses the nickname when there is one" {
+    assert shown_name("{\"name\":\"Margaret\",\"nickname\":\"Peg\"}")? == "Peg"
+}
+
+test "uses the name otherwise" {
+    assert shown_name("{\"name\":\"Margaret\"}")? == "Margaret"
+}
+
+test "a person needs a name" {
+    assert (try shown_name("{\"nickname\":\"Peg\"}")).is_err()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "json-parts-1"
+            concept: "json-parts"
+            title: "Only the city"
+            prompt: "A weather service sends a lot of JSON, and you want only the city: the field `name` inside `city`. Step to it with a cursor."
+            starter: r#"namespace exercise
+
+/// The name of the city in `answer`.
+pub fn city(answer: [u8]) -> str fails { std.json.Bad } {
+    let start = std.json.Cursor.new(answer)
+    start.field("name")?.as_str()?
+}
+"#
+            solution: r#"namespace exercise
+
+/// The name of the city in `answer`.
+pub fn city(answer: [u8]) -> str fails { std.json.Bad } {
+    let start = std.json.Cursor.new(answer)
+    start.field("city")?.field("name")?.as_str()?
+}
+"#
+            tests: r#"namespace exercise
+
+test "steps inside" {
+    assert city(b"{\"wind\":3,\"city\":{\"id\":7,\"name\":\"Oslo\"}}")? == "Oslo"
+}
+
+test "says so when there is no city" {
+    assert (try city(b"{\"wind\":3}")).is_err()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "json-parts-2"
+            concept: "json-parts"
+            title: "Port 8080, unless told otherwise"
+            prompt: "The settings may name a `port`. If they don't, use 8080. Something that isn't a number should still fail."
+            starter: r#"namespace exercise
+
+/// The port in `settings`, or 8080.
+pub fn port(settings: [u8]) -> u64 fails { std.json.Bad } {
+    let start = std.json.Cursor.new(settings)
+    start.field("port")?.as_u64()?
+}
+"#
+            solution: r#"namespace exercise
+
+/// The port in `settings`, or 8080.
+pub fn port(settings: [u8]) -> u64 fails { std.json.Bad } {
+    let start = std.json.Cursor.new(settings)
+    start.u64_or("port", 8080)?
+}
+"#
+            tests: r#"namespace exercise
+
+test "uses the port that was chosen" {
+    assert port(b"{\"port\":3000}")? == 3000
+}
+
+test "has one ready otherwise" {
+    assert port(b"{}")? == 8080
+}
+
+test "refuses a port that isn't a number" {
+    assert (try port(b"{\"port\":\"front door\"}")).is_err()
+}
+"#
+        },
+    ]
+}

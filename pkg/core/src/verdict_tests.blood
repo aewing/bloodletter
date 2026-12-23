@@ -58,6 +58,12 @@ test "an answer must do what the exercise is about, and a comment about it isn't
     assert e.fair_verdict("", failed) == failed
 }
 
+test "code that only a real program can run isn't called wrong" {
+    let choice = "{\"name\":\"t\",\"refusal\":\"host effects require native execution\"}"
+    let .Some(.Failed { report }) = verdict_of_test("{\"ok\":false,\"choices\":[$choice,$choice]}") else { assert false; return }
+    assert report.starts_with("This compiles") && !report.contains("\n")
+}
+
 test "a report without an error name gives an empty name" {
     assert error_name("something else") == ""
     assert error_name("[load] rejected ") == ""

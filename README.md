@@ -9,7 +9,7 @@ Bloodletter is a website and a desktop app. Both have the same lessons, exercise
 
 ## What you get
 
-- **A course.** 49 short lessons in ten subjects, from "functions give back their last line" to concurrency and bytes, with 61 exercises. Each lesson names the compiler errors you'll meet and links to the manual.
+- **A course.** 57 short lessons in eleven subjects, from "functions give back their last line" to concurrency, files and JSON, with 74 exercises. Each lesson names the compiler errors you'll meet and links to the manual.
 - **The real compiler.** Blood itself checks your code and runs the tests. On the website it runs inside the page, and the app brings its own copy, so there is nothing to install.
 - **A tutor.** It sees your lesson, your code and what the compiler said, and it nudges before it tells. It can try code with the compiler before it shows you any.
 - **A memory.** Solving something alone counts for more than solving it with help, and lessons come back for review just before you'd forget them.

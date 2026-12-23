@@ -82,6 +82,13 @@ pub fn subjects() -> Vec<Subject> {
             concepts: bytes()
             exercises: bytes_exercises()
         },
+        Subject {
+            id: "toolbox"
+            name: "Blood's toolbox"
+            about: "Numbers, files, dates and JSON with the standard library."
+            concepts: toolbox()
+            exercises: toolbox_exercises()
+        },
     ]
 }
 
