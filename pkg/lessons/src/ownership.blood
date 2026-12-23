@@ -30,7 +30,7 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "clone"
             name: "Copying on purpose"
-            idea: "To copy an owned value you write `.clone()`, so a reader can see the cost. The copy is yours to change. There is one exception: a slice of text, such as `name[0..2]`, is copied when it is used as an owned `str`."
+            idea: "Handing a list or a text to a function, or storing it, never makes a copy for you. `.clone()` does: it gives you a second value to change, and the first stays as it was."
             topic: "ownership"
             needs: ["borrow", "mutate"]
             errors: ["cannot_mutate_immutable_borrow", "moved_read_param"]

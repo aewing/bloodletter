@@ -108,3 +108,9 @@ test "ids are lowercase words joined by hyphens" {
     assert is_id("one-writer") && is_id("borrow") && is_id("take-2")
     for bad in ["", "-a", "a-", "a--b", "A", "a b", "../a", "a/b"] { assert !is_id(bad) }
 }
+
+test "a record saved before help was tracked still loads" {
+    let old = r#"{"format":1,"records":[{"concept":"move","level":"Alone","streak":0,"due_day":101,"blood":"0.0.19","solved":["a"]}]}"#
+    let p = std.json.decode<Progress>(old)?
+    assert p.level_of("move") == Level.Alone && !p.helped_today("move", "a", 0)
+}

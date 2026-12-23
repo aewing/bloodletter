@@ -34,8 +34,9 @@ priv const RUN_LIMIT_NS: u64 = 60_000_000_000
 
 /// Starts a program that can't use much memory or run for long, and neither can what it starts.
 /// The kernel applies the limits to each process, so they hold even for one that outlives Blood.
-/// macOS ignores the memory limit.
-priv const LIMITED: str = "ulimit -d 524288; ulimit -t 30; exec \"$@\""
+/// macOS ignores the memory limit. 2 GB leaves room for Blood itself, which needs more memory the
+/// more processor cores there are.
+priv const LIMITED: str = "ulimit -d 2097152; ulimit -t 30; exec \"$@\""
 
 pub layer Compiler.Live: Compiler needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     fn judge(code: str, tests: str) -> Verdict fails { Trouble } {

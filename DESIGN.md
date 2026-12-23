@@ -65,7 +65,7 @@ Asking for the solution is a miss, and moves `Alone` and `Kept` back to `Helped`
 
 An exercise solved on the same day as a hint or its solution counts as `Helped`, however it is reported, because copying isn't knowing. A review starts with the exercise, not with an explanation.
 
-The learner's AI reports whether it gave a hint, so a level is only as honest as that report. An exercise must not be solvable without the idea it teaches: code the learner shouldn't change belongs in the tests file, where they can't change it.
+The learner's AI reports whether it gave a hint, so a level is only as honest as that report. An exercise should be hard to pass without the idea it teaches. Code the learner shouldn't change belongs in the tests file, where they can't change it.
 
 ## First slice
 

@@ -17,8 +17,8 @@ pub struct Record {
     /// Ids of the exercises solved, each once, latest last.
     pub solved: Vec<str>
     /// Ids of the exercises the learner had help with on `helped_day`.
-    pub helped: Vec<str>
-    pub helped_day: u32
+    pub helped: Vec<str> = []
+    pub helped_day: u32 = 0
 }
 
 @derive(std.Json)

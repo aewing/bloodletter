@@ -5,9 +5,11 @@ pub const VERSION: str = "0.1.0"
 /// The protocol version where every request names its own version, and there is no handshake.
 pub const MODERN: str = "2026-07-28"
 
-/// The versions that start with an `initialize` handshake, newest first. `2025-03-26` is left out
-/// because it requires batches, which every other version forbids or does without.
-pub const LEGACY: [str; 3] = ["2025-11-25", "2025-06-18", "2024-11-05"]
+/// The versions that start with an `initialize` handshake, newest first.
+pub const LEGACY: [str; 4] = ["2025-11-25", "2025-06-18", BATCHING, "2024-11-05"]
+
+/// The only version where one line may hold several messages.
+priv const BATCHING: str = "2025-03-26"
 
 priv const META_VERSION: str = "io.modelcontextprotocol/protocolVersion"
 priv const META_CAPABILITIES: str = "io.modelcontextprotocol/clientCapabilities"
@@ -21,6 +23,8 @@ pub struct Server {
     priv home: str
     /// Whether the client opened with `initialize`.
     priv legacy: bool = false
+    /// Whether the client may send several messages on one line.
+    priv batches: bool = false
 }
 
 pub fn Server.new(home: str) -> Server { Server { home: home.clone() } }
@@ -35,25 +39,49 @@ pub fn Server.answer(mut s: Server, line: [u8]) -> Option<std.bytes.Bytes> needs
         }
     }
     match move incoming {
-        .Batch { .. } => write_error(jsonrpc.Id.null(), jsonrpc.RpcError.invalid_request_msg("Send one message per line."), mut out),
-        .Single { item: .Invalid { id, error } } => write_error(id, error, mut out),
-        .Single { item: .Notification { .. } } => return .None,
-        .Single { item: .Request { request } } => {
+        .Single { item } => {
+            s.answer_item(item, mut out)
+            if out.is_empty() { return .None }
+            out.push_byte('\n')
+        }
+        .Batch { items } => {
+            if !s.batches {
+                write_error(jsonrpc.Id.null(), jsonrpc.RpcError.invalid_request_msg("Send one message per line."), mut out)
+                return .Some(move out)
+            }
+            for item in items {
+                let one = std.bytes.Bytes.new()
+                s.answer_item(item, mut one)
+                if one.is_empty() { continue }
+                out.push_byte(if out.is_empty() { '[' } else { ',' })
+                out.push_bytes(one)
+            }
+            if out.is_empty() { return .None }
+            out.push_str("]\n")
+        }
+    }
+    .Some(move out)
+}
+
+/// Writes the answer to one message, or nothing when it needs none.
+priv fn Server.answer_item(mut s: Server, item: jsonrpc.IncomingItem, mut out: std.bytes.Bytes) needs { Compiler, std.sys.Clock, std.sys.Fs } {
+    match item {
+        .Notification { .. } => {}
+        .Invalid { id, error } => jsonrpc.encode_error_into(id, error, mut out),
+        .Request { request } => {
             try {
                 let result = s.result_of(request)?
                 try { jsonrpc.encode_result_raw_into(request.id, result, mut out)? } catch {
                     jsonrpc.Error { message, .. } => fail jsonrpc.RpcError.internal_error(message),
                 }
-                out.push_byte('\n')
             } catch {
                 e => {
                     out.clear()
-                    write_error(request.id, e, mut out)
+                    jsonrpc.encode_error_into(request.id, e, mut out)
                 }
             }
         }
     }
-    .Some(move out)
 }
 
 priv fn write_error(id: jsonrpc.Id, error: jsonrpc.RpcError, mut out: std.bytes.Bytes) {
@@ -67,8 +95,10 @@ priv fn Server.result_of(mut s: Server, request: jsonrpc.Request) -> str needs {
     let modern = s.is_modern(request.method, params)?
     match request.method {
         "initialize" => {
+            let version = shared_version(text_at(params, "protocolVersion"))
             s.legacy = true
-            initialize_result(text_at(params, "protocolVersion"))
+            s.batches = version == BATCHING
+            initialize_result(version)
         }
         "ping" if !modern => "{}",
         "server/discover" if modern => discover_result(),
@@ -104,10 +134,13 @@ priv fn Server.is_modern(s: Server, method: str, params: std.json.Value) -> bool
 @derive(std.Json)
 priv struct VersionProblem { supported: Vec<str>, requested: str }
 
-/// The answer to the handshake: the client's version if it is known, or else the newest one.
-priv fn initialize_result(asked: str) -> str {
-    let version = LEGACY[0].clone()
-    for v in LEGACY { if v == asked { version = v.clone() } }
+/// The version to use after a handshake: the client's if it is known, or else the newest one.
+priv fn shared_version(asked: str) -> str {
+    for v in LEGACY { if v == asked { return v.clone() } }
+    LEGACY[0].clone()
+}
+
+priv fn initialize_result(version: str) -> str {
     let w = std.json.Writer.new()
     w.object() { mut w =>
         w.field_str("protocolVersion", version)

@@ -341,24 +341,25 @@ test "echoes each word once" {
             id: "linear-1"
             concept: "linear"
             title: "Hand back the tickets"
-            prompt: "`visit` issues two tickets and should hand both back and return the sum of their numbers. It forgets one, and the compiler notices. Hand back both."
+            prompt: "`visit` takes a ticket for a coat and one for a hat, and should hand both back. It forgets one, and the compiler notices. Hand back both."
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 
-/// Issues two tickets, hands them back, and returns the sum of their numbers.
-pub fn visit(first: u64, second: u64) -> u64 {
-    let coat = issue(first)
-    let hat = issue(second)
-    hand_back(move coat)
+/// Takes a ticket for a coat and one for a hat, then hands both back.
+pub fn visit(mut room: Cloakroom) {
+    let coat = room.issue()
+    let hat = room.issue()
+    room.hand_back(move coat)
 }
 "#
             solution: r#"namespace exercise
 
-/// Issues two tickets, hands them back, and returns the sum of their numbers.
-pub fn visit(first: u64, second: u64) -> u64 {
-    let coat = issue(first)
-    let hat = issue(second)
-    hand_back(move coat) + hand_back(move hat)
+/// Takes a ticket for a coat and one for a hat, then hands both back.
+pub fn visit(mut room: Cloakroom) {
+    let coat = room.issue()
+    let hat = room.issue()
+    room.hand_back(move coat)
+    room.hand_back(move hat)
 }
 "#
             tests: r#"namespace exercise
@@ -366,16 +367,24 @@ pub fn visit(first: u64, second: u64) -> u64 {
 /// A cloakroom ticket. Every ticket has to be handed back.
 pub linear struct Ticket { id: u64 }
 
-pub fn issue(id: u64) -> Ticket { Ticket { id } }
+pub struct Cloakroom { issued: u64 = 0, returned: Vec<u64> }
 
-/// Hands a ticket back and returns its number.
-pub fn hand_back(move ticket: Ticket) -> u64 {
+pub fn Cloakroom.issue(mut room: Cloakroom) -> Ticket {
+    room.issued += 1
+    Ticket { id: room.issued }
+}
+
+pub fn Cloakroom.hand_back(mut room: Cloakroom, move ticket: Ticket) {
     let Ticket { id } = move ticket
-    id
+    room.returned.push(id)
 }
 
 test "both tickets are handed back" {
-    assert visit(3, 4) == 7
+    let room = Cloakroom { returned: [] }
+    visit(mut room)
+    room.returned.sort()
+    assert room.issued == 2
+    assert room.returned == [1, 2]
 }
 "#
         },

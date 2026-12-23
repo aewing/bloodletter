@@ -11,8 +11,12 @@ priv const SAVED_FORMAT: u32 = 1
 
 /// Where a learner's files live: `BLOODLETTER_HOME`, or `bloodletter` in the user's data folder.
 pub fn home_dir() -> str needs { std.sys.Env } fails { Trouble } {
-    if std.sys.Env.var_non_empty("BLOODLETTER_HOME") is .Some(dir) { return dir.clone() }
-    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(dir) { return "$dir/bloodletter" }
+    if std.sys.Env.var_non_empty("BLOODLETTER_HOME") is .Some(dir) {
+        if !dir.starts_with("/") { fail Trouble { message: "BLOODLETTER_HOME is `$dir`, but it must be a full path that starts with `/`." } }
+        return dir.clone()
+    }
+    // Programs must ignore an XDG path that isn't a full one.
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(dir) && dir.starts_with("/") { return "$dir/bloodletter" }
     if std.sys.Env.var_non_empty("HOME") is .Some(dir) { return "$dir/.local/share/bloodletter" }
     fail Trouble { message: "Can't tell where to save progress. Set BLOODLETTER_HOME to a folder." }
 }
