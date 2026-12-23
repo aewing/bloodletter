@@ -1,0 +1,80 @@
+namespace bloodletter.desktop
+
+priv const KEY: str = "0123456789abcdef"
+
+/// A toolchain that passes any code with `good` in it.
+layer FakeCompiler: bloodletter.app.Compiler {
+    fn judge(code: str, _tests: str) -> bloodletter.app.Verdict {
+        if code.contains("good") { return bloodletter.app.Verdict.Passed }
+        bloodletter.app.Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
+    }
+    fn guide(topic: str) -> str { "About $topic" }
+    fn version() -> str { "0.0.19" }
+}
+
+priv fn body_text(r: http.Response) -> str fails { std.Malformed } {
+    match r.body {
+        .Empty => ""
+        .Text(text) => text.clone()
+        .Bytes(bytes) => std.bytes.to_str(bytes)?
+    }
+}
+
+priv fn set_up() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/pages/assets")?
+    std.sys.write_text("/pages/index.html", "<meta name=\"host\" content=\"web\" />")?
+    std.sys.write_text("/pages/assets/a.js", "1")?
+    std.sys.write_text("/secret", "2")?
+}
+
+test "answers only addresses that hold the key" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up()?
+        provide { Desk(KEY, "/pages", "/home/l") } {
+            assert http.call(.Get, "/$KEY/").status == 200
+            assert http.call(.Get, "/$KEY/assets/a.js").status == 200
+            for path in ["/", "/wrong/", "/0123456789abcdee/", "/wrong/api/course", "/wrong/assets/a.js"] {
+                assert http.call(.Get, path).status == 404
+            }
+            assert http.call(.Post, "/wrong/api/check", "", "{}").status == 404
+        }
+    }
+}
+
+test "the page learns that it runs in the desktop app, and allows no outside scripts" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up()?
+        provide { Desk(KEY, "/pages", "/home/l") } {
+            let page = http.call(.Get, "/$KEY/")
+            assert body_text(page)?.contains("content=\"desktop\"")
+            assert (page.header("Content-Security-Policy") ?? "").contains("default-src 'self'")
+        }
+    }
+}
+
+test "file names can't climb out of the folder" {
+    for name in ["", ".", "..", ".env", "a/b", "../secret", "a%2fb", "a\\b"] { assert !is_plain_name(name) }
+    assert is_plain_name("index-BFh_1.js")
+}
+
+test "a right answer is noted and a wrong one isn't" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up()?
+        provide { Desk(KEY, "/pages", "/home/l") } {
+            let wrong = body_text(http.call(.Post, "/$KEY/api/check", "", "{\"concept\":\"borrow\",\"exercise\":\"borrow-1\",\"code\":\"x\"}"))?
+            assert wrong.contains("\"state\":\"refused\"") && wrong.contains("use_after_move") && !wrong.contains("\"Alone\"")
+            let right = body_text(http.call(.Post, "/$KEY/api/check", "", "{\"concept\":\"borrow\",\"exercise\":\"borrow-1\",\"code\":\"good\"}"))?
+            assert right.contains("\"state\":\"passed\"") && right.contains("\"Alone\"")
+        }
+    }
+}
+
+test "says what is wrong with a bad request" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up()?
+        provide { Desk(KEY, "/pages", "/home/l") } {
+            assert http.call(.Post, "/$KEY/api/check", "", "{").status == 400
+            assert body_text(http.call(.Post, "/$KEY/api/event", "", "{\"kind\":\"solved\",\"concept\":\"borrow\",\"exercise\":\"borrow-1\"}"))?.contains("no event `solved`")
+        }
+    }
+}

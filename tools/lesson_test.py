@@ -110,10 +110,9 @@ def main():
         failed, text = submit(WRONG)
         check("explains a failed test", "a test fails" in text, text)
         failed, text = submit(ENDLESS)
-        check("stops an endless loop", "Not yet" in text and "timed out" in text, text)
-        if sys.platform == "linux":  # macOS has no memory limit to test
-            failed, text = submit(GREEDY)
-            check("stops an answer that eats memory", "Not yet" in text and "out_of_memory" in text, text)
+        check("stops an endless loop", "Not yet" in text and "never ends" in text, text)
+        failed, text = submit(GREEDY)
+        check("stops an answer that eats memory", "Not yet" in text and "too much memory" in text, text)
         failed, text = submit(READS_FILES)
         check("refuses code that reads files", "Not yet" in text and "Fs" in text, text)
         failed, text = c.call("list_concepts")
@@ -166,14 +165,13 @@ def main():
                 f.write('Workspace {\n    members: ["pkg/*"]\n    toolchain: "9.9.9"\n}\n')
             c = Client(program, home, cwd=project)
             failed, text = c.call("list_concepts")
-            check("ignores the project it was started in", not failed and "Subject: ownership" in text, text)
+            check("ignores the project it was started in", not failed and "`ownership`: Ownership" in text, text)
             c.close()
 
         with tempfile.TemporaryDirectory() as empty:
             c = Client(program, home, PATH=empty)
             failed, text = c.call("submit_answer", exercise="borrow-1", code=FIXED, hinted=False)
-            built = text.startswith("Passed")  # macOS finds its compiler without PATH
-            check("doesn't blame the learner for a missing Clang", built or (failed and "Clang" in text), text)
+            check("needs no C compiler", text.startswith("Passed"), text)
             c.close()
 
         path = os.path.join(home, "progress.json")

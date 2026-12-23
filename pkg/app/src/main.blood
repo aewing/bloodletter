@@ -57,7 +57,7 @@ priv fn serve() needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sy
 priv fn verify(only: str) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
     let checked: u64 = 0
     let bad: u64 = 0
-    for e in bloodletter.lessons.ownership_exercises() {
+    for e in bloodletter.lessons.exercises() {
         if !only.is_empty() && e.id != only { continue }
         checked += 1
         let problems = problems_of(e)?

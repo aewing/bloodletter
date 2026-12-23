@@ -174,7 +174,7 @@ pub fn verdict_of_test(json: str) -> Option<Verdict> {
         let refusal = text_at(choice, "refusal")
         if !refusal.is_empty() { refusals.push(move refusal) }
         if choice.get_view("observation") is .Some(seen) && text_at(seen, "stop") != "Complete" {
-            failures.push("$name: ${text_at(seen, "detail")}")
+            failures.push("$name: ${stop_words(text_at(seen, "detail"))}")
         }
     }
     if !refusals.is_empty() { return .Some(refused(refusals)) }
@@ -182,6 +182,18 @@ pub fn verdict_of_test(json: str) -> Option<Verdict> {
     let ok = if root.get_view("ok") is .Some(v) { v.as_bool() ?? false } else { false }
     if ok && choices.len() > 0 { return .Some(Verdict.Passed) }
     .Some(Verdict.Failed { report: "No test ran." })
+}
+
+/// Why a test stopped, for someone who doesn't know the engine. Failed assertions explain themselves.
+pub fn stop_words(detail: str) -> str {
+    match detail {
+        "integer_overflow" => return "integer_overflow. A number went outside the range of its type."
+        "bounds_check" => return "bounds_check. An index was past the end."
+        _ => {}
+    }
+    if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
+    detail.clone()
 }
 
 priv fn parse(json: str) -> Option<std.json.Value> {

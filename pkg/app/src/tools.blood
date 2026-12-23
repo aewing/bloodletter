@@ -24,7 +24,7 @@ How to teach:
 
 /// The tools, as MCP describes them. `call_tool` runs them.
 pub const TOOLS: str = r#"[
-{"name":"list_concepts","title":"List concepts and progress","description":"What the learner knows about Blood, concept by concept, and what to work on next. Call this first in every session.","inputSchema":{"type":"object","additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
+{"name":"list_concepts","title":"List concepts and progress","description":"What the learner knows about Blood, concept by concept, and what to work on next. Call this first in every session. It lists every subject, and the concepts of one: the subject you name, or else the one to work on next.","inputSchema":{"type":"object","properties":{"subject":{"type":"string","description":"The id of a subject whose concepts to list"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"read_manual","title":"Read the Blood manual","description":"One topic of the manual that belongs to the learner's own version of Blood. Read it before explaining a concept. Topics: overview, std, language, ownership, effects, bytes, packages, concurrency, testing, ui, perf, ffi, style, naming, traps.","inputSchema":{"type":"object","properties":{"topic":{"type":"string","description":"The topic, such as ownership"}},"required":["topic"],"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"mark_explained","title":"Note that a concept was explained","description":"Notes that the learner has read or heard an explanation of a concept. Call it after you explained the concept, not before.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"}},"required":["concept"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
 {"name":"get_exercise","title":"Get an exercise","description":"An exercise for a concept: the task, the starting code and the tests. It never includes the solution. Picks one the learner hasn't solved, or the one solved longest ago.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"}},"required":["concept"],"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
@@ -37,7 +37,7 @@ pub const TOOLS: str = r#"[
 pub fn call_tool(home: str, name: str, args: std.json.Value) -> Option<Reply> needs { Compiler, std.sys.Clock, std.sys.Fs } {
     try {
         .Some(match name {
-            "list_concepts" => list_concepts(home)?,
+            "list_concepts" => list_concepts(home, text_at(args, "subject"))?,
             "read_manual" => Reply { text: Compiler.guide(required(args, "topic")?)? },
             "mark_explained" => mark_explained(home, required(args, "concept")?)?,
             "get_exercise" => get_exercise(home, required(args, "concept")?)?,
@@ -51,33 +51,53 @@ pub fn call_tool(home: str, name: str, args: std.json.Value) -> Option<Reply> ne
     }
 }
 
-priv fn list_concepts(home: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
-    let concepts = bloodletter.lessons.ownership()
+/// Every subject in a line, and the concepts of `wanted`, or of the subject to work on next.
+priv fn list_concepts(home: str, wanted: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
+    let subjects = bloodletter.lessons.subjects()
     let progress = load_progress(home)?
     let day = today()
     let blood = Compiler.version()?
-    let text = "Subject: ownership. Blood $blood.\n"
-    if bloodletter.core.next_step(concepts, progress, day) is .Some(step) {
+    let text = "Blood $blood.\n"
+    let shown = wanted.clone()
+    if bloodletter.core.next_step(bloodletter.lessons.concepts(), progress, day) is .Some(step) {
         let why = match step.reason {
             .Review => "a review is due, so give an exercise without explaining first",
             .Practice => "solved with help so far, so try another exercise alone",
             .Learn => "new, and everything it needs has been solved",
         }
         text.push("Next: `${step.concept}` ($why).\n")
-    } else {
-        text.push("Everything here is learned and no review is due today.\n")
-    }
-    for c in concepts {
-        text.push("\n- `${c.id}`: ${c.name}. ${level_words(progress.level_of(c.id))}")
-        if progress.record_of(c.id) is .Some(r) {
-            if r.due_day > 0 { text.push(", ${review_words(r.due_day, day)}") }
-            if !r.blood.is_empty() && r.blood != blood { text.push(", learned with Blood ${r.blood}, so check it against the manual") }
+        for s in subjects {
+            if shown.is_empty() && s.concepts.any({ c => c.id == step.concept }) { shown = s.id.clone() }
         }
-        text.push(".\n  ${c.idea}\n")
-        if !c.needs.is_empty() { text.push("  Needs: ${std.text.join(c.needs, ", ")}.\n") }
-        text.push("  Errors: ${std.text.join(c.errors, ", ")}.\n")
+    } else {
+        text.push("Everything is learned and no review is due today.\n")
     }
+    text.push("\nSubjects:\n")
+    for s in subjects {
+        let solved = s.concepts.count { c => progress.level_of(c.id) is .Alone | .Kept }
+        text.push("- `${s.id}`: ${s.name}. ${s.about} Solved alone: $solved of ${s.concepts.len()}.\n")
+    }
+    let found = shown.is_empty()
+    for s in subjects {
+        if s.id != shown { continue }
+        found = true
+        text.push("\nConcepts of `${s.id}`:\n")
+        for c in s.concepts { text.push(concept_line(c, progress, day, blood)) }
+    }
+    if !found { fail Trouble { message: "There is no subject `$shown`. `list_concepts` without one shows them all." } }
     Reply { text }
+}
+
+priv fn concept_line(c: bloodletter.core.Concept, progress: bloodletter.core.Progress, day: u32, blood: str) -> str {
+    let text = "\n- `${c.id}`: ${c.name}. ${level_words(progress.level_of(c.id))}"
+    if progress.record_of(c.id) is .Some(r) {
+        if r.due_day > 0 { text.push(", ${review_words(r.due_day, day)}") }
+        if !r.blood.is_empty() && r.blood != blood { text.push(", learned with Blood ${r.blood}, so check it against the manual") }
+    }
+    text.push(".\n  ${c.idea}\n")
+    if !c.needs.is_empty() { text.push("  Needs: ${std.text.join(c.needs, ", ")}.\n") }
+    if !c.errors.is_empty() { text.push("  Errors: ${std.text.join(c.errors, ", ")}.\n") }
+    text
 }
 
 priv fn mark_explained(home: str, id: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
@@ -136,7 +156,7 @@ priv fn submit_answer(home: str, args: std.json.Value) -> Reply needs { Compiler
         }
         .Refused { errors, report } => {
             let text = "Not yet: it doesn't compile. Nothing was recorded, so the learner can try again.\n\n$report\n"
-            for c in bloodletter.lessons.ownership() {
+            for c in bloodletter.lessons.concepts() {
                 for name in errors {
                     if c.errors.contains(name) { text.push("\n`$name` belongs to the concept `${c.id}`: ${c.idea}") }
                 }
@@ -198,7 +218,7 @@ pub fn problems_of(e: bloodletter.core.Exercise) -> Vec<str> needs { Compiler } 
 }
 
 priv fn all_exercises(home: str) -> Vec<bloodletter.core.Exercise> needs { std.sys.Fs } fails { Trouble } {
-    let all = bloodletter.lessons.ownership_exercises()
+    let all = bloodletter.lessons.exercises()
     all.append_move(load_saved(home)?)
     all
 }
@@ -211,7 +231,7 @@ pub fn find_exercise(home: str, id: str) -> bloodletter.core.Exercise needs { st
 }
 
 pub fn find_concept(id: str) -> bloodletter.core.Concept fails { Trouble } {
-    for c in move bloodletter.lessons.ownership() {
+    for c in move bloodletter.lessons.concepts() {
         if c.id == id { return c }
     }
     fail Trouble { message: "There is no concept `$id`. `list_concepts` shows them." }

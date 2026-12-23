@@ -1,0 +1,15 @@
+namespace bloodletter.app
+
+test "remembers notes, forgets emptied ones and refuses a file it can't read" {
+    provide { std.sys.MemFs } {
+        assert load_kept("/home/l")?.is_empty()
+        keep("/home/l", "theme", "dark")?
+        keep("/home/l", "draft.borrow-1", "a\n\"b\"")?
+        assert load_kept("/home/l")?.get("draft.borrow-1")? == "a\n\"b\""
+        keep("/home/l", "theme", "")?
+        assert load_kept("/home/l")?.len() == 1
+        std.sys.write_text("/home/l/kept.json", "{ broken")?
+        let refused = try { keep("/home/l", "theme", "light")?; false } catch { Trouble { message } => message.contains("damaged") }
+        assert refused && std.sys.Fs.read_text("/home/l/kept.json")? == "{ broken"
+    }
+}

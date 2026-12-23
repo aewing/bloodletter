@@ -29,12 +29,12 @@ pub fn record(progress: bloodletter.core.Progress, event: Event, day: u32, blood
         _ => fail BadEvent { message: "There is no event `${event.kind}`." }
     }
     let known = false
-    for c in bloodletter.lessons.ownership() { if c.id == event.concept { known = true } }
+    for c in bloodletter.lessons.concepts() { if c.id == event.concept { known = true } }
     if !known { fail BadEvent { message: "There is no concept `${event.concept}`." } }
     let solution = ""
     if outcome is .Explained {} else {
         let found = false
-        for e in bloodletter.lessons.ownership_exercises() {
+        for e in bloodletter.lessons.exercises() {
             if e.id == event.exercise && e.concept == event.concept {
                 found = true
                 if outcome is .GaveUp { solution = e.solution.clone() }

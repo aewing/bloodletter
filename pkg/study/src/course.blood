@@ -46,26 +46,19 @@ pub struct ExerciseView {
 }
 
 /// `extra` holds the exercises an AI wrote for this learner.
-pub fn course(progress: bloodletter.core.Progress, move extra: Vec<bloodletter.core.Exercise>, day: u32) -> Course {
-    let concepts = bloodletter.lessons.ownership()
-    let exercises = bloodletter.lessons.ownership_exercises()
-    exercises.append_move(move extra)
-    let (next, reason) = match bloodletter.core.next_step(concepts, progress, day) {
+pub fn course(progress: bloodletter.core.Progress, extra: Vec<bloodletter.core.Exercise>, day: u32) -> Course {
+    let (next, reason) = match bloodletter.core.next_step(bloodletter.lessons.concepts(), progress, day) {
         .Some(step) => (step.concept.clone(), reason_name(step.reason))
         .None => ("", "")
     }
-    let shown: Vec<ConceptView> = [concept_view(c, exercises, progress, day) for c in concepts]
-    Course {
-        subjects: [Subject {
-            id: "ownership"
-            name: "Ownership"
-            about: "Who may read, change and keep a value."
-            concepts: move shown
-        }]
-        next: move next
-        reason: move reason
-        day
+    let subjects: Vec<Subject> = []
+    for s in bloodletter.lessons.subjects() {
+        let exercises = s.exercises.clone()
+        exercises.append_cloned(extra)
+        let shown: Vec<ConceptView> = [concept_view(c, exercises, progress, day) for c in s.concepts]
+        subjects.push(Subject { id: s.id.clone(), name: s.name.clone(), about: s.about.clone(), concepts: move shown })
     }
+    Course { subjects: move subjects, next: move next, reason: move reason, day }
 }
 
 priv fn concept_view(

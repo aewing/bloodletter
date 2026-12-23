@@ -1,0 +1,35 @@
+namespace bloodletter.lessons
+
+/// A part of Blood, taught concept by concept.
+pub struct Subject {
+    pub id: str
+    pub name: str
+    pub about: str
+    pub concepts: Vec<bloodletter.core.Concept>
+    pub exercises: Vec<bloodletter.core.Exercise>
+}
+
+/// Everything that is taught, in the order that suits someone who starts from nothing.
+pub fn subjects() -> Vec<Subject> {
+    [
+        Subject {
+            id: "ownership"
+            name: "Ownership"
+            about: "Who may read, change and keep a value."
+            concepts: ownership()
+            exercises: ownership_exercises()
+        },
+    ]
+}
+
+pub fn concepts() -> Vec<bloodletter.core.Concept> {
+    let all: Vec<bloodletter.core.Concept> = []
+    for s in subjects() { all.append_cloned(s.concepts) }
+    all
+}
+
+pub fn exercises() -> Vec<bloodletter.core.Exercise> {
+    let all: Vec<bloodletter.core.Exercise> = []
+    for s in subjects() { all.append_cloned(s.exercises) }
+    all
+}

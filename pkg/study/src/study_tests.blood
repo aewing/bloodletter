@@ -1,0 +1,51 @@
+namespace bloodletter.study
+
+priv const DAY: u32 = 20_000
+
+priv fn event(kind: str, concept: str, exercise: str) -> Event { Event { kind: kind.clone(), concept: concept.clone(), exercise: exercise.clone() } }
+
+priv fn first_concept(c: Course) -> ConceptView { c.subjects[0].concepts[0].clone() }
+
+test "a new learner starts at the first concept and sees no solution" {
+    let c = course(bloodletter.core.Progress.new(), [], DAY)
+    assert c.reason == "learn" && c.next == first_concept(c).id
+    let shown = std.json.encode(c)
+    for e in bloodletter.lessons.exercises() { assert !shown.contains(std.json.encode(e.solution)) }
+}
+
+test "solving an exercise raises the level and plans a review" {
+    let e = bloodletter.lessons.exercises()[0].clone()
+    let after = record(bloodletter.core.Progress.new(), event("solved", e.concept, e.id), DAY, "0.0.19")?
+    assert after.solution.is_empty()
+    let view = first_concept(course(after.progress, [], DAY))
+    assert view.level == bloodletter.core.Level.Alone && view.due_day == DAY + 1
+    assert view.exercises[0].solved
+}
+
+test "only giving up shows the solution, and then solving counts as helped" {
+    let e = bloodletter.lessons.exercises()[0].clone()
+    let gave_up = record(bloodletter.core.Progress.new(), event("gave-up", e.concept, e.id), DAY, "")?
+    assert gave_up.solution == e.solution
+    let solved = record(gave_up.progress, event("solved", e.concept, e.id), DAY, "")?
+    assert first_concept(course(solved.progress, [], DAY)).level == bloodletter.core.Level.Helped
+}
+
+test "refuses events that name nothing real" {
+    let e = bloodletter.lessons.exercises()[0].clone()
+    for bad in [event("cheated", e.concept, e.id), event("explained", "nothing", ""), event("solved", e.concept, "nothing-1")] {
+        let refused = try {
+            let _ = record(bloodletter.core.Progress.new(), bad, DAY, "")?
+            false
+        } catch { BadEvent { .. } => true }
+        assert refused
+    }
+}
+
+test "an exercise made for the learner appears with its concept" {
+    let made = bloodletter.lessons.exercises()[0].clone()
+    made.id = "borrow-x1"
+    let c = course(bloodletter.core.Progress.new(), [made], DAY)
+    let found: u64 = 0
+    for s in c.subjects { for v in s.concepts { if v.exercises.any({ x => x.id == "borrow-x1" }) { found += 1 } } }
+    assert found == 1
+}
