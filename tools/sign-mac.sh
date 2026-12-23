@@ -19,10 +19,25 @@ cp -R "$work/in/Bloodletter.app" "$work/new/"
 hdiutil detach -quiet "$work/in"
 ln -s /Applications "$work/new/Applications"
 app=$work/new/Bloodletter.app
-# The inner program first: the signature of the app covers it.
-codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/Resources/lib/bloodletter/blood"
+
+# Blood accepts its library only if its own file is the one that the library was made with. It ignores
+# what a signature says but not how much room it takes, so the new one has to be as big as the old one.
+blood=$app/Contents/Resources/lib/bloodletter/blood
+room() { otool -l "$blood" | awk '$2 == "LC_CODE_SIGNATURE" { found = 1 } found && $1 == "datasize" { print $2; exit }'; }
+sign_blood() { codesign --force --options runtime --timestamp --pagesize 4096 --signature-size "$1" --sign "$identity" "$blood"; }
+want=$(room)
+sign_blood 18000
+got=$(room)
+[ "$got" = "$want" ] || sign_blood $((18000 + want - got))
+[ "$(room)" = "$want" ] || { echo "sign-mac: the signature takes $(room) bytes instead of $want" >&2; exit 1; }
+
+# The app last: its signature covers the program inside.
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
+mkdir "$work/home"
+env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/bloodletter" verify > "$work/verify" || { tail -5 "$work/verify" >&2; exit 1; }
+! grep -q '^FAIL' "$work/verify" || { grep -A2 '^FAIL' "$work/verify" | head >&2; exit 1; }
+echo "$(grep -c '^ok' "$work/verify") checks passed after signing"
 rm -f "$out"
 hdiutil create -quiet -volname Bloodletter -srcfolder "$work/new" -format UDZO "$out"
 codesign --timestamp --sign "$identity" "$out"
