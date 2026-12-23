@@ -1,0 +1,101 @@
+namespace bloodletter.app
+
+/// The exercises an AI proposed that passed the checks.
+@derive(std.Json)
+pub struct SavedExercises {
+    pub format: u32
+    pub exercises: Vec<bloodletter.core.Exercise>
+}
+
+priv const SAVED_FORMAT: u32 = 1
+
+/// Where a learner's files live: `BLOODLETTER_HOME`, or `bloodletter` in the user's data folder.
+pub fn home_dir() -> str needs { std.sys.Env } fails { Trouble } {
+    if std.sys.Env.var_non_empty("BLOODLETTER_HOME") is .Some(dir) { return dir.clone() }
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(dir) { return "$dir/bloodletter" }
+    if std.sys.Env.var_non_empty("HOME") is .Some(dir) { return "$dir/.local/share/bloodletter" }
+    fail Trouble { message: "Can't tell where to save progress. Set BLOODLETTER_HOME to a folder." }
+}
+
+/// The learner's progress, or an empty one when nothing is saved yet.
+pub fn load_progress(home: str) -> bloodletter.core.Progress needs { std.sys.Fs } fails { Trouble } {
+    let path = "$home/progress.json"
+    let .Some(text) = read_saved(path)? else { return bloodletter.core.Progress.new() }
+    let progress = try { std.json.decode<bloodletter.core.Progress>(text)? } catch {
+        std.json.Bad { .. } => fail damaged(path),
+    }
+    if progress.format != bloodletter.core.PROGRESS_FORMAT { fail other_version(path) }
+    progress
+}
+
+/// Notes how work on an exercise ended and returns the progress after it. The lock keeps two
+/// programs, such as two AI apps, from losing each other's changes.
+pub fn record_outcome(home: str, concept: str, exercise: str, outcome: bloodletter.core.Outcome, today: u32, blood: str) -> bloodletter.core.Progress needs { std.sys.Fs } fails { Trouble } {
+    try {
+        std.sys.Fs.make_dir_all(home)?
+        std.sys.Fs.with_lock("$home/lock", .Exclusive) { =>
+            let progress = load_progress(home)?
+            progress.record(concept, exercise, outcome, today, blood)
+            std.sys.Fs.write_durable("$home/progress.json", std.bytes.of_str(std.json.encode_pretty(progress)), .Ordered)?
+            progress
+        }?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}
+
+pub fn load_saved(home: str) -> Vec<bloodletter.core.Exercise> needs { std.sys.Fs } fails { Trouble } {
+    let path = "$home/exercises.json"
+    let .Some(text) = read_saved(path)? else { return [] }
+    let saved = try { std.json.decode<SavedExercises>(text)? } catch {
+        std.json.Bad { .. } => fail damaged(path),
+    }
+    if saved.format != SAVED_FORMAT { fail other_version(path) }
+    let SavedExercises { exercises, .. } = move saved
+    exercises
+}
+
+/// Saves `exercise` under the first free id for its concept and returns that id.
+pub fn save_exercise(home: str, move exercise: bloodletter.core.Exercise) -> str needs { std.sys.Fs } fails { Trouble } {
+    try {
+        std.sys.Fs.make_dir_all(home)?
+        std.sys.Fs.with_lock("$home/lock", .Exclusive) { =>
+            let exercises = load_saved(home)?
+            let id = free_id(exercise.concept, exercises)
+            let added = exercise.clone()
+            added.id = id.clone()
+            exercises.push(move added)
+            let text = std.json.encode_pretty(SavedExercises { format: SAVED_FORMAT, exercises })
+            std.sys.Fs.write_durable("$home/exercises.json", std.bytes.of_str(text), .Ordered)?
+            id
+        }?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}
+
+/// Saved exercises are `CONCEPT-x1`, `CONCEPT-x2` and so on, apart from the built-in `CONCEPT-1`.
+priv fn free_id(concept: str, exercises: Vec<bloodletter.core.Exercise>) -> str {
+    let n: u64 = 1
+    while exercises.any({ e => e.id == "$concept-x$n" }) { n += 1 }
+    "$concept-x$n"
+}
+
+/// The text at `path`, or `.None` when there is no such file.
+priv fn read_saved(path: str) -> Option<str> needs { std.sys.Fs } fails { Trouble } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch {
+        std.sys.IoError { kind: .NotFound, .. } => .None,
+        std.sys.IoError { kind, .. } => fail trouble_from_io(kind, path),
+        std.Malformed { .. } => fail damaged(path),
+    }
+}
+
+priv fn damaged(path: str) -> Trouble {
+    Trouble { message: "`$path` is damaged, so it was left as it is. Repair it, or rename it to start again." }
+}
+
+priv fn other_version(path: str) -> Trouble {
+    Trouble { message: "`$path` was saved by another version of Bloodletter, so it was left as it is." }
+}

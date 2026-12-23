@@ -25,3 +25,6 @@ jobs:
       - run: blood check
       - run: blood test
       - run: blood lint
+      - run: blood build pkg/app -o out/bloodletter
+      - run: out/bloodletter verify
+      - run: tools/lesson_test.py out/bloodletter

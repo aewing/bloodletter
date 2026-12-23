@@ -1,0 +1,20 @@
+namespace bloodletter.lessons
+
+test "every concept needs only concepts taught before it" {
+    let seen: Vec<str> = []
+    for c in ownership() {
+        assert bloodletter.core.is_id(c.id) && !seen.contains(c.id)
+        for id in c.needs { assert seen.contains(id) }
+        seen.push(c.id.clone())
+    }
+}
+
+test "every concept has an exercise, and every exercise a concept that names its error" {
+    let concepts = ownership()
+    let exercises = ownership_exercises()
+    for c in concepts { assert exercises.any { e => e.concept == c.id } }
+    for e in exercises {
+        assert bloodletter.core.is_id(e.id)
+        assert concepts.any { c => c.id == e.concept && c.errors.contains(e.error) }
+    }
+}

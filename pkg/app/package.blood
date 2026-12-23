@@ -1,0 +1,12 @@
+/// The local program: runs the compiler, keeps progress and speaks MCP.
+Package {
+    name: "bloodletter.app"
+    src: "src"
+    entry: "bloodletter.app.main"
+    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+    deps: [
+        Dep { name: "bloodletter.core" }
+        Dep { name: "bloodletter.lessons" }
+        Dep { name: "jsonrpc", source: .Blood }
+    ]
+}

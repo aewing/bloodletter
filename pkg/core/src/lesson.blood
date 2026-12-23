@@ -1,0 +1,44 @@
+namespace bloodletter.core
+
+/// One idea to learn.
+pub struct Concept {
+    /// Lowercase words joined by hyphens.
+    pub id: str
+    pub name: str
+    /// What the learner should understand, in a sentence or two.
+    pub idea: str
+    /// The topic of `blood guide` that explains it.
+    pub topic: str
+    /// Ids of the concepts to learn first.
+    pub needs: Vec<str>
+    /// The compiler errors that point to it.
+    pub errors: Vec<str>
+}
+
+/// Something to solve. All code is in `namespace exercise`.
+@derive(std.Json)
+pub struct Exercise {
+    pub id: str
+    pub concept: str
+    pub title: str
+    pub prompt: str
+    /// The code the learner starts from. It must not pass.
+    pub starter: str
+    /// The compiler error `starter` must produce, or empty when it compiles and fails its tests.
+    pub error: str = ""
+    pub solution: str
+    pub tests: str
+}
+
+/// Whether `id` is lowercase words and numbers joined by single hyphens.
+pub fn is_id(id: str) -> bool {
+    let after_hyphen = true
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        let hyphen = c == '-'
+        if !hyphen && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') { return false }
+        if hyphen && after_hyphen { return false }
+        after_hyphen = hyphen
+    }
+    !after_hyphen
+}

@@ -1,0 +1,69 @@
+namespace bloodletter.app
+
+priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over standard input and output
+       bloodletter verify [ID]  check the built-in exercises with the compiler
+       bloodletter --version
+"
+
+priv const MAX_LINE_BYTES: u64 = 4_194_304
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Compiler.Live } {
+        let args = std.os.args()
+        let command = if args.len() > 0 { args[0].clone() } else { "" }
+        try {
+            match command {
+                "mcp" if args.len() == 1 => serve()?,
+                "verify" if args.len() <= 2 => return verify(if args.len() == 2 { args[1].clone() } else { "" })?,
+                "--version" => std.sys.Stdio.write_out("bloodletter $VERSION\n")?,
+                _ => {
+                    std.sys.Stdio.eprintln(USAGE.trim())
+                    return 2
+                }
+            }
+            0
+        } catch {
+            Trouble { message } => {
+                std.sys.Stdio.eprintln("bloodletter: $message")
+                1
+            }
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("bloodletter: can't read or write standard input or output")
+                1
+            }
+            std.io.TooLong { .. } => {
+                std.sys.Stdio.eprintln("bloodletter: a message was longer than $MAX_LINE_BYTES bytes")
+                1
+            }
+        }
+    }
+}
+
+/// Answers messages until the input ends.
+priv fn serve() needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.io.TooLong } {
+    let server = Server.new(home_dir()?)
+    let input = std.io.StdinLineReader.new(std.io.Options { max_line_bytes: MAX_LINE_BYTES })
+    while input.next_line_bytes()? is .Some(line) {
+        if line.is_empty() { continue }
+        if server.answer(line) is .Some(out) { std.sys.Stdio.write_out(out)? }
+    }
+}
+
+/// Checks the built-in exercise `only`, or all of them, and prints what is wrong.
+priv fn verify(only: str) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
+    let checked: u64 = 0
+    let bad: u64 = 0
+    for e in bloodletter.lessons.ownership_exercises() {
+        if !only.is_empty() && e.id != only { continue }
+        checked += 1
+        let problems = problems_of(e)?
+        if problems.is_empty() {
+            std.sys.Stdio.write_out("ok   ${e.id}\n")?
+        } else {
+            bad += 1
+            std.sys.Stdio.write_out("FAIL ${e.id}\n${std.text.join(problems, "\n")}\n")?
+        }
+    }
+    if checked == 0 { fail Trouble { message: "There is no built-in exercise `$only`." } }
+    if bad == 0 { 0 } else { 1 }
+}

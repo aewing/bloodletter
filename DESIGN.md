@@ -4,7 +4,7 @@ Bloodletter helps people learn programming languages and their libraries. Blood 
 
 ## Rules
 
-1. **The compiler checks the tutor.** Blood is too new for AI models to know well, so a tutor will sometimes be wrong. No generated exercise reaches a learner until its solution passes and its broken version fails with the error it is meant to teach.
+1. **The compiler checks the tutor.** Blood is too new for AI models to know well, so a tutor will sometimes be wrong. No exercise reaches a learner until its solution passes and its starting code fails the way it is meant to.
 2. **Knowledge needs evidence.** Only finished exercises and later recall raise a level. Code in the learner's repositories proves nothing, because an agent may have written it.
 3. **Knowledge can go stale.** When a release changes something a concept depends on, the concept is marked as changed and its exercises run again.
 4. **Any AI works.** Nothing depends on one provider.
@@ -35,17 +35,21 @@ There is no Electron. The local app opens in the browser, and a small native win
 2. **ACP.** Bloodletter starts the learner's agent and gives it the same MCP server when it opens a session. Local app only.
 3. **API.** Any OpenAI-compatible or Anthropic-compatible address and key. This needs a tutor loop of our own, so it comes last.
 
+The MCP server speaks two forms of the protocol. Since `2026-07-28` there is no handshake and every request names its version. Earlier versions start with `initialize`. AI apps move at their own speed, so keep both until the older ones are gone.
+
+A tool's descriptions and the server's instructions are what make the AI a tutor: teach one concept at a time, let the learner write the code, hint before answering, and believe the compiler over its own memory. Change them with the same care as code.
+
 ## Concepts, exercises and packs
 
 A **concept** is one idea to learn. It has a name, the concepts it needs first, the manual pages that explain it, and the compiler errors that point to it. Blood names each of its errors, such as `use_after_move`, so a learner's real mistakes lead to the right concept.
 
-An **exercise** belongs to one concept and has a prompt, starting code, a solution, tests, and optionally a broken version with the error it must produce. Exercises that pass the checks are saved and shared by later lessons.
+An **exercise** belongs to one concept and has a prompt, starting code, a solution and tests. The starting code must fail: either with one named compiler error, or by compiling and failing the tests. Exercises that pass the checks are saved and used again in later lessons.
 
 A **pack** holds the concepts and exercises for one language or library, where its manual comes from, and how to check code. Blood is one pack and each library is another. Keep this boundary clear, but don't build support for other languages before Blood works.
 
 The Blood pack reads its manual from the installed toolchain: `blood guide TOPIC --json`, `share/skill/std.sig`, `share/skill/pkg.sig`, `share/skill/references/errors.md`, and for changes `share/migrations/UPGRADE.md` and `share/migrations/api-diff.txt`.
 
-**Running code.** Checking an exercise compiles and runs it on the learner's machine. Exercise packages get `caps: []` and no `ffi`, every run has a time limit, and each works in its own temporary folder. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
+**Running code.** Checking an exercise compiles and runs it on the learner's machine. Exercise packages get `caps: []`, `test_caps: []` and no `ffi`, so the compiler refuses code that asks for files, processes, the network or C. Every run has a time limit, a temporary folder of its own and only the environment variables that Blood needs. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
 
 ## Levels
 
@@ -57,7 +61,9 @@ The Blood pack reads its manual from the installed toolchain: `blood guide TOPIC
 | Alone | Solved an exercise without a hint |
 | Kept | Solved one without a hint when a review was due |
 
-A miss moves `Alone` and `Kept` back to `Helped`. Reviews come after 1, 3, 9, 27 and then 81 days.
+Asking for the solution is a miss, and moves `Alone` and `Kept` back to `Helped`. A wrong attempt is not a miss and is not recorded, so trying costs nothing. Reviews come after 1, 3, 9, 27 and then 81 days. Needing a hint in a review starts the gaps again.
+
+The learner's AI reports whether it gave a hint, so a level is only as honest as that report.
 
 ## First slice
 

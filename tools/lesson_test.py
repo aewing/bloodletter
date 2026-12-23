@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Drives the built program through a whole lesson, as an AI app would.
+
+usage: tools/lesson_test.py out/bloodletter
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+
+META = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
+
+FIXED = """namespace exercise
+
+pub struct Team { pub names: Vec<str> }
+
+pub fn join(mut team: Team, name: str) {
+    team.names.push(name.clone())
+}
+"""
+
+BROKEN = FIXED.replace("name.clone()", "move name")
+WRONG = FIXED.replace("name.clone()", '"someone else"')
+ENDLESS = FIXED.replace("    team", "    while true {}\n    team", 1)
+READS_FILES = FIXED.replace(
+    "    team", '    provide { std.sys.Host } { let _ = std.sys.Fs.read_text("/etc/hostname") ?? "" }\n    team', 1
+)
+
+
+class Client:
+    def __init__(self, program, home):
+        env = {**os.environ, "BLOODLETTER_HOME": home}
+        self.child = subprocess.Popen(
+            [program, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+        )
+        self.last_id = 0
+
+    def send(self, message):
+        self.child.stdin.write(json.dumps(message) + "\n")
+        self.child.stdin.flush()
+
+    def ask(self, method, params=None, modern=True):
+        self.last_id += 1
+        params = dict(params or {})
+        if modern:
+            params["_meta"] = META
+        self.send({"jsonrpc": "2.0", "id": self.last_id, "method": method, "params": params})
+        answer = json.loads(self.child.stdout.readline())
+        assert answer["id"] == self.last_id and answer["jsonrpc"] == "2.0", answer
+        return answer
+
+    def call(self, tool, **arguments):
+        result = self.ask("tools/call", {"name": tool, "arguments": arguments})["result"]
+        assert result["resultType"] == "complete", result
+        return result["isError"], result["content"][0]["text"]
+
+    def close(self):
+        self.child.stdin.close()
+        assert self.child.wait(timeout=10) == 0
+
+
+def check(name, ok, seen):
+    print(("ok   " if ok else "FAIL ") + name)
+    if not ok:
+        print(seen)
+        sys.exit(1)
+
+
+def main():
+    program = os.path.abspath(sys.argv[1])
+    with tempfile.TemporaryDirectory() as home:
+        c = Client(program, home)
+        found = c.ask("server/discover")["result"]
+        check("offers the current protocol", found["supportedVersions"][0] == "2026-07-28", found)
+        tools = [t["name"] for t in c.ask("tools/list")["result"]["tools"]]
+        check("lists seven tools", len(tools) == 7, tools)
+
+        failed, text = c.call("list_concepts")
+        check("starts with the first concept", not failed and "Next: `borrow`" in text, text)
+        failed, text = c.call("read_manual", topic="ownership")
+        check("reads the manual", not failed and len(text) > 1000, text)
+        failed, text = c.call("read_manual", topic="--help")
+        check("refuses a flag as a topic", failed, text)
+        failed, text = c.call("mark_explained", concept="borrow")
+        check("notes an explanation", not failed and "Explained" in text, text)
+        failed, text = c.call("get_exercise", concept="borrow")
+        check("gives an exercise without its solution", "borrow-1" in text and "name.clone()" not in text, text)
+
+        def submit(code, hinted=False):
+            return c.call("submit_answer", exercise="borrow-1", code=code, hinted=hinted)
+
+        failed, text = submit(BROKEN)
+        check("explains a compile error", "moved_read_param" in text and "Not yet" in text, text)
+        failed, text = submit(WRONG)
+        check("explains a failed test", "a test fails" in text, text)
+        failed, text = submit(ENDLESS)
+        check("stops an endless loop", "Not yet" in text and "timed out" in text, text)
+        failed, text = submit(READS_FILES)
+        check("refuses code that reads files", "Not yet" in text and "Fs" in text, text)
+        failed, text = c.call("list_concepts")
+        check("failed answers record nothing", "Explained, not solved yet" in text, text)
+        failed, text = submit(FIXED)
+        check("accepts a right answer", text.startswith("Passed") and "next review tomorrow" in text, text)
+        c.close()
+
+        c = Client(program, home)
+        failed, text = c.call("list_concepts")
+        check("remembers after a restart", "Solved alone" in text and "Next: `mutate`" in text, text)
+
+        new = {
+            "concept": "move",
+            "title": "Eat the apple",
+            "prompt": "Return the apple's weight. The apple is eaten.",
+            "error": "use_after_move",
+            "starter": "namespace exercise\n\npub struct Apple { pub grams: u64 }\n\npub fn eat(move a: Apple) {}\n\n"
+            "pub fn weigh(move a: Apple) -> u64 {\n    eat(move a)\n    a.grams\n}\n",
+            "solution": "namespace exercise\n\npub struct Apple { pub grams: u64 }\n\npub fn eat(move a: Apple) {}\n\n"
+            "pub fn weigh(move a: Apple) -> u64 {\n    let grams = a.grams\n    eat(move a)\n    grams\n}\n",
+            "tests": 'namespace exercise\n\ntest "weighs" { assert weigh(Apple { grams: 90 }) == 90 }\n',
+        }
+        failed, text = c.call("propose_exercise", **{**new, "starter": new["solution"]})
+        check("refuses an exercise with nothing to solve", failed and "already passes" in text, text)
+        failed, text = c.call("propose_exercise", **{**new, "error": "live_view"})
+        check("refuses an exercise with the wrong error", failed and "use_after_move" in text, text)
+        failed, text = c.call("propose_exercise", **new)
+        check("saves a sound exercise", not failed and "move-x1" in text, text)
+        failed, text = c.call("show_solution", exercise="move-x1")
+        check("shows a solution when asked", "let grams" in text, text)
+
+        answer = c.ask("tools/call", {"name": "nope", "arguments": {}})
+        check("names an unknown tool", answer["error"]["code"] == -32602, answer)
+        c.close()
+
+        c = Client(program, home)
+        hello = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+        answer = c.ask("initialize", hello, modern=False)["result"]
+        check("still speaks to older apps", answer["protocolVersion"] == "2025-06-18", answer)
+        c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        answer = c.ask("tools/list", modern=False)["result"]
+        check("older apps get the older form", len(answer["tools"]) == 7 and "resultType" not in answer, answer)
+        c.close()
+
+        path = os.path.join(home, "progress.json")
+        with open(path, "w") as f:
+            f.write("{ broken")
+        c = Client(program, home)
+        failed, text = c.call("mark_explained", concept="move")
+        with open(path) as f:
+            kept = f.read() == "{ broken"
+        check("never overwrites a damaged file", failed and "damaged" in text and kept, text)
+        c.close()
+
+    with tempfile.TemporaryDirectory() as home:
+        halves = (["borrow", "mutate", "move", "clone", "views"], ["returning-views", "elements", "fields", "one-writer", "linear"])
+        apps = [Client(program, home) for _ in halves]
+
+        def explain(app, concepts):
+            for concept in concepts:
+                app.call("mark_explained", concept=concept)
+
+        threads = [threading.Thread(target=explain, args=pair) for pair in zip(apps, halves)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        failed, text = apps[0].call("list_concepts")
+        check("two apps at once lose nothing", text.count("Explained, not solved yet") == 10, text)
+        for app in apps:
+            app.close()
+    print("the whole lesson works")
+
+
+if __name__ == "__main__":
+    main()
