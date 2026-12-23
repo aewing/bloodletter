@@ -39,6 +39,7 @@ jobs:
   package:
     needs: pages
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
@@ -58,6 +59,7 @@ jobs:
   install:
     needs: package
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-22.04-arm, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}

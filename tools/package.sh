@@ -15,7 +15,8 @@ app=out/app
 
 rm -rf "$app"
 mkdir -p "$app/bin" "$app/lib/bloodletter/std-store" "$app/share/applications" "$app/share/icons/hicolor/scalable/apps" "$app/share/icons/hicolor/512x512/apps" "$app/share/doc/bloodletter"
-blood build pkg/desktop --release -o "$app/bin/bloodletter"
+# Blood packs relocations in a way that glibc can load only since 2.36, and Ubuntu 22.04 has 2.35.
+BLOOD_NO_RELR=1 blood build pkg/desktop --release -o "$app/bin/bloodletter"
 
 cp "$toolchain/blood" "$app/lib/bloodletter/"
 cp "$toolchain/std-store/sysroot.k2" "$app/lib/bloodletter/std-store/"
@@ -48,6 +49,10 @@ mkdir -p "$work/control" "$work/data"
 cp -R "$app" "$work/data/usr"
 glibc=$(objdump -T "$app/bin/bloodletter" "$app/lib/bloodletter/blood" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
 [ -n "$glibc" ] || { echo "package: can't tell which system library the programs need" >&2; exit 1; }
+# This one has no number, so the line above doesn't see it.
+if readelf -V "$app/bin/bloodletter" "$app/lib/bloodletter/blood" | grep -q GLIBC_ABI_DT_RELR; then
+	echo "package: a program needs packed relocations, which glibc has only since 2.36" >&2; exit 1
+fi
 cat > "$work/control/control" <<END
 Package: bloodletter
 Version: $version
