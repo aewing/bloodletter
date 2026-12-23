@@ -37,7 +37,7 @@ Exercises can't use files, the network or C code, and they are stopped if they r
 
 [DESIGN.md](DESIGN.md) explains how it fits together. [AGENTS.md](AGENTS.md) has the setup and conventions.
 
-`editors/monaco` holds `monaco-blood`, Blood's syntax support for the Monaco editor, which other projects can use as well.
+The code editor is Monaco with [`monaco-blood`](https://github.com/aewing/monaco-blood), our npm package that adds Blood to it. Other projects can use it as well.
 
 ## License
 

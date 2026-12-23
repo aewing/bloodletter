@@ -25,7 +25,7 @@ One interface, the rules and lessons in Blood, and two ways to run them.
 | Website | The interface, `bloodletter.web` and Blood's compiler, all in the page. Static files, no server. |
 | Desktop app (`bloodletter.desktop`) | One Blood program: a native window with the system's web view, the compiler beside it, the stored progress, the tools for AI agents, and the learner's own AI programs. |
 | `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and for a command of its own. |
-| `monaco-blood` | Blood support for Monaco, as an npm package that other projects can use. |
+| [`monaco-blood`](https://github.com/aewing/monaco-blood) | Blood support for Monaco, as an npm package with its own repository. |
 
 There is no Electron and no bundled browser. The window uses WebKitGTK on Linux and WKWebView on macOS.
 
