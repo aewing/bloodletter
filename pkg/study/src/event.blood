@@ -1,0 +1,48 @@
+namespace bloodletter.study
+
+/// Something the learner did, as the interface reports it.
+@derive(std.Json)
+pub struct Event {
+    /// `explained`, `solved`, `hinted` for solved after a hint, or `gave-up`.
+    pub kind: str
+    pub concept: str
+    /// Empty for `explained`.
+    pub exercise: str = ""
+}
+
+@derive(std.Json)
+pub struct Recorded {
+    pub progress: bloodletter.core.Progress
+    /// The solution, only after giving up.
+    pub solution: str = ""
+}
+
+pub struct BadEvent { pub message: str }
+
+/// Notes `event` in the learner's progress.
+pub fn record(progress: bloodletter.core.Progress, event: Event, day: u32, blood: str) -> Recorded fails { BadEvent } {
+    let outcome = match event.kind {
+        "explained" => bloodletter.core.Outcome.Explained
+        "solved" => bloodletter.core.Outcome.Solved { hinted: false }
+        "hinted" => bloodletter.core.Outcome.Solved { hinted: true }
+        "gave-up" => bloodletter.core.Outcome.GaveUp
+        _ => fail BadEvent { message: "There is no event `${event.kind}`." }
+    }
+    let known = false
+    for c in bloodletter.lessons.ownership() { if c.id == event.concept { known = true } }
+    if !known { fail BadEvent { message: "There is no concept `${event.concept}`." } }
+    let solution = ""
+    if outcome is .Explained {} else {
+        let found = false
+        for e in bloodletter.lessons.ownership_exercises() {
+            if e.id == event.exercise && e.concept == event.concept {
+                found = true
+                if outcome is .GaveUp { solution = e.solution.clone() }
+            }
+        }
+        if !found { fail BadEvent { message: "`${event.concept}` has no exercise `${event.exercise}`." } }
+    }
+    let after = progress.clone()
+    after.record(event.concept, event.exercise, outcome, day, blood)
+    Recorded { progress: move after, solution: move solution }
+}

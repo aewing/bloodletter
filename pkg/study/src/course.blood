@@ -1,0 +1,94 @@
+namespace bloodletter.study
+
+/// Everything the interface needs to draw, for one learner on one day.
+@derive(std.Json)
+pub struct Course {
+    pub subjects: Vec<Subject>
+    /// The concept to work on now. Empty when all is learned and nothing is due.
+    pub next: str
+    pub reason: str
+    pub day: u32
+}
+
+@derive(std.Json)
+pub struct Subject {
+    pub id: str
+    pub name: str
+    pub about: str
+    pub concepts: Vec<ConceptView>
+}
+
+@derive(std.Json)
+pub struct ConceptView {
+    pub id: str
+    pub name: str
+    pub idea: str
+    pub topic: str
+    pub needs: Vec<str>
+    pub errors: Vec<str>
+    pub level: bloodletter.core.Level
+    /// The day of the next review, or 0 when none is planned.
+    pub due_day: u32
+    pub exercises: Vec<ExerciseView>
+}
+
+/// An exercise without its solution, so that looking at the page can't give it away.
+@derive(std.Json)
+pub struct ExerciseView {
+    pub id: str
+    pub title: str
+    pub prompt: str
+    pub starter: str
+    pub tests: str
+    pub solved: bool
+    /// The learner had help with it today, so solving it now counts as solved with help.
+    pub helped_today: bool
+}
+
+pub fn course(progress: bloodletter.core.Progress, day: u32) -> Course {
+    let concepts = bloodletter.lessons.ownership()
+    let exercises = bloodletter.lessons.ownership_exercises()
+    let (next, reason) = match bloodletter.core.next_step(concepts, progress, day) {
+        .Some(step) => (step.concept.clone(), reason_name(step.reason))
+        .None => ("", "")
+    }
+    let shown: Vec<ConceptView> = [concept_view(c, exercises, progress, day) for c in concepts]
+    Course {
+        subjects: [Subject {
+            id: "ownership"
+            name: "Ownership"
+            about: "Who may read, change and keep a value."
+            concepts: move shown
+        }]
+        next: move next
+        reason: move reason
+        day
+    }
+}
+
+priv fn concept_view(
+    c: bloodletter.core.Concept, exercises: Vec<bloodletter.core.Exercise>, progress: bloodletter.core.Progress, day: u32,
+) -> ConceptView {
+    let solved: Vec<str> = if progress.record_of(c.id) is .Some(r) { r.solved.clone() } else { [] }
+    let due_day = if progress.record_of(c.id) is .Some(r) { r.due_day } else { 0 }
+    let shown: Vec<ExerciseView> = []
+    for e in exercises {
+        if e.concept != c.id { continue }
+        shown.push(ExerciseView {
+            id: e.id.clone(), title: e.title.clone(), prompt: e.prompt.clone(), starter: e.starter.clone(), tests: e.tests.clone()
+            solved: solved.contains(e.id)
+            helped_today: progress.helped_today(c.id, e.id, day)
+        })
+    }
+    ConceptView {
+        id: c.id.clone(), name: c.name.clone(), idea: c.idea.clone(), topic: c.topic.clone()
+        needs: c.needs.clone(), errors: c.errors.clone()
+        level: progress.level_of(c.id)
+        due_day
+        exercises: move shown
+    }
+}
+
+priv fn reason_name(r: bloodletter.core.Reason) -> str {
+    match r { .Review => "review", .Practice => "practice", .Learn => "learn" }
+}

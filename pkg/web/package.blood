@@ -1,0 +1,13 @@
+/// The WebAssembly module behind the website: text in, text out, nothing asked of the browser.
+Package {
+    name: "bloodletter.web"
+    src: "src"
+    entry: "bloodletter.web.root"
+    caps: []
+    ffi: Ffi { symbols: ["study_*"] }
+    deps: [
+        Dep { name: "bloodletter.core" }
+        Dep { name: "bloodletter.study" }
+        Dep { name: "md", source: .Blood }
+    ]
+}

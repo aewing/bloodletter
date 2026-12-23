@@ -1,0 +1,67 @@
+namespace bloodletter.web
+
+// Each call takes UTF-8 and gives a handle to its answer. `study_len` and `study_take` read the
+// answer, and `study_drop` frees it. Answers are JSON, except for `study_html`.
+
+@derive(std.Json)
+struct Problem { error: str }
+
+/// The whole course for a learner. An empty `progress` is a new learner.
+@export("study_course")
+pub fn study_course(progress: [u8], day: u32) -> u64 {
+    match read_progress(progress) {
+        .Ok(p) => answer(std.json.encode(bloodletter.study.course(p, day)))
+        .Err(message) => problem(message)
+    }
+}
+
+/// Notes an event and gives the new progress.
+@export("study_record")
+pub fn study_record(progress: [u8], event: [u8], day: u32, blood: [u8]) -> u64 {
+    let p = match read_progress(progress) { .Ok(p) => p, .Err(message) => return problem(message) }
+    try {
+        let e = std.json.decode_bytes<bloodletter.study.Event>(event)?
+        answer(std.json.encode(bloodletter.study.record(p, e, day, std.text.from_utf8_lossy(blood))?))
+    } catch {
+        std.json.Bad => problem("The event isn't in the form this version expects.")
+        bloodletter.study.BadEvent { message } => problem(message)
+    }
+}
+
+/// `markdown` as HTML. HTML inside it is escaped.
+@export("study_html")
+pub fn study_html(markdown: [u8]) -> u64 {
+    let out = md.Out.new(markdown.len() * 2 + 64)
+    let page = md.Renderer.html(md.Options.gfm())
+    page.feed(markdown, mut out)
+    page.finish_into(mut out)
+    answer(out.finish())
+}
+
+@export("study_len")
+pub fn study_len(handle: u64) -> u32 { std.hot.with_box<str, u32>(handle) { text => text.len().to_u32() } }
+
+/// Copies the answer into `out`, which must hold `study_len` bytes.
+@export("study_take")
+pub fn study_take(handle: u64, mut out: [u8]) {
+    std.hot.with_box<str, ()>(handle) { text => for i in 0..text.len() { out[i] = text.byte(i) } }
+}
+
+@export("study_drop")
+pub fn study_drop(handle: u64) { std.hot.box_drop<str>(handle) }
+
+priv fn read_progress(progress: [u8]) -> Result<bloodletter.core.Progress, str> {
+    if progress.is_empty() { return .Ok(bloodletter.core.Progress.new()) }
+    let p = try { std.json.decode_bytes<bloodletter.core.Progress>(progress)? } catch {
+        std.json.Bad => return .Err("The saved progress can't be read.")
+    }
+    if p.format > bloodletter.core.PROGRESS_FORMAT { return .Err("A newer version of Bloodletter saved this progress.") }
+    .Ok(p)
+}
+
+priv fn answer(move text: str) -> u64 { std.hot.box_new<str>(move text) }
+
+priv fn problem(message: str) -> u64 { answer(std.json.encode(Problem { error: message.clone() })) }
+
+/// Keeps the exports reachable from the package's entry.
+pub fn root() -> u64 { 0 }

@@ -1,0 +1,11 @@
+/// What the interface shows and records, as plain data. The website runs it as WebAssembly and the
+/// desktop app runs it natively, so both teach the same way.
+Package {
+    name: "bloodletter.study"
+    src: "src"
+    caps: []
+    deps: [
+        Dep { name: "bloodletter.core" }
+        Dep { name: "bloodletter.lessons" }
+    ]
+}
