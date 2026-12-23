@@ -8,6 +8,12 @@ import { preview } from 'vite';
 const server = await preview({ preview: { port: 4180, strictPort: true, host: '127.0.0.1' } });
 const home = 'http://127.0.0.1:4180/';
 
+test('the site keeps itself for later visits, but leaves the compiler to blood-web', async () => {
+	const worker = await (await fetch(`${home}offline.js`)).text();
+	assert.match(worker, /assets\/index-/);
+	assert.doesNotMatch(worker, /\.zst"/);
+});
+
 for (const engine of (process.env.BROWSERS ?? 'chromium,firefox,webkit').split(',')) {
 	test(`a first visit in ${engine}`, { timeout: 180_000 }, async () => {
 		const browser = await playwright[engine].launch();

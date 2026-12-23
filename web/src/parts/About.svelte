@@ -1,10 +1,9 @@
 <script>
-	import checker from '../generated/checker.json';
 	import manual from '../generated/manual.json';
 	import { desktop } from '../lib/desk.js';
 	import { link } from '../lib/route.svelte.js';
 
-	const size = Math.round([checker.module, ...checker.library].reduce((sum, file) => sum + file.size, 0) / 1e6);
+	const size = import.meta.env.COMPILER_MB;
 
 	$effect(() => {
 		document.title = 'About · Bloodletter';

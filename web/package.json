@@ -16,7 +16,7 @@
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
-    "fzstd": "0.1.1",
+    "blood-web": "0.1.0",
     "monaco-blood": "0.1.0",
     "monaco-editor": "0.58.0"
   },

@@ -20,10 +20,11 @@ The interface is in `web`, and needs Node:
 
 ```bash
 tools/web-assets.sh             # the Svelte compiler, our WebAssembly module and the manual
-tools/checker.sh                # Blood's compiler for the website; minutes, but only after a change to it
 (cd web && npm ci && npm test && npm run build)
 tools/package.sh                # the desktop app, in out/app and as a package
 ```
+
+The website's compiler is the npm package [`blood-web`](https://github.com/vibesdotdev/blood-web). Change the compiler there, not here. Its Blood version has to be the one this repo is pinned to, and `npm test` checks that.
 
 `npm run test:browsers` in `web` makes a first visit to the built website in Chromium, Firefox and WebKit. `BROWSERS=chromium` tries only that one.
 

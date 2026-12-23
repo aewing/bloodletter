@@ -2,5 +2,4 @@
 out/
 node_modules/
 web/dist/
-web/public/checker/
 web/src/generated/

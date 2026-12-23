@@ -1,12 +1,11 @@
 // Every exercise in the compiler that the website uses: its solution must pass and its starting code
-// must not. `tools/checker.sh` and `tools/web-assets.sh` have to run first.
+// must not. `tools/web-assets.sh` has to run first.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { test } from 'node:test';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { decompress } from 'fzstd';
-import { Compiler } from '../src/compiler/module.js';
+import { openCompiler } from 'blood-web/node';
 import { openStudy } from '../src/lib/study-module.js';
 
 const file = (path) => readFileSync(new URL(path, import.meta.url));
@@ -16,10 +15,14 @@ async function study() {
 	return openStudy(instance.exports);
 }
 
-async function compiler() {
-	const files = JSON.parse(file('../src/generated/checker.json'));
-	const read = ({ name }) => decompress(file(`../public/checker/${name}`));
-	return Compiler.open(read(files.module), files.library.map((entry) => [entry.path, read(entry)]));
+/** Judges an answer as `lib/checker.svelte.js` does. */
+async function judge() {
+	const { verdict } = await study();
+	const blood = await openCompiler();
+	return (code, tests) => {
+		const { ok, diagnostics, receipt } = blood.check({ 'exercise.blood': code, 'exercise_tests.blood': tests }, { name: 'exercise' });
+		return verdict({ ok, diagnostics, receipt });
+	};
 }
 
 if (isMainThread) {
@@ -29,6 +32,11 @@ if (isMainThread) {
 		return { id: exercise.id, tests: exercise.tests, starter: exercise.starter, solution };
 	})));
 	const lanes = Math.min(4, cpus().length);
+
+	test('the compiler is the version that the course teaches', () => {
+		const { blood } = JSON.parse(file('../node_modules/blood-web/package.json'));
+		assert.equal(blood.version, JSON.parse(file('../src/generated/manual.json')).version);
+	});
 
 	test('the course has exercises', () => assert.ok(jobs.length > 50));
 
@@ -50,17 +58,14 @@ if (isMainThread) {
 	});
 
 	test('code that never ends is stopped, and the compiler goes on', async () => {
-		const { verdict } = await study();
-		const blood = await compiler();
+		const answer = await judge();
 		const tests = 'namespace exercise\n\ntest "ends" { assert spin() == 1 }\n';
-		const stuck = verdict(blood.judge('namespace exercise\n\npub fn spin() -> u64 {\n    let n: u64 = 0\n    while true { n = 0 }\n    n\n}\n', tests));
+		const stuck = answer('namespace exercise\n\npub fn spin() -> u64 {\n    let n: u64 = 0\n    while true { n = 0 }\n    n\n}\n', tests);
 		assert.equal(stuck.state, 'failed');
 		assert.match(stuck.report, /never ends/);
-		assert.equal(verdict(blood.judge('namespace exercise\n\npub fn spin() -> u64 { 1 }\n', tests)).state, 'passed');
+		assert.equal(answer('namespace exercise\n\npub fn spin() -> u64 { 1 }\n', tests).state, 'passed');
 	});
 } else {
-	const { verdict } = await study();
-	const blood = await compiler();
-	const judge = (code, tests) => verdict(blood.judge(code, tests));
-	parentPort.postMessage(workerData.map(({ id, tests, starter, solution }) => ({ id, starter: judge(starter, tests), solution: judge(solution, tests) })));
+	const answer = await judge();
+	parentPort.postMessage(workerData.map(({ id, tests, starter, solution }) => ({ id, starter: answer(starter, tests), solution: answer(solution, tests) })));
 }

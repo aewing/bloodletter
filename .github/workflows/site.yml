@@ -26,7 +26,6 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: web
       - run: tools/web-assets.sh
-      - run: tools/checker.sh
       - run: npm test
         working-directory: web
       - run: npm run build

@@ -28,7 +28,7 @@ done
 
 # The page has its own compiler only on the website.
 cp -R web/dist "$app/lib/bloodletter/pages"
-rm -rf "$app/lib/bloodletter/pages/checker" "$app/lib/bloodletter/pages/offline.js"
+rm -f "$app/lib/bloodletter/pages/assets/"*.zst "$app/lib/bloodletter/pages/offline.js"
 
 cp pkg/desktop/linux/bloodletter.desktop "$app/share/applications/"
 cp web/public/icon.svg "$app/share/icons/hicolor/scalable/apps/bloodletter.svg"

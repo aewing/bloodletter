@@ -1,4 +1,4 @@
-import CompilerWorker from '../compiler/worker.js?worker';
+import { Blood } from 'blood-web';
 import { verdict } from './study.js';
 
 /**
@@ -12,45 +12,31 @@ class Checker {
 	arrived = $state(0);
 	ready = $state(false);
 
-	#worker;
-	#asked = new Map();
-	#last = 0;
+	#started = false;
+	#blood = new Blood({ onprogress: (part) => (this.arrived = part) });
 
 	/** Fetches the compiler. It stays on this device, so later visits skip the wait. */
 	start() {
-		if (this.#worker) return;
-		this.#worker = new CompilerWorker();
-		this.#worker.onmessage = ({ data }) => this.#hear(data);
-		this.#worker.onerror = (event) => this.#hear({ broken: event.message || "The compiler didn't start." });
-		this.#worker.postMessage({ base: new URL('checker/', document.baseURI).href });
+		if (this.#started) return;
+		this.#started = true;
+		this.#blood.load().then(() => (this.ready = true), () => this.#afresh());
 	}
 
 	/** @returns {Promise<Verdict>} */
-	check(code, tests) {
+	async check(code, tests) {
 		this.start();
-		const id = ++this.#last;
-		return new Promise((resolve, reject) => {
-			this.#asked.set(id, { resolve, reject });
-			this.#worker.postMessage({ id, code, tests });
+		const { ok, diagnostics, receipt } = await this.#blood.check({ 'exercise.blood': code, 'exercise_tests.blood': tests }, { name: 'exercise' }).catch((error) => {
+			this.#afresh();
+			throw error;
 		});
+		return verdict({ ok, diagnostics, receipt });
 	}
 
-	#hear({ arrived, ready, id, answer, broken }) {
-		if (arrived !== undefined) this.arrived = arrived;
-		if (ready) this.ready = true;
-		if (answer) {
-			this.#asked.get(id).resolve(verdict(answer));
-			this.#asked.delete(id);
-		}
-		if (broken) {
-			// What a crash leaves behind can't be trusted, so the next check starts afresh.
-			this.#worker.terminate();
-			this.#worker = undefined;
-			this.arrived = 0;
-			this.ready = false;
-			for (const { reject } of this.#asked.values()) reject(Error(broken));
-			this.#asked.clear();
-		}
+	/** After a crash the next check fetches the compiler again. */
+	#afresh() {
+		this.#started = false;
+		this.ready = false;
+		this.arrived = 0;
 	}
 }
 

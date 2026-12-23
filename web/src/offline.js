@@ -20,6 +20,8 @@ async function tidy() {
 	// Oldest first. This version is among them, and is the last but for one that is just arriving.
 	const shelves = (await caches.keys()).filter((name) => name.startsWith(SHELF));
 	for (const name of shelves.slice(0, Math.max(0, shelves.indexOf(SHELF + made) - 1))) await caches.delete(name);
+	// The compiler from before blood-web kept it.
+	for (const name of await caches.keys()) if (name.startsWith('bloodletter-compiler-')) await caches.delete(name);
 	await self.clients.claim();
 }
 
