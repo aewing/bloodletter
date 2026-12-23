@@ -1,0 +1,212 @@
+namespace bloodletter.app
+
+pub const VERSION: str = "0.1.0"
+
+/// The protocol version where every request names its own version, and there is no handshake.
+pub const MODERN: str = "2026-07-28"
+
+/// The versions that start with an `initialize` handshake, newest first.
+pub const LEGACY: [str; 4] = ["2025-11-25", "2025-06-18", BATCHING, "2024-11-05"]
+
+/// The only version where one line may hold several messages.
+priv const BATCHING: str = "2025-03-26"
+
+priv const META_VERSION: str = "io.modelcontextprotocol/protocolVersion"
+priv const META_CAPABILITIES: str = "io.modelcontextprotocol/clientCapabilities"
+priv const META_SERVER: str = "io.modelcontextprotocol/serverInfo"
+priv const UNSUPPORTED_VERSION: i32 = -32022
+
+/// One MCP connection over standard input and output. It serves clients from before and after
+/// the handshake was dropped.
+pub struct Server {
+    /// Where the learner's files are.
+    priv home: str
+    /// Whether the client opened with `initialize`.
+    priv legacy: bool = false
+    /// Whether the client may send several messages on one line.
+    priv batches: bool = false
+}
+
+pub fn Server.new(home: str) -> Server { Server { home: home.clone() } }
+
+/// Answers one line of input. `.None` when it needs no answer. The answer ends in a newline.
+pub fn Server.answer(mut s: Server, line: [u8]) -> Option<std.bytes.Bytes> needs { Compiler, std.sys.Clock, std.sys.Fs } {
+    let out = std.bytes.Bytes.new()
+    let incoming = try { jsonrpc.parse_incoming_bytes(line)? } catch {
+        jsonrpc.Error { .. } => {
+            write_error(jsonrpc.Id.null(), jsonrpc.RpcError.parse_error(), mut out)
+            return .Some(move out)
+        }
+    }
+    match move incoming {
+        .Single { item } => {
+            s.answer_item(item, mut out)
+            if out.is_empty() { return .None }
+            out.push_byte('\n')
+        }
+        .Batch { items } => {
+            if !s.batches {
+                write_error(jsonrpc.Id.null(), jsonrpc.RpcError.invalid_request_msg("Send one message per line."), mut out)
+                return .Some(move out)
+            }
+            for item in items {
+                let one = std.bytes.Bytes.new()
+                s.answer_item(item, mut one)
+                if one.is_empty() { continue }
+                out.push_byte(if out.is_empty() { '[' } else { ',' })
+                out.push_bytes(one)
+            }
+            if out.is_empty() { return .None }
+            out.push_str("]\n")
+        }
+    }
+    .Some(move out)
+}
+
+/// Writes the answer to one message, or nothing when it needs none.
+priv fn Server.answer_item(mut s: Server, item: jsonrpc.IncomingItem, mut out: std.bytes.Bytes) needs { Compiler, std.sys.Clock, std.sys.Fs } {
+    match item {
+        .Notification { .. } => {}
+        .Invalid { id, error } => jsonrpc.encode_error_into(id, error, mut out),
+        .Request { request } => {
+            try {
+                let result = s.result_of(request)?
+                try { jsonrpc.encode_result_raw_into(request.id, result, mut out)? } catch {
+                    jsonrpc.Error { message, .. } => fail jsonrpc.RpcError.internal_error(message),
+                }
+            } catch {
+                e => {
+                    out.clear()
+                    jsonrpc.encode_error_into(request.id, e, mut out)
+                }
+            }
+        }
+    }
+}
+
+priv fn write_error(id: jsonrpc.Id, error: jsonrpc.RpcError, mut out: std.bytes.Bytes) {
+    jsonrpc.encode_error_into(id, error, mut out)
+    out.push_byte('\n')
+}
+
+/// The JSON result of a request.
+priv fn Server.result_of(mut s: Server, request: jsonrpc.Request) -> str needs { Compiler, std.sys.Clock, std.sys.Fs } fails { jsonrpc.RpcError } {
+    let params = if request.params is .Some(raw) { std.json.Value.parse(raw) ?? std.json.Value.Null } else { std.json.Value.Null }
+    let modern = s.is_modern(request.method, params)?
+    match request.method {
+        "initialize" => {
+            let version = shared_version(text_at(params, "protocolVersion"))
+            s.legacy = true
+            s.batches = version == BATCHING
+            initialize_result(version)
+        }
+        "ping" if !modern => "{}",
+        "server/discover" if modern => discover_result(),
+        "tools/list" => list_result(modern),
+        "tools/call" => {
+            let name = text_at(params, "name")
+            let args = if params.get_view("arguments") is .Some(a) { a.to_owned() } else { std.json.Value.Null }
+            let .Some(reply) = call_tool(s.home, name, args) else { fail jsonrpc.RpcError.invalid_params("Unknown tool: $name") }
+            tool_result(modern, reply)
+        }
+        _ => fail jsonrpc.RpcError.method_not_found_name(request.method),
+    }
+}
+
+/// Whether a request follows the version without a handshake. Fails when it follows neither.
+priv fn Server.is_modern(s: Server, method: str, params: std.json.Value) -> bool fails { jsonrpc.RpcError } {
+    if method == "initialize" { return false }
+    let named: Option<str> = if params.get_view("_meta") is .Some(meta) && meta.get_view(META_VERSION) is .Some(v) { v.as_str() } else { .None }
+    let .Some(version) = named else {
+        if s.legacy || method == "ping" { return false }
+        fail jsonrpc.RpcError.invalid_params("Name the protocol version in `_meta`, or call `initialize` first. Supported: $MODERN, ${LEGACY[0]}.")
+    }
+    if version != MODERN {
+        let supported: Vec<str> = [MODERN.clone()]
+        for v in LEGACY { supported.push(v.clone()) }
+        fail jsonrpc.RpcError.with_data(UNSUPPORTED_VERSION, "Unsupported protocol version", VersionProblem { supported, requested: version })
+    }
+    let capable = if params.get_view("_meta") is .Some(meta) { meta.get_view(META_CAPABILITIES).is_some() } else { false }
+    if !capable { fail jsonrpc.RpcError.invalid_params("`_meta` has no `$META_CAPABILITIES`.") }
+    true
+}
+
+@derive(std.Json)
+priv struct VersionProblem { supported: Vec<str>, requested: str }
+
+/// The version to use after a handshake: the client's if it is known, or else the newest one.
+priv fn shared_version(asked: str) -> str {
+    for v in LEGACY { if v == asked { return v.clone() } }
+    LEGACY[0].clone()
+}
+
+priv fn initialize_result(version: str) -> str {
+    let w = std.json.Writer.new()
+    w.object() { mut w =>
+        w.field_str("protocolVersion", version)
+        w.field_object("capabilities") { mut w => w.field_object("tools") { mut _w => } }
+        w.field_object("serverInfo") { mut w => write_server_info(mut w) }
+        w.field_str("instructions", TUTOR_GUIDE)
+    }
+    w.finish()
+}
+
+/// What this server offers, for clients that skip the handshake.
+priv fn discover_result() -> str {
+    let w = std.json.Writer.new()
+    w.object() { mut w =>
+        w.field_array("supportedVersions") { mut w =>
+            w.str(MODERN)
+            for v in LEGACY { w.str(v) }
+        }
+        w.field_object("capabilities") { mut w => w.field_object("tools") { mut _w => } }
+        w.field_str("instructions", TUTOR_GUIDE)
+        write_modern_fields(true, mut w)
+    }
+    w.finish()
+}
+
+priv fn list_result(modern: bool) -> str {
+    let w = std.json.Writer.new()
+    w.object() { mut w =>
+        w.field("tools", tool_list())
+        if modern { write_modern_fields(true, mut w) }
+    }
+    w.finish()
+}
+
+/// What a tool answered, as a result.
+priv fn tool_result(modern: bool, reply: Reply) -> str {
+    let w = std.json.Writer.new()
+    w.object() { mut w =>
+        w.field_array("content") { mut w =>
+            w.object() { mut w =>
+                w.field_str("type", "text")
+                w.field_str("text", reply.text)
+            }
+        }
+        w.field_bool("isError", reply.failed)
+        if modern { write_modern_fields(false, mut w) }
+    }
+    w.finish()
+}
+
+/// The fields every result has since the handshake was dropped. `listing` marks a result that a
+/// client may keep for a while.
+priv fn write_modern_fields(listing: bool, mut w: std.json.Writer) {
+    w.field_str("resultType", "complete")
+    w.field_object("_meta") { mut w => w.field_object(META_SERVER) { mut w => write_server_info(mut w) } }
+    if listing {
+        w.field_u64("ttlMs", 3_600_000)
+        w.field_str("cacheScope", "public")
+    }
+}
+
+priv fn write_server_info(mut w: std.json.Writer) {
+    w.field_str("name", "bloodletter")
+    w.field_str("title", "Bloodletter")
+    w.field_str("version", VERSION)
+}
+
+/// `TOOLS` as a value, which also puts it on one line when it is written.
+pub fn tool_list() -> std.json.Value { std.json.Value.parse(TOOLS) ?? std.json.Value.Null }

@@ -1,0 +1,87 @@
+namespace bloodletter.lessons
+
+/// Ownership: who may read, change and keep a value.
+pub fn ownership() -> Vec<bloodletter.core.Concept> {
+    [
+        bloodletter.core.Concept {
+            id: "borrow"
+            name: "Parameters borrow"
+            idea: "A plain parameter such as `name: str` lets a function read a value that the caller still owns. The function can't keep it or give it away."
+            topic: "ownership"
+            needs: []
+            errors: ["moved_read_param"]
+        },
+        bloodletter.core.Concept {
+            id: "mutate"
+            name: "Changing a value through mut"
+            idea: "A `mut` parameter lets a function change the caller's value. A plain call says so too, as in `Score.add_point(mut score)`. The method form, `score.add_point()`, leaves the word out."
+            topic: "ownership"
+            needs: ["borrow"]
+            errors: ["cannot_mutate_immutable_borrow", "invalid_inout_argument"]
+        },
+        bloodletter.core.Concept {
+            id: "move"
+            name: "Giving a value away with move"
+            idea: "A `move` parameter takes ownership. After `post(move letter)` the caller no longer has `letter`, so it must take what it needs first."
+            topic: "ownership"
+            needs: ["borrow"]
+            errors: ["use_after_move"]
+        },
+        bloodletter.core.Concept {
+            id: "clone"
+            name: "Copying on purpose"
+            idea: "Handing a list or a text to a function, or storing it, never makes a copy for you. `.clone()` does: it gives you a second value to change, and the first stays as it was."
+            topic: "ownership"
+            needs: ["borrow", "mutate"]
+            errors: ["cannot_mutate_immutable_borrow", "moved_read_param"]
+        },
+        bloodletter.core.Concept {
+            id: "views"
+            name: "Looking without owning"
+            idea: "`let first = names[0]` is a view: it looks into `names` without copying. While a view is still going to be used, nothing may change what it looks at."
+            topic: "ownership"
+            needs: ["mutate", "move"]
+            errors: ["live_view"]
+        },
+        bloodletter.core.Concept {
+            id: "returning-views"
+            name: "Returning what outlives the call"
+            idea: "A function can return a view of something the caller already owns. A value made inside the function is gone when the function ends, so it has to be returned as an owner."
+            topic: "ownership"
+            needs: ["views"]
+            errors: ["view_escapes", "region_escape_return"]
+        },
+        bloodletter.core.Concept {
+            id: "elements"
+            name: "Taking values out of a list"
+            idea: "You can't move a value out of `jobs[0]`, because that would leave a hole in the list. Use an operation that closes the gap, such as `remove`, or one that puts something in its place."
+            topic: "ownership"
+            needs: ["move"]
+            errors: ["move_from_index"]
+        },
+        bloodletter.core.Concept {
+            id: "fields"
+            name: "Moving out of a borrowed struct"
+            idea: "A function may take a field out of a `mut` parameter only if it puts something back, because the caller still owns the whole struct. `std.mem.take` leaves an empty value behind."
+            topic: "ownership"
+            needs: ["mutate", "move"]
+            errors: ["mut_place_empty"]
+        },
+        bloodletter.core.Concept {
+            id: "one-writer"
+            name: "One writer at a time"
+            idea: "A value has either one writer or any number of readers. A loop over a list is reading it, so the loop's body can't add to the same list."
+            topic: "ownership"
+            needs: ["views"]
+            errors: ["aliased_loop_source", "aliased_call_arguments", "call_aliases"]
+        },
+        bloodletter.core.Concept {
+            id: "linear"
+            name: "Values you must use up"
+            idea: "A `linear` value, such as an open file, has to be consumed exactly once. The compiler refuses code that forgets one, so nothing is left open."
+            topic: "ownership"
+            needs: ["move"]
+            errors: ["linear_not_consumed"]
+        },
+    ]
+}

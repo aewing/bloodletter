@@ -1,0 +1,116 @@
+namespace bloodletter.core
+
+priv const BLOOD: str = "0.0.19"
+
+priv fn concept(id: str, needs: Vec<str>) -> Concept {
+    Concept { id: id.clone(), name: "", idea: "", topic: "ownership", needs: needs.clone(), errors: [] }
+}
+
+/// `next_step` in words, such as `Reason.Learn borrow`.
+priv fn step(concepts: Vec<Concept>, p: Progress, today: u32) -> str {
+    if next_step(concepts, p, today) is .Some(s) { "${s.reason} ${s.concept}" } else { "nothing" }
+}
+
+test "solving alone plans a review, and passing it widens the gap" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Alone
+    assert !p.is_due("move", 100) && p.is_due("move", 101)
+    p.record("move", "b", .Solved { hinted: false }, 101, BLOOD)
+    assert p.level_of("move") == Level.Kept
+    assert !p.is_due("move", 103) && p.is_due("move", 104)
+}
+
+test "practice before a review is due does not move it" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    p.record("move", "b", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Alone
+    assert p.is_due("move", 101)
+}
+
+test "a hint in a review starts the gaps again" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    p.record("move", "a", .Solved { hinted: false }, 101, BLOOD)
+    p.record("move", "a", .Solved { hinted: true }, 104, BLOOD)
+    assert !p.is_due("move", 104) && p.is_due("move", 105)
+}
+
+test "a solution with a hint plans no review" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: true }, 100, BLOOD)
+    assert p.level_of("move") == Level.Helped
+    assert !p.is_due("move", 9999)
+}
+
+test "giving up lowers the level and cancels the review" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    p.record("move", "b", .GaveUp, 101, BLOOD)
+    assert p.level_of("move") == Level.Helped
+    assert !p.is_due("move", 9999)
+    p.record("views", "c", .GaveUp, 101, BLOOD)
+    assert p.level_of("views") == Level.Read
+}
+
+test "seeing the solution or a hint can't turn into solving alone the same day" {
+    let p = Progress.new()
+    p.record("move", "a", .GaveUp, 100, BLOOD)
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Helped && !p.is_due("move", 9999)
+    p.record("views", "c", .Solved { hinted: true }, 100, BLOOD)
+    p.record("views", "c", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("views") == Level.Helped
+
+    p.record("move", "b", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Alone
+    p.record("views", "c", .Solved { hinted: false }, 101, BLOOD)
+    assert p.level_of("views") == Level.Alone
+}
+
+test "passing a review notes the Blood version it was passed with" {
+    let p = Progress.new()
+    for day in [100u32, 101, 104] { p.record("move", "a", .Solved { hinted: false }, day, "0.0.18") }
+    p.record("move", "a", .Solved { hinted: false }, 113, BLOOD)
+    let .Some(r) = p.record_of("move") else { assert false; return }
+    assert r.level == Level.Kept && r.blood == BLOOD
+}
+
+test "solved exercises are listed once, latest last" {
+    let p = Progress.new()
+    for id in ["a", "b", "a"] { p.record("move", id, .Solved { hinted: true }, 100, BLOOD) }
+    let .Some(r) = p.record_of("move") else { assert false; return }
+    assert r.solved == ["b", "a"]
+}
+
+test "progress survives being saved and read" {
+    let p = Progress.new()
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    let back = std.json.decode<Progress>(std.json.encode(p))?
+    assert back.level_of("move") == Level.Alone
+    assert back.is_due("move", 101)
+    assert back.records[0].blood == BLOOD
+}
+
+test "reviews come before practice, and practice before new concepts" {
+    let concepts: Vec<Concept> = [concept("borrow", []), concept("move", ["borrow"]), concept("views", ["move"])]
+    let p = Progress.new()
+    assert step(concepts, p, 100) == "Reason.Learn borrow"
+    p.record("borrow", "a", .Solved { hinted: true }, 100, BLOOD)
+    assert step(concepts, p, 100) == "Reason.Practice borrow"
+    p.record("borrow", "b", .Solved { hinted: false }, 100, BLOOD)
+    assert step(concepts, p, 100) == "Reason.Learn move"
+    assert step(concepts, p, 101) == "Reason.Review borrow"
+}
+
+test "ids are lowercase words joined by hyphens" {
+    assert is_id("one-writer") && is_id("borrow") && is_id("take-2")
+    for bad in ["", "-a", "a-", "a--b", "A", "a b", "../a", "a/b"] { assert !is_id(bad) }
+}
+
+test "a record saved before help was tracked still loads" {
+    let old = r#"{"format":1,"records":[{"concept":"move","level":"Alone","streak":0,"due_day":101,"blood":"0.0.19","solved":["a"]}]}"#
+    let p = std.json.decode<Progress>(old)?
+    assert p.level_of("move") == Level.Alone && !p.helped_today("move", "a", 0)
+}

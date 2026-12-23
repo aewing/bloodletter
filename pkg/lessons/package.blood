@@ -1,0 +1,7 @@
+/// The lessons that come with Bloodletter.
+Package {
+    name: "bloodletter.lessons"
+    src: "src"
+    caps: []
+    deps: [Dep { name: "bloodletter.core" }]
+}

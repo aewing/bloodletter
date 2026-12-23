@@ -1,0 +1,139 @@
+namespace bloodletter.app
+
+/// The exercises an AI proposed that passed the checks.
+@derive(std.Json)
+pub struct SavedExercises {
+    pub format: u32
+    pub exercises: Vec<bloodletter.core.Exercise>
+}
+
+priv const SAVED_FORMAT: u32 = 1
+
+/// Where a learner's files live: `BLOODLETTER_HOME`, or `bloodletter` in the user's data folder.
+pub fn home_dir() -> str needs { std.sys.Env } fails { Trouble } {
+    if std.sys.Env.var_non_empty("BLOODLETTER_HOME") is .Some(dir) {
+        if !dir.starts_with("/") { fail Trouble { message: "BLOODLETTER_HOME is `$dir`, but it must be a full path that starts with `/`." } }
+        return dir.clone()
+    }
+    // Programs must ignore an XDG path that isn't a full one.
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(dir) && dir.starts_with("/") { return "$dir/bloodletter" }
+    if std.sys.Env.var_non_empty("HOME") is .Some(dir) { return "$dir/.local/share/bloodletter" }
+    fail Trouble { message: "Can't tell where to save progress. Set BLOODLETTER_HOME to a folder." }
+}
+
+/// The learner's progress, or an empty one when nothing is saved yet.
+pub fn load_progress(home: str) -> bloodletter.core.Progress needs { std.sys.Fs } fails { Trouble } {
+    let path = "$home/progress.json"
+    let .Some(text) = read_saved(path, bloodletter.core.PROGRESS_FORMAT)? else { return bloodletter.core.Progress.new() }
+    try { std.json.decode<bloodletter.core.Progress>(text)? } catch { std.json.Bad { .. } => fail damaged(path) }
+}
+
+/// Notes how work on an exercise ended and returns the progress after it. The lock keeps two
+/// programs, such as two AI apps, from losing each other's changes.
+pub fn record_outcome(home: str, concept: str, exercise: str, outcome: bloodletter.core.Outcome, today: u32, blood: str) -> bloodletter.core.Progress needs { std.sys.Fs } fails { Trouble } {
+    try {
+        make_home(home)?
+        std.sys.Fs.with_lock("$home/lock", .Exclusive) { =>
+            let progress = load_progress(home)?
+            progress.record(concept, exercise, outcome, today, blood)
+            write_saved("$home/progress.json", std.json.encode_pretty(progress))?
+            progress
+        }?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}
+
+pub fn load_saved(home: str) -> Vec<bloodletter.core.Exercise> needs { std.sys.Fs } fails { Trouble } {
+    let path = "$home/exercises.json"
+    let .Some(text) = read_saved(path, SAVED_FORMAT)? else { return [] }
+    let saved = try { std.json.decode<SavedExercises>(text)? } catch {
+        std.json.Bad { .. } => fail damaged(path),
+    }
+    let SavedExercises { exercises, .. } = move saved
+    exercises
+}
+
+/// Saves `exercise` under the first free id for its concept and returns that id.
+pub fn save_exercise(home: str, move exercise: bloodletter.core.Exercise) -> str needs { std.sys.Fs } fails { Trouble } {
+    try {
+        make_home(home)?
+        std.sys.Fs.with_lock("$home/lock", .Exclusive) { =>
+            let exercises = load_saved(home)?
+            let id = free_id(exercise.concept, exercises)
+            let added = exercise.clone()
+            added.id = id.clone()
+            exercises.push(move added)
+            write_saved("$home/exercises.json", std.json.encode_pretty(SavedExercises { format: SAVED_FORMAT, exercises }))?
+            id
+        }?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}
+
+/// Saved exercises are `CONCEPT-x1`, `CONCEPT-x2` and so on, apart from the built-in `CONCEPT-1`.
+priv fn free_id(concept: str, exercises: Vec<bloodletter.core.Exercise>) -> str {
+    let n: u64 = 1
+    while exercises.any({ e => e.id == "$concept-x$n" }) { n += 1 }
+    "$concept-x$n"
+}
+
+/// Creates the learner's folder, readable only by them.
+priv fn make_home(home: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(home)? { return }
+    if std.path.parent_view(home) is .Some(parent) { std.sys.Fs.make_dir_all(parent.to_owned())? }
+    try { std.sys.Fs.create_dir_mode(home, 0o700)? } catch {
+        std.sys.IoError { kind, path } => {
+            // Another program may have made it first.
+            if kind != std.sys.IoKind.Exists { fail std.sys.IoError { kind, path } }
+        }
+    }
+}
+
+/// Replaces the file at `path` in one step, readable only by the learner. When `path` is a link, it
+/// replaces the file the link leads to.
+priv fn write_saved(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let target = if std.sys.Fs.exists(path)? { std.sys.Fs.resolve(path)? } else { path.clone() }
+    let file = std.sys.AtomicFile.create(target, 0o600)?
+    try { file.write_all(std.bytes.of_str(text))? } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.AtomicFile.abort(move file)
+            fail std.sys.IoError { kind, path: target }
+        }
+    }
+    std.sys.AtomicFile.commit_durable(move file, .Ordered)?
+}
+
+/// The part of a saved file that every version has.
+@derive(Copy, std.Json)
+priv struct Header { format: u32 }
+
+/// The text at `path`, checked to be in `format`, or `.None` when there is no such file.
+priv fn read_saved(path: str, format: u32) -> Option<str> needs { std.sys.Fs } fails { Trouble } {
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind: .NotFound, .. } => {
+            if is_link(path) { fail Trouble { message: "`$path` is a link to a file that isn't there. Restore the file or remove the link." } }
+            return .None
+        }
+        std.sys.IoError { kind, .. } => fail trouble_from_io(kind, path),
+        std.Malformed { .. } => fail damaged(path),
+    }
+    let header = try { std.json.decode<Header>(text)? } catch { std.json.Bad { .. } => fail damaged(path) }
+    if header.format != format { fail other_version(path) }
+    .Some(text)
+}
+
+priv fn is_link(path: str) -> bool needs { std.sys.Fs } {
+    try { !std.sys.Fs.read_link(path)?.is_empty() } catch { std.sys.IoError { .. } => false }
+}
+
+priv fn damaged(path: str) -> Trouble {
+    Trouble { message: "`$path` is damaged, so it was left as it is. Repair it, or rename it to start again." }
+}
+
+priv fn other_version(path: str) -> Trouble {
+    Trouble { message: "`$path` was saved by another version of Bloodletter, so it was left as it is." }
+}

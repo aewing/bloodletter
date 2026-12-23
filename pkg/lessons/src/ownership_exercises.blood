@@ -1,0 +1,392 @@
+namespace bloodletter.lessons
+
+/// The exercises for `ownership`. `bloodletter verify` checks each one with the compiler.
+pub fn ownership_exercises() -> Vec<bloodletter.core.Exercise> {
+    [
+        bloodletter.core.Exercise {
+            id: "borrow-1"
+            concept: "borrow"
+            title: "Join the team"
+            prompt: "`join` should add a name to the team, and the caller should still have its own name afterwards. The compiler refuses the line that tries to give away a borrowed value. Fix `join` without changing its signature."
+            error: "moved_read_param"
+            starter: r#"namespace exercise
+
+pub struct Team { pub names: Vec<str> }
+
+/// Adds `name` to the team. The caller keeps its own `name`.
+pub fn join(mut team: Team, name: str) {
+    team.names.push(move name)
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Team { pub names: Vec<str> }
+
+/// Adds `name` to the team. The caller keeps its own `name`.
+pub fn join(mut team: Team, name: str) {
+    team.names.push(name.clone())
+}
+"#
+            tests: r#"namespace exercise
+
+test "the team gets a copy and the caller keeps the name" {
+    let team = Team { names: [] }
+    let name = "Ada".clone()
+    join(mut team, name)
+    join(mut team, name)
+    assert team.names == ["Ada", "Ada"]
+    assert name == "Ada"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "mutate-1"
+            concept: "mutate"
+            title: "Keep score"
+            prompt: "`play_round` should add three points to the caller's score, but `Score.add_point` may only read it. Let the change reach the caller. Two lines need a new word."
+            error: "cannot_mutate_immutable_borrow"
+            starter: r#"namespace exercise
+
+pub struct Score { pub points: u64 }
+
+/// Adds one point to `score`.
+pub fn Score.add_point(score: Score) {
+    score.points += 1
+}
+
+/// Plays a round worth three points.
+pub fn play_round(mut score: Score) {
+    for _ in 0..3u64 { Score.add_point(score) }
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Score { pub points: u64 }
+
+/// Adds one point to `score`.
+pub fn Score.add_point(mut score: Score) {
+    score.points += 1
+}
+
+/// Plays a round worth three points.
+pub fn play_round(mut score: Score) {
+    for _ in 0..3u64 { Score.add_point(mut score) }
+}
+"#
+            tests: r#"namespace exercise
+
+test "a round changes the caller's score" {
+    let score = Score { points: 10 }
+    play_round(mut score)
+    assert score.points == 13
+}
+
+test "a single point changes the caller's score too" {
+    let score = Score { points: 0 }
+    score.add_point()
+    assert score.points == 1
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "move-1"
+            concept: "move"
+            title: "Post the letter"
+            prompt: "`post_and_name` posts a letter and returns who it was for, but it looks at the letter after giving it away. Get the name while you still own the letter."
+            error: "use_after_move"
+            starter: r#"namespace exercise
+
+pub struct Letter { pub to: str, pub body: str }
+
+/// Puts `letter` in the mailbox, which now owns it.
+pub fn post(mut mailbox: Vec<Letter>, move letter: Letter) {
+    mailbox.push(move letter)
+}
+
+/// Posts `letter` and returns who it was for.
+pub fn post_and_name(mut mailbox: Vec<Letter>, move letter: Letter) -> str {
+    post(mut mailbox, move letter)
+    letter.to.clone()
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Letter { pub to: str, pub body: str }
+
+/// Puts `letter` in the mailbox, which now owns it.
+pub fn post(mut mailbox: Vec<Letter>, move letter: Letter) {
+    mailbox.push(move letter)
+}
+
+/// Posts `letter` and returns who it was for.
+pub fn post_and_name(mut mailbox: Vec<Letter>, move letter: Letter) -> str {
+    let to = letter.to.clone()
+    post(mut mailbox, move letter)
+    to
+}
+"#
+            tests: r#"namespace exercise
+
+test "the letter is posted and its receiver returned" {
+    let mailbox: Vec<Letter> = []
+    let to = post_and_name(mut mailbox, Letter { to: "Bo", body: "Hello" })
+    assert to == "Bo"
+    assert mailbox.len() == 1
+    assert mailbox[0].body == "Hello"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "clone-1"
+            concept: "clone"
+            title: "Sort a copy"
+            prompt: "`sorted` should return the names in order and leave the caller's list alone. It tries to sort a list it only borrowed. Give it a list of its own to sort."
+            error: "cannot_mutate_immutable_borrow"
+            starter: r#"namespace exercise
+
+/// Returns the names in order. The caller's list stays as it was.
+pub fn sorted(names: Vec<str>) -> Vec<str> {
+    names.sort()
+    names
+}
+"#
+            solution: r#"namespace exercise
+
+/// Returns the names in order. The caller's list stays as it was.
+pub fn sorted(names: Vec<str>) -> Vec<str> {
+    let copy = names.clone()
+    copy.sort()
+    copy
+}
+"#
+            tests: r#"namespace exercise
+
+test "sorts a copy and leaves the original alone" {
+    let names: Vec<str> = ["Cam", "Ada", "Bo"]
+    assert sorted(names) == ["Ada", "Bo", "Cam"]
+    assert names == ["Cam", "Ada", "Bo"]
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "views-1"
+            concept: "views"
+            title: "Measure before you add"
+            prompt: "`add_and_measure` looks at the first name, changes the list, and then uses the name again. Adding could move the names in memory, so the compiler refuses. Finish with the view before changing the list."
+            error: "live_view"
+            starter: r#"namespace exercise
+
+/// Adds `extra` to the list and returns the length of the name that comes first.
+pub fn add_and_measure(mut names: Vec<str>, move extra: str) -> u64 {
+    let first = names[0]
+    names.push(move extra)
+    first.len()
+}
+"#
+            solution: r#"namespace exercise
+
+/// Adds `extra` to the list and returns the length of the name that comes first.
+pub fn add_and_measure(mut names: Vec<str>, move extra: str) -> u64 {
+    let first = names[0].len()
+    names.push(move extra)
+    first
+}
+"#
+            tests: r#"namespace exercise
+
+test "measures the first name and adds the new one" {
+    let names: Vec<str> = ["Ada"]
+    assert add_and_measure(mut names, "Grace") == 3
+    assert names == ["Ada", "Grace"]
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "returning-views-1"
+            concept: "returning-views"
+            title: "Make a label"
+            prompt: "`label` builds a new text and returns a view of it, but the text disappears when the function ends. Return something the caller can own."
+            error: "view_escapes"
+            starter: r#"namespace exercise
+
+/// The label printed on item `id`, such as `item 7`.
+pub fn label(id: u64) -> view str {
+    let text = "item $id"
+    text
+}
+"#
+            solution: r#"namespace exercise
+
+/// The label printed on item `id`, such as `item 7`.
+pub fn label(id: u64) -> str {
+    let text = "item $id"
+    text
+}
+"#
+            tests: r#"namespace exercise
+
+test "makes a label that outlives the call" {
+    let first = label(7)
+    let second = label(12)
+    assert first == "item 7"
+    assert second == "item 12"
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "elements-1"
+            concept: "elements"
+            title: "Next job"
+            prompt: "`next_job` should take the first job off the list and return it, or return `idle` when the list is empty. Moving out of an index isn't allowed. Find the list operation that takes a value out and closes the gap."
+            error: "move_from_index"
+            starter: r#"namespace exercise
+
+/// Takes the first job off the list and returns it, or `idle` when there is none.
+pub fn next_job(mut jobs: Vec<str>) -> str {
+    if jobs.is_empty() { return "idle" }
+    let job = move jobs[0]
+    job
+}
+"#
+            solution: r#"namespace exercise
+
+/// Takes the first job off the list and returns it, or `idle` when there is none.
+pub fn next_job(mut jobs: Vec<str>) -> str {
+    jobs.remove(0) ?? "idle"
+}
+"#
+            tests: r#"namespace exercise
+
+test "takes jobs in order until none are left" {
+    let jobs: Vec<str> = ["wash", "dry"]
+    assert next_job(mut jobs) == "wash"
+    assert next_job(mut jobs) == "dry"
+    assert next_job(mut jobs) == "idle"
+    assert jobs.is_empty()
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "fields-1"
+            concept: "fields"
+            title: "Send the draft"
+            prompt: "`send` should return the lines and leave an empty draft that can be used again. It takes the lines and leaves nothing in their place. Leave an empty list behind."
+            error: "mut_place_empty"
+            starter: r#"namespace exercise
+
+pub struct Draft { pub lines: Vec<str>, pub sent: u64 }
+
+/// Returns the lines written so far and leaves the draft ready for new ones.
+pub fn send(mut draft: Draft) -> Vec<str> {
+    draft.sent += 1
+    let lines = move draft.lines
+    lines
+}
+"#
+            solution: r#"namespace exercise
+
+pub struct Draft { pub lines: Vec<str>, pub sent: u64 }
+
+/// Returns the lines written so far and leaves the draft ready for new ones.
+pub fn send(mut draft: Draft) -> Vec<str> {
+    draft.sent += 1
+    std.mem.take(mut draft.lines)
+}
+"#
+            tests: r#"namespace exercise
+
+test "a sent draft starts again empty" {
+    let draft = Draft { lines: ["Dear Bo,"], sent: 0 }
+    assert send(mut draft) == ["Dear Bo,"]
+    assert draft.lines.is_empty()
+    draft.lines.push("Dear Cam,")
+    assert send(mut draft) == ["Dear Cam,"]
+    assert draft.sent == 2
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "one-writer-1"
+            concept: "one-writer"
+            title: "Echo"
+            prompt: "`echo` should add a louder copy of every word to the end of the list, but it adds to the list while looping over it. Separate the reading from the writing."
+            error: "aliased_loop_source"
+            starter: r#"namespace exercise
+
+/// Adds a louder copy of every word to the end of the list.
+pub fn echo(mut words: Vec<str>) {
+    for word in words {
+        words.push("${word}!")
+    }
+}
+"#
+            solution: r#"namespace exercise
+
+/// Adds a louder copy of every word to the end of the list.
+pub fn echo(mut words: Vec<str>) {
+    let louder = ["${word}!" for word in words]
+    for word in move louder { words.push(move word) }
+}
+"#
+            tests: r#"namespace exercise
+
+test "echoes each word once" {
+    let words: Vec<str> = ["hey", "you"]
+    echo(mut words)
+    assert words == ["hey", "you", "hey!", "you!"]
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "linear-1"
+            concept: "linear"
+            title: "Hand back the tickets"
+            prompt: "`visit` takes a ticket for a coat and one for a hat, and should hand both back. It forgets one, and the compiler notices. Hand back both."
+            error: "linear_not_consumed"
+            starter: r#"namespace exercise
+
+/// Takes a ticket for a coat and one for a hat, then hands both back.
+pub fn visit(mut room: Cloakroom) {
+    let coat = room.issue()
+    let hat = room.issue()
+    room.hand_back(move coat)
+}
+"#
+            solution: r#"namespace exercise
+
+/// Takes a ticket for a coat and one for a hat, then hands both back.
+pub fn visit(mut room: Cloakroom) {
+    let coat = room.issue()
+    let hat = room.issue()
+    room.hand_back(move coat)
+    room.hand_back(move hat)
+}
+"#
+            tests: r#"namespace exercise
+
+/// A cloakroom ticket. Every ticket has to be handed back.
+pub linear struct Ticket { id: u64 }
+
+pub struct Cloakroom { issued: u64 = 0, returned: Vec<u64> }
+
+pub fn Cloakroom.issue(mut room: Cloakroom) -> Ticket {
+    room.issued += 1
+    Ticket { id: room.issued }
+}
+
+pub fn Cloakroom.hand_back(mut room: Cloakroom, move ticket: Ticket) {
+    let Ticket { id } = move ticket
+    room.returned.push(id)
+}
+
+test "both tickets are handed back" {
+    let room = Cloakroom { returned: [] }
+    visit(mut room)
+    room.returned.sort()
+    assert room.issued == 2
+    assert room.returned == [1, 2]
+}
+"#
+        },
+    ]
+}

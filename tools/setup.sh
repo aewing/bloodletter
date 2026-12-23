@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installs the Blood version pinned in workspace.blood. The installer verifies the archive's SHA-256.
+# Installs the Blood version pinned in workspace.blood, then fetches the packages in package.lock.
+# The installer verifies the archive's SHA-256, and Blood verifies each package's hash.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -13,3 +14,4 @@ if [ ! -x "$HOME/.blood/toolchains/v$version/blood" ]; then
 	sh "$installer" --version "$version"
 fi
 "$HOME/.blood/toolchains/v$version/blood" --version
+"$HOME/.blood/toolchains/v$version/blood" pkg fetch

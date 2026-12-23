@@ -4,13 +4,16 @@ Read [DESIGN.md](DESIGN.md) first. Its rules come before convenience.
 
 ## Setup
 
-`tools/setup.sh` installs the Blood version this repo is pinned to. Then:
+`tools/setup.sh` installs the Blood version this repo is pinned to and fetches its packages. Then:
 
 ```bash
 export PATH="$HOME/.blood/bin:$PATH"
 blood check                     # types and ownership
 blood test                      # all tests; add -k NAME for one
 blood lint                      # before finishing
+blood build pkg/app -o out/bloodletter
+out/bloodletter verify          # the built-in exercises; add an ID for one
+tools/lesson_test.py out/bloodletter    # a whole lesson, as an AI app would do it
 ```
 
 WebAssembly builds need a `wasm-ld` at least as new as `clang`.
@@ -31,6 +34,8 @@ Blood is new, so don't write it from memory.
 - Mark what other packages use `pub` and the rest `priv`.
 - Comments say what the code can't. Four-space indentation.
 - Fail with an error that names the problem. Never guess quietly.
+- `bloodletter mcp` writes only protocol messages to standard output.
+- After changing an exercise, run `verify` on it. The unit tests can't run the compiler.
 
 ## Changes
 

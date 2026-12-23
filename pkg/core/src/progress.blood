@@ -1,0 +1,149 @@
+namespace bloodletter.core
+
+/// The version of the saved form. Raise it when an older program could misread the file.
+pub const PROGRESS_FORMAT: u32 = 1
+
+/// What is known about one learner and one concept. Days count from 1970-01-01 in local time.
+@derive(std.Json)
+pub struct Record {
+    pub concept: str
+    pub level: Level
+    /// Reviews passed in a row.
+    pub streak: u32
+    /// The day of the next review, or 0 when none is planned.
+    pub due_day: u32
+    /// The Blood version in use when the learner last solved it alone or changed level.
+    pub blood: str
+    /// Ids of the exercises solved, each once, latest last.
+    pub solved: Vec<str>
+    /// Ids of the exercises the learner had help with on `helped_day`.
+    pub helped: Vec<str> = []
+    pub helped_day: u32 = 0
+}
+
+@derive(std.Json)
+pub struct Progress {
+    pub format: u32
+    pub records: Vec<Record>
+}
+
+/// How a piece of learning ended.
+@derive(Copy, Eq, Show)
+pub enum Outcome {
+    /// The learner read or heard the explanation.
+    Explained
+    Solved { hinted: bool }
+    /// The learner asked for the solution.
+    GaveUp
+}
+
+pub fn Progress.new() -> Progress { Progress { format: PROGRESS_FORMAT, records: [] } }
+
+pub fn Progress.record_of(p: Progress, concept: str) -> Option<view Record> {
+    for i in 0..p.records.len() {
+        if p.records[i].concept == concept { return p.records.get_view(i) }
+    }
+    .None
+}
+
+pub fn Progress.level_of(p: Progress, concept: str) -> Level {
+    if p.record_of(concept) is .Some(r) { r.level } else { Level.Unseen }
+}
+
+pub fn Progress.is_due(p: Progress, concept: str, today: u32) -> bool {
+    if p.record_of(concept) is .Some(r) { r.due_day > 0 && r.due_day <= today } else { false }
+}
+
+/// Whether the learner had a hint for `exercise` or saw its solution today.
+pub fn Progress.helped_today(p: Progress, concept: str, exercise: str, today: u32) -> bool {
+    if p.record_of(concept) is .Some(r) { r.helped_day == today && r.helped.contains(exercise) } else { false }
+}
+
+/// Notes how work on `concept` ended, and plans the next review.
+///
+/// An exercise solved right after a hint or its solution counts as solved with help, however it is
+/// reported. On a later day it can count as solved alone.
+///
+/// Solving alone plans a review for the next day. Passing a review that is due plans a later one.
+/// Needing a hint or giving up on it starts the gaps again. Extra practice before a review is due
+/// changes nothing, so the gap that is being tested stays real.
+pub fn Progress.record(mut p: Progress, concept: str, exercise: str, reported: Outcome, today: u32, blood: str) {
+    let eased = p.helped_today(concept, exercise, today)
+    let outcome = match reported {
+        .Solved { hinted: false } if eased => Outcome.Solved { hinted: true },
+        _ => reported,
+    }
+    let due = p.is_due(concept, today)
+    let at = p.index_of(concept)
+    let before = p.records[at].level
+    let level = match outcome {
+        .Explained => next_level(before, .Read),
+        .Solved { hinted: true } => next_level(before, .SolvedWithHelp),
+        .Solved { hinted: false } => next_level(before, if due { Evidence.Recalled } else { Evidence.SolvedAlone }),
+        // Seeing the solution still counts as reading about it.
+        .GaveUp => next_level(next_level(before, .Missed), .Read),
+    }
+    let alone = outcome is .Solved { hinted: false }
+    if alone || level != before { p.records[at].blood = blood.clone() }
+    p.records[at].level = level
+    if outcome is .GaveUp | .Solved { hinted: true } { p.records[at].note_help(exercise, today) }
+    match outcome {
+        .Explained => {}
+        .GaveUp => {
+            p.records[at].streak = 0
+            p.records[at].due_day = 0
+        }
+        .Solved { hinted } => {
+            if !hinted && due { p.records[at].streak += 1 } else if due { p.records[at].streak = 0 }
+            let first_alone = !hinted && p.records[at].due_day == 0
+            if due || first_alone { p.records[at].due_day = today + review_gap_days(p.records[at].streak) }
+            let solved = [id.clone() for id in p.records[at].solved if id != exercise]
+            solved.push(exercise.clone())
+            p.records[at].solved = move solved
+        }
+    }
+}
+
+priv fn Record.note_help(mut r: Record, exercise: str, today: u32) {
+    if r.helped_day != today {
+        r.helped = []
+        r.helped_day = today
+    }
+    if !r.helped.contains(exercise) { r.helped.push(exercise.clone()) }
+}
+
+/// The place of the record for `concept`, adding an empty one if needed.
+priv fn Progress.index_of(mut p: Progress, concept: str) -> u64 {
+    for i in 0..p.records.len() {
+        if p.records[i].concept == concept { return i }
+    }
+    p.records.push(Record { concept: concept.clone(), level: Level.Unseen, streak: 0, due_day: 0, blood: "", solved: [], helped: [], helped_day: 0 })
+    p.records.len() - 1
+}
+
+/// Why a concept is the one to work on.
+@derive(Copy, Eq, Show)
+pub enum Reason { Review, Practice, Learn }
+
+pub struct Step {
+    pub concept: str
+    pub reason: Reason
+}
+
+/// What to work on next: reviews that are due, then concepts solved only with help, then the first
+/// concept whose needs have all been solved. `.None` when everything is learned and nothing is due.
+pub fn next_step(concepts: Vec<Concept>, p: Progress, today: u32) -> Option<Step> {
+    for c in concepts {
+        if p.is_due(c.id, today) { return .Some(Step { concept: c.id.clone(), reason: Reason.Review }) }
+    }
+    for c in concepts {
+        if p.level_of(c.id) == Level.Helped { return .Some(Step { concept: c.id.clone(), reason: Reason.Practice }) }
+    }
+    for c in concepts {
+        let ready = c.needs.all { id => p.level_of(id) >= Level.Helped }
+        if ready && p.level_of(c.id) < Level.Helped {
+            return .Some(Step { concept: c.id.clone(), reason: Reason.Learn })
+        }
+    }
+    .None
+}

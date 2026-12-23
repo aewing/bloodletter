@@ -1,0 +1,210 @@
+namespace bloodletter.app
+
+/// Something went wrong that the learner or their AI can act on.
+@derive(Eq, Show)
+pub struct Trouble { pub message: str }
+
+/// What the compiler made of some exercise code.
+@derive(Eq, Show)
+pub enum Verdict {
+    Passed
+    /// It doesn't compile. `errors` holds the names of the errors.
+    Refused { errors: Vec<str>, report: str }
+    /// It compiles, but a test fails or takes too long.
+    Failed { report: str }
+}
+
+/// The installed Blood toolchain.
+pub service Compiler default Compiler.Live {
+    /// Compiles `code` and runs `tests` against it.
+    fn judge(code: str, tests: str) -> Verdict fails { Trouble };
+    /// The text of one topic of the manual.
+    fn guide(topic: str) -> str fails { Trouble };
+    /// The version, such as `0.0.19`.
+    fn version() -> str fails { Trouble };
+}
+
+/// The most code one exercise may have.
+pub const MAX_CODE_BYTES: u64 = 65536
+
+/// No files, network, environment or C code: see "Running code" in DESIGN.md.
+priv const EXERCISE_PACKAGE: str = "Package { name: \"exercise\", caps: [], test_caps: [] }\n"
+priv const TEST_SECONDS: str = "10"
+priv const RUN_LIMIT_NS: u64 = 60_000_000_000
+
+/// Starts a program that can't use much memory or run for long, and neither can what it starts.
+/// The kernel applies the limits to each process, so they hold even for one that outlives Blood.
+/// macOS ignores the memory limit. 2 GB leaves room for Blood itself, which needs more memory the
+/// more processor cores there are.
+priv const LIMITED: str = "ulimit -d 2097152; ulimit -t 30; exec \"$@\""
+
+pub layer Compiler.Live: Compiler needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    fn judge(code: str, tests: str) -> Verdict fails { Trouble } {
+        if code.len() > MAX_CODE_BYTES || tests.len() > MAX_CODE_BYTES {
+            fail Trouble { message: "The code is too long. The limit is $MAX_CODE_BYTES bytes." }
+        }
+        try {
+            let dir = std.r#test.TempDir.with_prefix("bloodletter")?
+            defer std.r#test.TempDir.close_quiet(move dir)
+            let path = dir.path().clone()
+            std.sys.write_text("$path/package.blood", EXERCISE_PACKAGE)?
+            std.sys.write_text("$path/exercise.blood", code)?
+            std.sys.write_text("$path/exercise_tests.blood", tests)?
+            std.sys.Fs.make_dir_all("$path/tmp")?
+            let checked = run_blood(["--json", "check"], path, "$path/tmp")?
+            if verdict_of_check(checked.stdout) is .Some(v) { return blame(move v)? }
+            let tested = run_blood(["--json", "test", "--timeout", TEST_SECONDS], path, "$path/tmp")?
+            if verdict_of_test(tested.stdout) is .Some(v) { return blame(move v)? }
+            fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
+        } catch {
+            std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+            Trouble { message } => fail Trouble { message },
+        }
+    }
+
+    fn guide(topic: str) -> str fails { Trouble } {
+        // A topic is an argument to `blood`, so nothing that looks like a flag may pass.
+        if !bloodletter.core.is_id(topic) { fail Trouble { message: "`$topic` isn't a topic of the manual. `list` shows the topics." } }
+        let out = run_blood(["guide", topic.clone()], ANYWHERE, "")?
+        if out.status is .Code(0) { return out.stdout.clone() }
+        fail Trouble { message: "The manual has no topic `$topic`. `list` shows the topics." }
+    }
+
+    fn version() -> str fails { Trouble } {
+        let out = run_blood(["--version"], ANYWHERE, "")?
+        let words = out.stdout.split(" ")
+        if words.len() < 2 { fail Trouble { message: "`blood --version` gave no version." } }
+        words[1].trim()
+    }
+}
+
+/// A folder outside every project. Blood obeys the `workspace.blood` of the folder it runs in, and
+/// the AI app may have started us inside a project that asks for another version of Blood.
+priv const ANYWHERE: str = "/"
+
+/// Runs `blood` in `dir` with only the environment it needs, so nothing private reaches it. It puts
+/// temporary files in `tmp`, or in the usual place when that is empty.
+priv fn run_blood(args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Trouble } {
+    let env: Vec<str> = []
+    for name in ["HOME", "PATH", "BLOOD_HOME", "BLOOD_CC"] {
+        if std.sys.Env.var(name) is .Some(value) { env.push("$name=$value") }
+    }
+    if !tmp.is_empty() { env.push("TMPDIR=$tmp") } else if std.sys.Env.var("TMPDIR") is .Some(value) { env.push("TMPDIR=$value") }
+    let program = blood_path()
+    let missing = "Can't run Blood at `$program`. Install it from https://github.com/anomalyco/blood, or set BLOODLETTER_BLOOD to its path."
+    let words: Vec<str> = ["-c", LIMITED.clone(), "sh", program]
+    for arg in args { words.push(arg.clone()) }
+    let output = try {
+        std.sys.Process.run_status(std.sys.Command {
+            program: "/bin/sh",
+            args: move words,
+            cwd: dir.clone(),
+            env: .Some(move env),
+            stdout: .Capture,
+            stderr: .Capture,
+            timeout_ns: RUN_LIMIT_NS,
+        })?
+    } catch {
+        std.sys.IoError { kind, .. } => fail match kind {
+            .TimedOut => Trouble { message: "Blood took too long, so it was stopped." },
+            _ => Trouble { message: missing },
+        },
+    }
+    // What `sh` answers when it can't find or start the program.
+    if output.status is .Code(126) | .Code(127) { fail Trouble { message: missing } }
+    output
+}
+
+/// Passes `verdict` on, unless Blood failed to build the program. That is never the learner's fault.
+pub fn blame(move verdict: Verdict) -> Verdict fails { Trouble } {
+    if verdict is .Refused { errors, report } && errors.contains("emit") {
+        fail Trouble { message: "Blood accepted the code but couldn't build it, so the answer wasn't judged. On Linux, Blood needs Clang 16 or newer. On macOS it needs the Xcode Command Line Tools.\n\n$report" }
+    }
+    verdict
+}
+
+/// `BLOODLETTER_BLOOD`, or the usual place, or whatever `blood` is on the PATH.
+priv fn blood_path() -> str needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var_non_empty("BLOODLETTER_BLOOD") is .Some(path) { return path.clone() }
+    if std.sys.Env.var_non_empty("HOME") is .Some(home) {
+        let usual = "$home/.blood/bin/blood"
+        if std.sys.Fs.exists(usual) ?? false { return usual }
+    }
+    "blood"
+}
+
+/// Reads `blood --json check`. `.None` when the code compiles.
+pub fn verdict_of_check(json: str) -> Option<Verdict> {
+    let .Some(root) = parse(json) else { return .Some(Verdict.Failed { report: "Blood gave no result:\n$json" }) }
+    if root.get_view("ok") is .Some(ok) && (ok.as_bool() ?? false) { return .None }
+    let reports: Vec<str> = []
+    if root.get_view("diagnostics") is .Some(list) {
+        for i in 0..list.len() {
+            if list.at_view(i) is .Some(item) && item.as_str() is .Some(text) { reports.push(move text) }
+        }
+    }
+    if reports.is_empty() { reports.push(json.clone()) }
+    .Some(refused(reports))
+}
+
+/// Reads `blood --json test`. `.None` when it isn't a test report.
+pub fn verdict_of_test(json: str) -> Option<Verdict> {
+    let .Some(root) = parse(json) else { return .None }
+    let .Some(choices) = root.get_view("choices") else { return .None }
+    let refusals: Vec<str> = []
+    let failures: Vec<str> = []
+    for i in 0..choices.len() {
+        let .Some(choice) = choices.at_view(i) else { continue }
+        let name = text_at(choice, "name")
+        let refusal = text_at(choice, "refusal")
+        if !refusal.is_empty() { refusals.push(move refusal) }
+        if choice.get_view("observation") is .Some(seen) && text_at(seen, "stop") != "Complete" {
+            failures.push("$name: ${text_at(seen, "detail")}")
+        }
+    }
+    if !refusals.is_empty() { return .Some(refused(refusals)) }
+    if !failures.is_empty() { return .Some(Verdict.Failed { report: std.text.join(failures, "\n") }) }
+    let ok = if root.get_view("ok") is .Some(v) { v.as_bool() ?? false } else { false }
+    if ok && choices.len() > 0 { return .Some(Verdict.Passed) }
+    .Some(Verdict.Failed { report: "No test ran." })
+}
+
+priv fn parse(json: str) -> Option<std.json.Value> {
+    try { .Some(std.json.Value.parse(json)?) } catch { std.json.Bad { .. } => .None }
+}
+
+/// The text in field `key`, or empty.
+pub fn text_at(v: std.json.Value, key: str) -> str {
+    if v.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
+}
+
+priv fn refused(reports: Vec<str>) -> Verdict {
+    let errors: Vec<str> = []
+    for report in reports {
+        let name = error_name(report)
+        if !name.is_empty() && !errors.contains(name) { errors.push(move name) }
+    }
+    Verdict.Refused { errors, report: std.text.join(reports, "\n\n") }
+}
+
+/// The error's name in a report such as `[access] rejected use_after_move: ...`, or empty.
+pub fn error_name(report: str) -> str {
+    let marker = "rejected "
+    let from = (report.find(marker) ?? report.len()) + marker.len()
+    let to = from
+    while to < report.len() && (report.byte(to) == '_' || (report.byte(to) >= 'a' && report.byte(to) <= 'z')) { to += 1 }
+    if to > from { report[from..to].clone() } else { "" }
+}
+
+/// A file problem in words.
+pub fn trouble_from_io(kind: std.sys.IoKind, path: str) -> Trouble {
+    let why = match kind {
+        .NotFound => "it isn't there",
+        .Denied => "permission denied",
+        .NotDir => "part of the path isn't a folder",
+        .IsDir => "it is a folder",
+        .TimedOut => "it took too long",
+        _ => "the system refused",
+    }
+    Trouble { message: "Can't use `$path`: $why." }
+}
