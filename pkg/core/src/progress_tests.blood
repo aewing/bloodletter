@@ -37,6 +37,20 @@ test "a hint in a review starts the gaps again" {
     assert !p.is_due("move", 104) && p.is_due("move", 105)
 }
 
+test "a hint in a review ends it for today, whichever exercise is solved after" {
+    for exercise in ["a", "b"] {
+        let p = Progress.new()
+        p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+        p.record("move", "a", .Solved { hinted: false }, 101, BLOOD)
+        p.record("move", "a", .Hinted, 104, BLOOD)
+        p.record("move", exercise, .Solved { hinted: false }, 104, BLOOD)
+        assert !p.is_due("move", 104) && p.is_due("move", 105)
+        // The gaps start again: 3 days after the next one that is passed.
+        p.record("move", "b", .Solved { hinted: false }, 105, BLOOD)
+        assert !p.is_due("move", 107) && p.is_due("move", 108)
+    }
+}
+
 test "a solution with a hint plans no review" {
     let p = Progress.new()
     p.record("move", "a", .Solved { hinted: true }, 100, BLOOD)
@@ -115,7 +129,7 @@ test "a record saved before help was tracked still loads" {
     assert p.level_of("move") == Level.Alone && !p.helped_today("move", "a", 0)
 }
 
-test "a hint changes nothing until the exercise is solved" {
+test "outside a review, a hint changes nothing until the exercise is solved" {
     let p = Progress.new()
     p.record("move", "a", .Hinted, 100, BLOOD)
     assert p.level_of("move") == Level.Unseen
@@ -123,7 +137,7 @@ test "a hint changes nothing until the exercise is solved" {
     assert p.level_of("move") == Level.Helped
     p.record("move", "b", .Solved { hinted: false }, 100, BLOOD)
     p.record("move", "c", .Hinted, 101, BLOOD)
-    assert p.level_of("move") == Level.Alone && p.is_due("move", 101)
+    assert p.level_of("move") == Level.Alone
     p.record("move", "c", .Solved { hinted: false }, 101, BLOOD)
     assert !p.is_due("move", 101) && p.is_due("move", 102)
 }

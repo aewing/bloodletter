@@ -57,7 +57,7 @@
 		tab = 'code';
 	}
 
-	const heading = { passed: 'Passed', refused: "It doesn't compile yet", failed: 'It compiles, but a test fails', broken: "The check didn't run" };
+	const heading = { passed: 'Passed', refused: "It doesn't compile yet", failed: 'It compiles, but a test fails', sidestepped: 'It works, but not that way', broken: "The check didn't run" };
 </script>
 
 <div class="bench">

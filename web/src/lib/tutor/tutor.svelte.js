@@ -2,6 +2,7 @@ import { ask, desktop } from '../desk.js';
 import { kept } from '../kept.js';
 import { learner } from '../learner.svelte.js';
 import { screen } from '../screen.svelte.js';
+import { leaveAgent } from './agent.js';
 import { describe, GUIDE } from './guide.js';
 import { tools } from './tools.js';
 
@@ -66,6 +67,8 @@ class Tutor {
 	fresh() {
 		this.#voice?.close();
 		this.#voice = undefined;
+		// It may still be starting, or waiting for the learner to sign in.
+		leaveAgent();
 		this.#described = '';
 		this.#answer('');
 		this.messages = [];
@@ -85,8 +88,11 @@ class Tutor {
 		const now = describe(screen);
 		const words = now && now !== this.#described ? `<screen>\n${now}\n</screen>\n\n${text.trim()}` : text.trim();
 		try {
-			this.#voice ??= await this.#open();
-			if (conversation !== this.messages) return;
+			if (!this.#voice) {
+				const voice = await this.#open();
+				if (conversation !== this.messages) return voice.close();
+				this.#voice = voice;
+			}
 			if (!this.#stopped) await this.#voice.ask(words);
 			this.#described = now;
 		} catch (error) {
@@ -144,7 +150,10 @@ class Tutor {
 					if (state) known.state = state;
 				}
 			},
-			allow: ({ title, options }) => new Promise((choose) => (this.question = { title: stepWords(title), options, choose })),
+			allow: ({ title, options }) => new Promise((choose) => {
+				if (current()) this.question = { title: stepWords(title), options, choose };
+				else choose('');
+			}),
 			waiting: (words) => { if (current()) this.waiting = words; },
 			models: (models, model) => { if (current() || !conversation.length) { this.models = models; this.model = model; } },
 			ended: () => { if (conversation === this.messages) { this.#voice = undefined; this.#described = ''; } }

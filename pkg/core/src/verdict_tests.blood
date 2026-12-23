@@ -49,6 +49,15 @@ test "a test report passes only when every test ran and passed" {
     assert verdict_of_test("killed") == .None
 }
 
+test "an answer must do what the exercise is about, and a comment about it isn't enough" {
+    let e = Exercise { id: "a-1", concept: "a", title: "", prompt: "", starter: "", solution: "", tests: "", uses: "defer" }
+    assert e.fair_verdict("    defer door.close()", .Passed) == .Passed
+    assert e.fair_verdict("    say(\"http://x\"); defer door.close()", .Passed) == .Passed
+    assert e.fair_verdict("    // defer\n    door.close()", .Passed) is .Sidestepped { .. }
+    let failed = Verdict.Failed { report: "no" }
+    assert e.fair_verdict("", failed) == failed
+}
+
 test "a report without an error name gives an empty name" {
     assert error_name("something else") == ""
     assert error_name("[load] rejected ") == ""

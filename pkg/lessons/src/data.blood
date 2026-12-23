@@ -73,27 +73,27 @@ pub fn data_exercises() -> Vec<bloodletter.core.Exercise> {
             error: "missing_struct_field"
             starter: r#"namespace exercise
 
-pub struct Coffee { pub kind: str, pub sugars: u64 = 0 }
+pub struct Coffee { pub shots: u64, pub sugars: u64 = 0 }
 
-/// A coffee of `kind`, without sugar.
-pub fn order(kind: str) -> Coffee {
+/// A coffee with that many shots, without sugar.
+pub fn order(shots: u64) -> Coffee {
     Coffee { }
 }
 "#
             solution: r#"namespace exercise
 
-pub struct Coffee { pub kind: str, pub sugars: u64 = 0 }
+pub struct Coffee { pub shots: u64, pub sugars: u64 = 0 }
 
-/// A coffee of `kind`, without sugar.
-pub fn order(kind: str) -> Coffee {
-    Coffee { kind: kind.clone() }
+/// A coffee with that many shots, without sugar.
+pub fn order(shots: u64) -> Coffee {
+    Coffee { shots: shots }
 }
 "#
             tests: r#"namespace exercise
 
-test "the kind is yours and the sugar is the default" {
-    let c = order("flat white")
-    assert c.kind == "flat white"
+test "the shots are yours and the sugar is the default" {
+    let c = order(2)
+    assert c.shots == 2
     assert c.sugars == 0
 }
 "#
@@ -132,6 +132,7 @@ test "only the brightness changes" {
     assert after.warmth == 2700
 }
 "#
+            uses: ".."
         },
         bloodletter.core.Exercise {
             id: "methods-1"
@@ -311,6 +312,7 @@ test "each key does its job" {
     assert run(-20, .Clear) == 0
 }
 "#
+            uses: "match"
         },
         bloodletter.core.Exercise {
             id: "options-1"
@@ -347,21 +349,21 @@ test "prefers the nickname" {
         bloodletter.core.Exercise {
             id: "options-2"
             concept: "options"
-            title: "First long word"
-            prompt: "Write `first_long`: the first word with more than `n` letters, or `.None` when there isn't one. Return early with `return .Some(..)`."
+            title: "First hot day"
+            prompt: "Write `first_above`: the first temperature above `limit`, or `.None` when there isn't one. Return early with `return .Some(..)`."
             starter: r#"namespace exercise
 
-/// The first of `words` that is longer than `n`.
-pub fn first_long(words: Vec<str>, n: u64) -> Option<str> {
+/// The first of `degrees` that is above `limit`.
+pub fn first_above(degrees: Vec<i64>, limit: i64) -> Option<i64> {
     .None
 }
 "#
             solution: r#"namespace exercise
 
-/// The first of `words` that is longer than `n`.
-pub fn first_long(words: Vec<str>, n: u64) -> Option<str> {
-    for word in words {
-        if word.len() > n { return .Some(word.clone()) }
+/// The first of `degrees` that is above `limit`.
+pub fn first_above(degrees: Vec<i64>, limit: i64) -> Option<i64> {
+    for d in degrees {
+        if d > limit { return .Some(d) }
     }
     .None
 }
@@ -369,9 +371,9 @@ pub fn first_long(words: Vec<str>, n: u64) -> Option<str> {
             tests: r#"namespace exercise
 
 test "finds it, or says there is none" {
-    assert first_long(["a", "tiny", "elephant", "elephants"], 5) == Option.Some("elephant")
-    assert first_long(["a", "tiny"], 5).is_none()
-    assert first_long([], 0).is_none()
+    assert first_above([18, 25, 31, 34], 30) == Option.Some(31)
+    assert first_above([18, 25], 30).is_none()
+    assert first_above([], 0).is_none()
 }
 "#
         },
@@ -405,6 +407,7 @@ test "compares suit and rank" {
     assert !is_pair(a, Card { suit: "hearts", rank: 8 })
 }
 "#
+            uses: "@derive"
         },
         bloodletter.core.Exercise {
             id: "limits-1"

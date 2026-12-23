@@ -67,7 +67,7 @@ pub fn Progress.helped_today(p: Progress, concept: str, exercise: str, today: u3
 /// reported. On a later day it can count as solved alone.
 ///
 /// Solving alone plans a review for the next day. Passing a review that is due plans a later one.
-/// Needing a hint or giving up on it starts the gaps again. Extra practice before a review is due
+/// Needing a hint in a review starts the gaps again, and giving up cancels the next one. Extra practice before a review is due
 /// changes nothing, so the gap that is being tested stays real.
 pub fn Progress.record(mut p: Progress, concept: str, exercise: str, reported: Outcome, today: u32, blood: str) {
     let eased = p.helped_today(concept, exercise, today)
@@ -91,7 +91,12 @@ pub fn Progress.record(mut p: Progress, concept: str, exercise: str, reported: O
     p.records[at].level = level
     if outcome is .GaveUp | .Hinted | .Solved { hinted: true } { p.records[at].note_help(exercise, today) }
     match outcome {
-        .Explained | .Hinted => {}
+        .Explained => {}
+        // The review is over for today, so that solving it now can't pass it.
+        .Hinted => if due {
+            p.records[at].streak = 0
+            p.records[at].due_day = today + review_gap_days(0)
+        }
         .GaveUp => {
             p.records[at].streak = 0
             p.records[at].due_day = 0

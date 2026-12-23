@@ -16,6 +16,7 @@ test "every concept has an exercise, and every exercise a concept that names its
         for c in s.concepts { assert s.exercises.any { e => e.concept == c.id } }
         for e in s.exercises {
             assert bloodletter.core.is_id(e.id) && !seen.contains(e.id)
+            assert e.fair_verdict(e.solution, .Passed) == .Passed
             assert s.concepts.any { c => c.id == e.concept && (e.error.is_empty() || c.errors.contains(e.error)) }
             seen.push(e.id.clone())
         }

@@ -105,6 +105,7 @@ test "keeps the order" {
     }
 }
 "#
+            uses: "par_map"
         },
         bloodletter.core.Exercise {
             id: "scopes-1"
@@ -144,6 +145,7 @@ test "there is cake" {
     provide { std.tasks.Tasks.Deterministic } { assert party(10) == 18 }
 }
 "#
+            uses: "join"
         },
     ]
 }

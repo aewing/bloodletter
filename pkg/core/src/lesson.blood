@@ -28,6 +28,28 @@ pub struct Exercise {
     pub error: str = ""
     pub solution: str
     pub tests: str
+    /// The part of Blood it is about, such as `defer`, when the tests can be passed without it. An
+    /// answer must contain it.
+    pub uses: str = ""
+}
+
+/// `verdict`, unless `code` passes the tests of `e` without what the exercise is about.
+pub fn Exercise.fair_verdict(e: Exercise, code: str, verdict: Verdict) -> Verdict {
+    if verdict != Verdict.Passed || e.uses.is_empty() || uncommented(code).contains(e.uses) { return verdict.clone() }
+    Verdict.Sidestepped { report: "The tests pass. But this exercise is about `${e.uses}`, and your code doesn't use it yet." }
+}
+
+/// `code` without its comments.
+priv fn uncommented(code: str) -> str {
+    let kept: Vec<str> = []
+    for line in code.lines() {
+        let end = line.find("//") ?? line.len()
+        // An odd number of quotes before it means that it is inside text.
+        let quotes: u64 = 0
+        for i in 0..end { if line.byte(i) == '"' { quotes += 1 } }
+        kept.push(if quotes % 2 == 1 { line.clone() } else { line[..end].clone() })
+    }
+    std.text.join(kept, "\n")
 }
 
 /// Whether `id` is lowercase words and numbers joined by single hyphens.

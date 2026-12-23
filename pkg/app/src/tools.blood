@@ -149,7 +149,7 @@ priv fn submit_answer(home: str, args: std.json.Value) -> Reply needs { Compiler
         fail Trouble { message: "`hinted` must be true or false." }
     }
     let blood = Compiler.version()?
-    match Compiler.judge(code, exercise.tests)? {
+    match judge_answer(exercise, code)? {
         .Passed => {
             let day = today()
             let progress = record_outcome(home, exercise.concept, exercise.id, .Solved { hinted }, day, blood)?
@@ -171,7 +171,13 @@ priv fn submit_answer(home: str, args: std.json.Value) -> Reply needs { Compiler
             Reply { text }
         }
         .Failed { report } => Reply { text: "Not yet: it compiles, but a test fails. Nothing was recorded, so the learner can try again.\n\n$report" },
+        .Sidestepped { report } => Reply { text: "Not yet, though the code is right. Nothing was recorded, so the learner can try again.\n\n$report" },
     }
+}
+
+/// What the compiler makes of an answer to `e`, and whether it does what the exercise is about.
+pub fn judge_answer(e: bloodletter.core.Exercise, code: str) -> bloodletter.core.Verdict needs { Compiler } fails { Trouble } {
+    e.fair_verdict(code, Compiler.judge(code, e.tests)?)
 }
 
 priv fn mark_hinted(home: str, id: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
@@ -189,7 +195,7 @@ priv fn words_for(verdict: bloodletter.core.Verdict) -> str {
     match verdict {
         .Passed => "It compiles, and its tests pass."
         .Refused { report, .. } => "It doesn't compile:\n\n$report"
-        .Failed { report } => "It compiles, but a test fails:\n\n$report"
+        .Failed { report } | .Sidestepped { report } => "It compiles, but a test fails:\n\n$report"
     }
 }
 
@@ -222,10 +228,11 @@ priv fn propose_exercise(home: str, args: std.json.Value) -> Reply needs { Compi
 /// What is wrong with an exercise, judged by the compiler. Empty when it is sound.
 pub fn problems_of(e: bloodletter.core.Exercise) -> Vec<str> needs { Compiler } fails { Trouble } {
     let problems: Vec<str> = []
-    match Compiler.judge(e.solution, e.tests)? {
+    match judge_answer(e, e.solution)? {
         .Passed => {}
         .Refused { report, .. } => problems.push("The solution doesn't compile:\n$report"),
         .Failed { report } => problems.push("The solution fails its tests:\n$report"),
+        .Sidestepped { report } => problems.push("The solution isn't a good example:\n$report"),
     }
     match Compiler.judge(e.starter, e.tests)? {
         .Passed => problems.push("The starting code already passes, so there is nothing to solve."),
@@ -236,7 +243,7 @@ pub fn problems_of(e: bloodletter.core.Exercise) -> Vec<str> needs { Compiler } 
                 problems.push("The starting code must produce only `${e.error}`, but it produces ${std.text.join(errors, ", ")}:\n$report")
             }
         }
-        .Failed { report } => {
+        .Failed { report } | .Sidestepped { report } => {
             if !e.error.is_empty() { problems.push("The starting code should produce `${e.error}`, but it compiles:\n$report") }
         }
     }

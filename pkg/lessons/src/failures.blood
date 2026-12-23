@@ -225,41 +225,34 @@ test "every outcome has a message" {
             prompt: "`visit` forgets to close the door when the room is on fire, because `?` leaves early. Use `defer` right after opening it."
             starter: r#"namespace exercise
 
-pub struct Fire {}
-pub struct Door { pub open: bool }
-
-pub fn Door.close(mut d: Door) { d.open = false }
-
-pub fn look_around(on_fire: bool) fails { Fire } {
-    if on_fire { fail Fire {} }
-}
-
 /// Goes in, looks around and closes the door again.
 pub fn visit(mut door: Door, on_fire: bool) fails { Fire } {
     door.open = true
-    look_around(on_fire)?
+    look_around(door, on_fire)?
     door.close()
 }
 "#
             solution: r#"namespace exercise
 
+/// Goes in, looks around and closes the door again.
+pub fn visit(mut door: Door, on_fire: bool) fails { Fire } {
+    door.open = true
+    defer door.close()
+    look_around(door, on_fire)?
+}
+"#
+            tests: r#"namespace exercise
+
 pub struct Fire {}
 pub struct Door { pub open: bool }
 
 pub fn Door.close(mut d: Door) { d.open = false }
 
-pub fn look_around(on_fire: bool) fails { Fire } {
+/// You can't look around a room through a closed door.
+pub fn look_around(door: Door, on_fire: bool) fails { Fire } {
+    assert door.open
     if on_fire { fail Fire {} }
 }
-
-/// Goes in, looks around and closes the door again.
-pub fn visit(mut door: Door, on_fire: bool) fails { Fire } {
-    door.open = true
-    defer door.close()
-    look_around(on_fire)?
-}
-"#
-            tests: r#"namespace exercise
 
 test "the door is closed, even after a fire" {
     let door = Door { open: false }
@@ -270,6 +263,7 @@ test "the door is closed, even after a fire" {
     assert !door.open
 }
 "#
+            uses: "defer"
         },
     ]
 }

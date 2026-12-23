@@ -148,6 +148,7 @@ test "a preview orders nothing" {
     assert preview("tea") == "would order tea"
 }
 "#
+            uses: "provide"
         },
     ]
 }

@@ -8,6 +8,8 @@ pub enum Verdict {
     Refused { errors: Vec<str>, report: str }
     /// It compiles, but a test fails or takes too long.
     Failed { report: str }
+    /// The tests pass, but without what the exercise is about.
+    Sidestepped { report: str }
 }
 
 /// Reads `blood --json check`. `.None` when the code compiles.

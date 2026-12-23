@@ -3,13 +3,31 @@ import { ask } from '../desk.js';
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// Only one agent runs at a time. These are the number of the latest start, and how to end that one.
+let starts = 0;
+let end = () => {};
+
+/** Ends the agent that runs or is starting. */
+export function leaveAgent() {
+	starts++;
+	end();
+	end = () => {};
+}
+
 /**
  * Starts an agent.
  * @param {{ id?: string, command?: string, args?: string[] }} start
  * @param {{ heard: (message: any) => void, ended: (problem: string) => void }} on
  */
 export async function runAgent(start, on) {
+	leaveAgent();
+	const mine = starts;
 	const { run } = await ask('agent-start', start);
+	const stop = () => ask('agent-stop', { run }).catch(() => {});
+	if (mine !== starts) {
+		stop();
+		throw Error('It was stopped before it had started.');
+	}
 	let open = true;
 	let since = 0;
 	let saying = Promise.resolve();
@@ -19,42 +37,44 @@ export async function runAgent(start, on) {
 		while (open) {
 			let news;
 			try {
-				news = await ask(`agent-news/${since}`);
+				news = await ask(`agent-news/${run}/${since}`);
 			} catch (error) {
-				news = { run, lines: [], running: false, problem: error.message };
+				news = { lines: [], next: since, running: false, problem: error.message };
 			}
 			if (!open) return;
-			since = news.next ?? since;
-			// Until it has started, the news is still about the agent before it.
-			if (news.run === run) {
-				if (news.lines.length) last = Date.now();
-				for (const line of news.lines) {
-					let message;
-					try { message = JSON.parse(line); } catch { continue; }
-					on.heard(message);
-				}
-				if (!news.running) {
-					open = false;
-					on.ended(news.problem);
-					return;
-				}
+			since = news.next;
+			if (news.lines.length) last = Date.now();
+			for (const line of news.lines) {
+				let message;
+				try { message = JSON.parse(line); } catch { continue; }
+				on.heard(message);
+			}
+			if (!news.running) {
+				open = false;
+				on.ended(news.problem);
+				return;
 			}
 			await pause(Date.now() - last < 60_000 ? 50 : 500);
 		}
 	}
 	listen();
 
+	/** Ends it. Whoever still waits for an answer hears that there won't be one. */
+	function close() {
+		if (!open) return;
+		open = false;
+		stop();
+		on.ended('');
+	}
+	end = close;
+
 	return {
 		/** Sends messages in the order they were given. */
 		say(message) {
 			last = Date.now();
-			return (saying = saying.catch(() => {}).then(() => ask('agent-say', { line: JSON.stringify(message) })));
+			return (saying = saying.catch(() => {}).then(() => ask('agent-say', { run, line: JSON.stringify(message) })));
 		},
-		close() {
-			if (!open) return;
-			open = false;
-			ask('agent-stop', {}).catch(() => {});
-		}
+		close
 	};
 }
 

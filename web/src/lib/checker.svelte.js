@@ -3,7 +3,7 @@ import { verdict } from './study.js';
 
 /**
  * What the compiler made of an answer.
- * @typedef {{ state: 'passed' | 'refused' | 'failed', errors: string[], report: string }} Verdict
+ * @typedef {{ state: 'passed' | 'refused' | 'failed' | 'sidestepped', errors: string[], report: string }} Verdict
  */
 
 /** Blood's own compiler, for a page that has no program beside it. */

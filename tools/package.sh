@@ -19,7 +19,8 @@ blood build pkg/desktop --release -o "$app/bin/bloodletter"
 
 cp "$toolchain/blood" "$app/lib/bloodletter/"
 cp "$toolchain/std-store/sysroot.k2" "$app/lib/bloodletter/std-store/"
-# `proofs` and `std-archive` only save time in large builds. They are half of the library.
+# `proofs` would more than double the download. Blood makes them itself the first time, and the app
+# sees to that while the learner reads. `std-archive` is for building programs.
 (cd "$toolchain/std-store" && find k2-std -type f ! -path '*/proofs/*' ! -path '*/std-archive/*') | while read -r file; do
 	mkdir -p "$app/lib/bloodletter/std-store/$(dirname "$file")"
 	cp "$toolchain/std-store/$file" "$app/lib/bloodletter/std-store/$file"
@@ -45,13 +46,15 @@ work=out/deb
 rm -rf "$work"
 mkdir -p "$work/control" "$work/data"
 cp -R "$app" "$work/data/usr"
+glibc=$(objdump -T "$app/bin/bloodletter" "$app/lib/bloodletter/blood" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+[ -n "$glibc" ] || { echo "package: can't tell which system library the programs need" >&2; exit 1; }
 cat > "$work/control/control" <<END
 Package: bloodletter
 Version: $version
 Architecture: $arch
 Maintainer: Bloodletter <aewing@users.noreply.github.com>
 Installed-Size: $(du -sk "$app" | cut -f1)
-Depends: libc6, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0
+Depends: libc6 (>= ${glibc#GLIBC_}), libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0
 Section: education
 Priority: optional
 Homepage: https://github.com/aewing/bloodletter

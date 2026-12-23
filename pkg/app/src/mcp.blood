@@ -109,7 +109,8 @@ priv fn Server.result_of(mut s: Server, request: jsonrpc.Request) -> str needs {
         "tools/call" => {
             let name = bloodletter.core.text_at(params, "name")
             let args = if params.get_view("arguments") is .Some(a) { a.to_owned() } else { std.json.Value.Null }
-            let .Some(reply) = call_tool(s.home, name, args) else { fail jsonrpc.RpcError.invalid_params("Unknown tool: $name") }
+            let hidden = s.beside && is_alone_tool(name)
+            let .Some(reply) = if hidden { Option.None<Reply> } else { call_tool(s.home, name, args) } else { fail jsonrpc.RpcError.invalid_params("Unknown tool: $name") }
             tool_result(modern, reply)
         }
         _ => fail jsonrpc.RpcError.method_not_found_name(request.method),

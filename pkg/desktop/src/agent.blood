@@ -59,25 +59,39 @@ pub enum Order {
 /// What the window's requests and the task that runs the agent tell each other.
 pub struct AgentTalk {
     pub orders: Vec<Order>
-    /// How many starts were asked for, and which one the rest belongs to.
+    /// The number of the latest start, and whether it is still wanted.
     pub asked: u64
+    pub wanted: bool
+    /// The start that the rest belongs to. It is behind `asked` until the task gets to that one.
     pub run: u64
-    /// What the agent said and the window didn't fetch yet. `first` is the number of the first line.
+    /// What the agent said and the window didn't fetch yet. `first` is the number of the first line,
+    /// and `bytes` how much it is.
     pub lines: Vec<str>
     pub first: u64
+    pub bytes: u64
     pub running: bool
     /// Why the agent isn't running, in words. Empty when all is well.
     pub problem: str
 }
 
 pub fn new_agent_line() -> std.sync.Shared<std.sync.Mutex<AgentTalk>> {
-    std.sync.Shared.new_mutex(AgentTalk { orders: [], asked: 0, run: 0, lines: [], first: 0, running: false, problem: "" })
+    std.sync.Shared.new_mutex(AgentTalk { orders: [], asked: 0, wanted: false, run: 0, lines: [], first: 0, bytes: 0, running: false, problem: "" })
 }
 
-/// Asks the task to do something. False when it has too much waiting already.
-pub fn give_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, move order: Order) -> bool {
+/// Sends `line` to the agent of start `run`. False when that one is gone, or has too much waiting.
+pub fn tell_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64, line: str) -> bool {
     a.with_mutex { mut t =>
-        if t.orders.len() >= 256 { false } else { t.orders.push(move order); true }
+        if run != t.asked || !t.wanted || t.orders.len() >= 256 { false } else { t.orders.push(.Say { line: line.clone() }); true }
+    }
+}
+
+/// Stops the agent of start `run`, unless another one has taken its place.
+pub fn stop_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64) {
+    a.with_mutex { mut t =>
+        if run == t.asked {
+            t.wanted = false
+            t.orders = [Order.Stop]
+        }
     }
 }
 
@@ -85,6 +99,7 @@ pub fn give_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, move order: Ord
 pub fn start_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, program: str, args: Vec<str>, path: str, dir: str) -> u64 {
     a.with_mutex { mut t =>
         t.asked += 1
+        t.wanted = true
         // Whatever was meant for the old agent no longer matters.
         t.orders = [
             Order.Stop
@@ -94,19 +109,23 @@ pub fn start_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, program: str, 
     }
 }
 
-priv fn next_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>) -> Option<Order> {
-    a.with_mutex { mut t => if t.orders.is_empty() { .None } else { .Some(try { t.orders.remove(0)? } catch { std.NotFound { .. } => return .None }) } }
+/// The next thing to do. While the agent is `busy` taking in a line, only a stop. A stop is always
+/// the first of the orders.
+priv fn next_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, busy: bool) -> Option<Order> {
+    a.with_mutex { mut t =>
+        if t.orders.is_empty() || (busy && !(t.orders[0] is .Stop)) { .None } else { .Some(try { t.orders.remove(0)? } catch { std.NotFound { .. } => return .None }) }
+    }
 }
 
 /// The most one agent may say before the window fetches it, so a broken one can't fill the memory.
-priv const MAX_WAITING_LINES: u64 = 20_000
+priv const MAX_WAITING_BYTES: u64 = 67_108_864
 priv const MAX_LINE_BYTES: u64 = 16_777_216
 priv const TICK_NS: u64 = 40_000_000
 
 /// Runs agents, one at a time, until `stop` is set.
 pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>) needs { std.sys.Clock, std.sys.Process } {
     while !stop.load(.Acquire) {
-        match next_order(a) {
+        match next_order(a, false) {
             .Some(.Start { run, program, args, path, dir }) => run_agent(a, stop, run, program, args, path, dir)
             .Some(_) => {}
             .None => std.sys.Clock.sleep(std.time.nanos(TICK_NS))
@@ -132,24 +151,36 @@ priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.
     a.with_mutex { mut t =>
         t.first += t.lines.len()
         t.lines.clear()
+        t.bytes = 0
         t.run = run
         t.running = true
         t.problem = ""
     }
     let waiting = std.bytes.Bytes.new()
+    // What the agent hasn't taken in yet. Never wait for it, because one that hangs must still stop.
+    let unsent = std.bytes.Bytes.new()
     let problem = loop {
         if stop.load(.Acquire) { break "" }
-        let order = next_order(a)
+        let order = next_order(a, !unsent.is_empty())
         if order is .Some(.Stop) { break "" }
-        if order is .Some(.Say { line }) {
-            let sent = try { child.write_all(std.bytes.of_str("$line\n"))?; true } catch { std.sys.IoError { .. } => false }
-            if !sent { break "It stopped listening." }
+        if order is .Some(.Say { line }) { unsent.push_str("$line\n") }
+        if !unsent.is_empty() {
+            let sent = try { child.write_some(unsent.view_of())? } catch {
+                std.sys.IoError { kind: .WouldBlock, .. } => 0
+                std.sys.IoError { .. } => break "It stopped listening."
+            }
+            unsent.consume(sent)
         }
         let read = try { child.read_stdout_within(mut waiting, if order.is_some() { 0 } else { TICK_NS })? } catch {
             std.sys.IoError { kind: .TimedOut, .. } => continue
             std.sys.IoError { .. } => break "The connection to it broke."
         }
-        if read == 0 { break "It ended by itself." }
+        if read == 0 {
+            // Its last line may lack an end.
+            waiting.push_byte('\n')
+            let _ = keep_lines(a, mut waiting)
+            break "It ended by itself."
+        }
         if waiting.len() > MAX_LINE_BYTES { break "It sent a message that is too long." }
         if !keep_lines(a, mut waiting) { break "It said more than the window could take in." }
     }
@@ -157,7 +188,7 @@ priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.
     a.with_mutex { mut t => t.running = false; t.problem = problem.clone() }
 }
 
-/// Moves the complete lines in `waiting` to where the window finds them. False when too many wait.
+/// Moves the complete lines in `waiting` to where the window finds them. False when too much waits.
 priv fn keep_lines(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut waiting: std.bytes.Bytes) -> bool {
     let at: u64 = 0
     let lines: Vec<str> = []
@@ -170,15 +201,14 @@ priv fn keep_lines(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut waiting: s
     }
     waiting.consume(at)
     a.with_mutex { mut h =>
+        for line in lines { h.bytes += line.len() }
         h.lines.append_cloned(lines)
-        h.lines.len() <= MAX_WAITING_LINES
+        h.bytes <= MAX_WAITING_BYTES
     }
 }
 
 @derive(std.Json)
 pub struct News {
-    /// Which start this is about.
-    pub run: u64
     pub lines: Vec<str>
     /// The number to ask from next time.
     pub next: u64
@@ -186,13 +216,21 @@ pub struct News {
     pub problem: str
 }
 
-/// What the agent said from line number `since` on. Older lines are forgotten.
-pub fn agent_news(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, since: u64) -> News {
+/// What the agent of start `run` said from line number `since` on. Older lines are forgotten. Asking
+/// about an agent that was replaced changes nothing.
+pub fn agent_news(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64, since: u64) -> News {
     a.with_mutex { mut h =>
-        let done = if since > h.first { std.num.min(since - h.first, h.lines.len()) } else { 0 }
-        let rest: Vec<str> = h.lines.slice(done, h.lines.len())
-        h.first += done
-        h.lines = rest.clone()
-        News { run: h.run, next: h.first + rest.len(), lines: move rest, running: h.running, problem: h.problem.clone() }
+        if run != h.asked || run != h.run {
+            // The latest one may still have to start.
+            News { lines: [], next: since, running: run == h.asked && h.wanted, problem: "" }
+        } else {
+            let done = if since > h.first { std.num.min(since - h.first, h.lines.len()) } else { 0 }
+            let rest: Vec<str> = h.lines.slice(done, h.lines.len())
+            h.first += done
+            h.lines = rest.clone()
+            h.bytes = 0
+            for line in rest { h.bytes += line.len() }
+            News { next: h.first + rest.len(), lines: move rest, running: h.running, problem: h.problem.clone() }
+        }
     }
 }

@@ -41,7 +41,9 @@ export function openStudy(blood) {
 		if (read.error) throw Error(read.error);
 		return read;
 	}
+	/** What to say when `code` passes without what the exercise is about, or nothing. */
+	const sidestepped = (exercise, code) => call('study_sidestepped', exercise, code);
 	const html = (markdown) => call('study_html', markdown);
 
-	return { course, record, verdict, html };
+	return { course, record, verdict, sidestepped, html };
 }

@@ -68,7 +68,10 @@ class Learner {
 			return verdict;
 		}
 		const verdict = await checker.check(code, exercise.tests);
-		if (verdict.state === 'passed') await this.record('solved', concept, exercise.id);
+		if (verdict.state !== 'passed') return verdict;
+		const report = study.sidestepped(exercise.id, code);
+		if (report) return { state: 'sidestepped', errors: [], report };
+		await this.record('solved', concept, exercise.id);
 		return verdict;
 	}
 

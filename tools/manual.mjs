@@ -1,10 +1,11 @@
-// Prints the manual of the installed Blood version as JSON: its topics and its compiler errors.
+// Prints the manual of the pinned Blood version as JSON: its topics and its compiler errors.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const program = realpathSync(join(homedir(), '.blood/bin/blood'));
+const pinned = readFileSync(new URL('../workspace.blood', import.meta.url), 'utf8').match(/^ *toolchain: "(.+)"$/m)[1];
+const program = realpathSync(join(homedir(), `.blood/toolchains/v${pinned}/blood`));
 const blood = (...args) => execFileSync(program, args, { cwd: '/', encoding: 'utf8' });
 
 const version = blood('--version').match(/\d+\.\d+\.\d+/)[0];

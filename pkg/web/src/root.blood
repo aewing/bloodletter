@@ -1,7 +1,7 @@
 namespace bloodletter.web
 
 // Each call takes UTF-8 and gives a handle to its answer. `study_len` and `study_take` read the
-// answer, and `study_drop` frees it. Answers are JSON, except for `study_html`.
+// answer, and `study_drop` frees it. Answers are JSON, except for `study_html` and `study_sidestepped`.
 
 @derive(std.Json)
 struct Problem { error: str }
@@ -41,8 +41,20 @@ pub fn study_verdict(check: [u8], tests: [u8]) -> u64 {
     answer(std.json.encode(match verdict {
         .Passed => Judged { state: "passed", errors: [], report: "" }
         .Refused { errors, report } => Judged { state: "refused", errors: errors.clone(), report: report.clone() }
-        .Failed { report } => Judged { state: "failed", errors: [], report: report.clone() }
+        .Failed { report } | .Sidestepped { report } => Judged { state: "failed", errors: [], report: report.clone() }
     }))
+}
+
+/// What to say about `code` that passed the tests of `exercise` without what it is about, or nothing.
+/// The answer is plain text.
+@export("study_sidestepped")
+pub fn study_sidestepped(exercise: [u8], code: [u8]) -> u64 {
+    let id = std.text.from_utf8_lossy(exercise)
+    for e in bloodletter.lessons.exercises() {
+        if e.id != id { continue }
+        if e.fair_verdict(std.text.from_utf8_lossy(code), .Passed) is .Sidestepped { report } { return answer(report.clone()) }
+    }
+    answer("")
 }
 
 /// `markdown` as HTML. HTML inside it is escaped.

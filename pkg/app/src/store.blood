@@ -82,7 +82,7 @@ priv fn free_id(concept: str, exercises: Vec<bloodletter.core.Exercise>) -> str 
 }
 
 /// Creates the learner's folder, readable only by them.
-priv fn make_home(home: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn make_home(home: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     if std.sys.Fs.exists(home)? { return }
     if std.path.parent_view(home) is .Some(parent) { std.sys.Fs.make_dir_all(parent.to_owned())? }
     try { std.sys.Fs.create_dir_mode(home, 0o700)? } catch {

@@ -63,9 +63,9 @@ struct StartAgent {
 }
 
 @derive(std.Json)
-struct SayLine { line: str }
+struct SayLine { run: u64, line: str }
 
-/// Which start the news will be about.
+/// Which start a request is about.
 @derive(Copy, std.Json)
 struct Started { run: u64 }
 
@@ -100,7 +100,7 @@ pub layer Desk(key: str, place: Place, move agent: std.sync.Shared<std.sync.Mute
         b.add_endpoint(http.get_route("/{key}/api/agents"), 7)?
         b.add_endpoint(http.post_route("/{key}/api/agent-start"), 8)?
         b.add_endpoint(http.post_route("/{key}/api/agent-say"), 9)?
-        b.add_endpoint(http.get_route("/{key}/api/agent-news/{since}"), 10)?
+        b.add_endpoint(http.get_route("/{key}/api/agent-news/{run}/{since}"), 10)?
         b.add_endpoint(http.post_route("/{key}/api/agent-stop"), 11)?
         b.add_endpoint(http.post_route("/{key}/api/tool"), 12)?
     }
@@ -121,12 +121,12 @@ pub layer Desk(key: str, place: Place, move agent: std.sync.Shared<std.sync.Mute
                 9 => {
                     let say = std.json.decode_bytes<SayLine>(req.body_bytes())?
                     if say.line.contains("\n") { fail bloodletter.app.Trouble { message: "A message to an agent must be one line." } }
-                    if !give_order(agent, .Say { line: say.line.clone() }) { fail bloodletter.app.Trouble { message: "The agent isn't listening." } }
+                    if !tell_agent(agent, say.run, say.line) { fail bloodletter.app.Trouble { message: "The agent isn't listening." } }
                     http.Response.status(204)
                 }
-                10 => http.Response.json(200, agent_news(agent, std.num.parse_u64(req.param(1) ?? "") ?? 0))
+                10 => http.Response.json(200, agent_news(agent, std.num.parse_u64(req.param(1) ?? "") ?? 0, std.num.parse_u64(req.param(2) ?? "") ?? 0))
                 11 => {
-                    let _ = give_order(agent, .Stop)
+                    stop_agent(agent, std.json.decode_bytes<Started>(req.body_bytes())?.run)
                     http.Response.status(204)
                 }
                 12 => http.Response.json(200, use_tool(place.home, std.json.decode_bytes<UseTool>(req.body_bytes())?)?)
@@ -209,8 +209,10 @@ priv fn note(home: str, body: [u8]) -> Noted needs { bloodletter.app.Compiler, s
         }
         _ => fail bloodletter.app.Trouble { message: "There is no event `${event.kind}`." }
     }
-    if !event.exercise.is_empty() { bloodletter.app.find_exercise(home, event.exercise)? }
     let concept = bloodletter.app.find_concept(event.concept)?
+    if !event.exercise.is_empty() && bloodletter.app.find_exercise(home, event.exercise)?.concept != concept.id {
+        fail bloodletter.app.Trouble { message: "`${event.exercise}` isn't an exercise for `${concept.id}`." }
+    }
     let _ = bloodletter.app.record_outcome(home, concept.id, event.exercise, outcome, bloodletter.app.today(), bloodletter.app.Compiler.version()?)?
     Noted { solution: move solution, course: course_now(home)? }
 }
@@ -218,7 +220,7 @@ priv fn note(home: str, body: [u8]) -> Noted needs { bloodletter.app.Compiler, s
 priv fn check(home: str, body: [u8]) -> Checked needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } fails { bloodletter.app.Trouble, std.json.Bad } {
     let answer = std.json.decode_bytes<Answer>(body)?
     let exercise = bloodletter.app.find_exercise(home, answer.exercise)?
-    let (state, errors, report) = match bloodletter.app.Compiler.judge(answer.code, exercise.tests)? {
+    let (state, errors, report) = match bloodletter.app.judge_answer(exercise, answer.code)? {
         .Passed => {
             let solved = bloodletter.core.Outcome.Solved { hinted: answer.hinted }
             let _ = bloodletter.app.record_outcome(home, exercise.concept, exercise.id, solved, bloodletter.app.today(), bloodletter.app.Compiler.version()?)?
@@ -229,6 +231,10 @@ priv fn check(home: str, body: [u8]) -> Checked needs { bloodletter.app.Compiler
         .Failed { report } => {
             let none: Vec<str> = []
             ("failed", move none, report.clone())
+        }
+        .Sidestepped { report } => {
+            let none: Vec<str> = []
+            ("sidestepped", move none, report.clone())
         }
     }
     Checked { state: state.clone(), errors: move errors, report: move report, course: course_now(home)? }
@@ -269,7 +275,11 @@ priv fn start(place: Place, agent: std.sync.Shared<std.sync.Mutex<AgentTalk>>, w
         fail bloodletter.app.Trouble { message: "`${words[0]}` isn't installed on this computer." }
     }
     let folder = agent_folder(place.home)
-    try { std.sys.Fs.make_dir_all(folder)? } catch {
+    try {
+        // Made first, because only this makes it private.
+        bloodletter.app.make_home(place.home)?
+        std.sys.Fs.make_dir_all(folder)?
+    } catch {
         std.sys.IoError { kind, path } => fail bloodletter.app.trouble_from_io(kind, path)
     }
     Started { run: start_agent(agent, program, words[1..].to_vec(), std.text.join(place.dirs, ":"), folder) }

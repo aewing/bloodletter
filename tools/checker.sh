@@ -26,6 +26,9 @@ if [ ! -d "$src/.git" ]; then
 	git -C "$src" sparse-checkout set --no-cone /compiler/ /std/ /pkg/binfmt/ /pkg/core/ /pkg/diff/ /pkg/verify/
 fi
 git -C "$src" fetch -q --depth 1 --filter=blob:none https://github.com/anomalyco/blood.git "refs/tags/v$version"
+# The same commit that Blood checked its own packages against.
+locked=$(sed -n 's/^ *commit: "\(.*\)"$/\1/p' package.lock | sort -u)
+[ "$(git -C "$src" rev-parse FETCH_HEAD)" = "$locked" ] || { echo "checker: v$version isn't commit $locked, which package.lock names" >&2; exit 1; }
 git -C "$src" checkout -q -f FETCH_HEAD
 git -C "$src" apply "$root/checker/blood.patch"
 [ ! -d "$work/std" ] || chmod -R u+w "$work/std"

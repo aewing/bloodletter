@@ -1,9 +1,9 @@
 namespace bloodletter.desktop
 
-/// Waits until `found` says yes to the news, for at most five seconds.
-priv fn wait_for(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut since: u64, mut seen: Vec<str>, wanted: str) -> bool needs { std.sys.Clock } {
+/// Waits until the agent of start `run` says `wanted` or ends with it, for at most five seconds.
+priv fn wait_for(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64, mut since: u64, mut seen: Vec<str>, wanted: str) -> bool needs { std.sys.Clock } {
     for _ in 0..500 {
-        let news = agent_news(a, since)
+        let news = agent_news(a, run, since)
         since = news.next
         seen.append_cloned(news.lines)
         if seen.contains(wanted) || (!news.running && news.problem == wanted) { return true }
@@ -19,21 +19,75 @@ test "carries lines to an agent and back, and notices when it ends" {
         let stop = std.sync.Atomic.new(false)
         let since: u64 = 0
         let seen: Vec<str> = []
-        let (echoed, ended, missing) = scope {
+        let (echoed, ended, stopped) = scope {
             let task = fork { attend(a, stop) }
-            start_agent(a, "sh", ["-c", "read x; echo \"got $$x\"; echo two; read y"], "/usr/bin:/bin", "/")
-            assert give_order(a, .Say { line: "one" })
-            let echoed = wait_for(a, mut since, mut seen, "two")
-            assert give_order(a, .Say { line: "bye" })
-            let ended = wait_for(a, mut since, mut seen, "It ended by itself.")
-            start_agent(a, "sleep", ["60"], "/usr/bin:/bin", "/")
-            assert give_order(a, .Stop)
-            let stopped = wait_for(a, mut since, mut seen, "")
+            let run = start_agent(a, "sh", ["-c", "read x; echo \"got $$x\"; echo two; read y; printf unfinished"], "/usr/bin:/bin", "/")
+            assert tell_agent(a, run, "one")
+            let echoed = wait_for(a, run, mut since, mut seen, "two")
+            assert tell_agent(a, run, "bye")
+            let ended = wait_for(a, run, mut since, mut seen, "It ended by itself.")
+            let next = start_agent(a, "sleep", ["60"], "/usr/bin:/bin", "/")
+            stop_agent(a, next)
+            let stopped = wait_for(a, next, mut since, mut seen, "")
             stop.store(true, .Release)
             std.tasks.Task.join_ok(move task)
             (echoed, ended, stopped)
         }
-        assert echoed && ended && missing
-        assert seen == ["got one", "two"]
+        assert echoed && ended && stopped
+        assert seen == ["got one", "two", "unfinished"]
+    }
+}
+
+test "what is left of an earlier agent can't reach the one that took its place" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let a = new_agent_line()
+        defer std.sync.Shared.release_mutex(move a)
+        let stop = std.sync.Atomic.new(false)
+        let since: u64 = 0
+        let seen: Vec<str> = []
+        let heard = scope {
+            let task = fork { attend(a, stop) }
+            let old = start_agent(a, "cat", [], "/usr/bin:/bin", "/")
+            let new = start_agent(a, "cat", [], "/usr/bin:/bin", "/")
+            assert !tell_agent(a, old, "wrong")
+            assert tell_agent(a, new, "right")
+            stop_agent(a, old)
+            // An old reader that keeps asking takes nothing.
+            for _ in 0..30 {
+                let news = agent_news(a, old, 99)
+                assert news.lines.is_empty() && !news.running
+                std.sys.Clock.sleep(std.time.millis(5))
+            }
+            let heard = wait_for(a, new, mut since, mut seen, "right")
+            stop.store(true, .Release)
+            std.tasks.Task.join_ok(move task)
+            heard
+        }
+        assert heard && seen == ["right"]
+    }
+}
+
+test "an agent that never listens can still be stopped" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let a = new_agent_line()
+        defer std.sync.Shared.release_mutex(move a)
+        let stop = std.sync.Atomic.new(false)
+        let since: u64 = 0
+        let seen: Vec<str> = []
+        let stopped = scope {
+            let task = fork { attend(a, stop) }
+            let run = start_agent(a, "sh", ["-c", "echo here; sleep 60"], "/usr/bin:/bin", "/")
+            assert wait_for(a, run, mut since, mut seen, "here")
+            let long = "x"
+            for _ in 0..19 { long = "$long$long" }
+            assert tell_agent(a, run, long)
+            std.sys.Clock.sleep(std.time.millis(100))
+            stop_agent(a, run)
+            let stopped = wait_for(a, run, mut since, mut seen, "")
+            stop.store(true, .Release)
+            std.tasks.Task.join_ok(move task)
+            stopped
+        }
+        assert stopped
     }
 }

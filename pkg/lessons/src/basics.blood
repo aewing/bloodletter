@@ -14,7 +14,7 @@ pub fn basics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "numbers"
             name: "Numbers don't mix by themselves"
-            idea: "`u8`, `u64`, `i64` and `f64` are different types, and Blood never turns one into another for you. You say it: `small.to_u64()`. A bare `5` takes whatever type fits, or you write `5u64`."
+            idea: "`u8`, `u64`, `i64` and `f64` are different types, and Blood never turns one into another for you. You say it: `small.to_u64()`. A bare `5` becomes whatever whole-number type fits, or you write `5u64`. An `f64` needs a point: `5.0`."
             topic: "language"
             needs: ["functions"]
             errors: ["type_mismatch"]
