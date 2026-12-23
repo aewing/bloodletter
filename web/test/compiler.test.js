@@ -32,16 +32,22 @@ if (isMainThread) {
 
 	test('the course has exercises', () => assert.ok(jobs.length > 50));
 
-	await Promise.all(Array.from({ length: lanes }, (_, lane) => test(`exercises, part ${lane + 1}`, async () => {
+	// Node runs these tests one after another, so the work starts before them.
+	const work = Array.from({ length: lanes }, (_, lane) => {
 		const mine = jobs.filter((_, n) => n % lanes === lane);
-		const results = await new Promise((done, failed) => new Worker(new URL(import.meta.url), { workerData: mine }).once('message', done).once('error', failed));
+		const results = new Promise((done, failed) => new Worker(new URL(import.meta.url), { workerData: mine }).once('message', done).once('error', failed));
+		results.catch(() => {});
+		return { mine, results };
+	});
+	for (const [lane, { mine, results: coming }] of work.entries()) test(`exercises, part ${lane + 1}`, async () => {
+		const results = await coming;
 		assert.equal(results.length, mine.length);
 		for (const { id, starter, solution } of results) {
 			assert.equal(solution.state, 'passed', `${id}: the solution fails: ${solution.report}`);
 			assert.notEqual(starter.state, 'passed', `${id}: the starting code passes`);
 			assert.ok(starter.report && (starter.state === 'failed' || starter.errors.length), `${id}: the refusal says nothing`);
 		}
-	})));
+	});
 
 	test('code that never ends is stopped, and the compiler goes on', async () => {
 		const { verdict } = await study();
