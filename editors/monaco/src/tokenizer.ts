@@ -87,11 +87,11 @@ export const bloodLanguage: languages.IMonarchLanguage = {
     ],
 
     leading: [
-      [/\/\/\/.*/, "comment.doc"],
-      [/\/\/.*/, "comment"],
+      { include: "@comments" },
+      // A hash pin. A call may follow it, so it comes before attributes with arguments.
+      [/@#[0-9a-f]+\b/, "annotation"],
       [/(@#?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(\()/, ["annotation", { token: "@brackets", next: "@attributeArguments" }]],
       [/@#?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/, "annotation"],
-      [/@#[0-9a-f]+/, "annotation"],
       { include: "@literals" },
       [/r#[A-Za-z_]\w*/, "identifier"],
       [/\$\{/, "delimiter.interpolation", "@interpolation"],
@@ -105,6 +105,11 @@ export const bloodLanguage: languages.IMonarchLanguage = {
       // Blood reads any word after a dot as a member, even one that is a keyword elsewhere.
       [/(\.)([a-z_]\w*)(?=\s*\()/, ["operator", "function"]],
       [/(\.)((?:r#[A-Za-z_]|[a-z_])\w*)/, ["operator", "identifier"]],
+    ],
+
+    comments: [
+      [/\/\/\/.*/, "comment.doc"],
+      [/\/\/.*/, "comment"],
     ],
 
     trailing: [
@@ -164,12 +169,15 @@ export const bloodLanguage: languages.IMonarchLanguage = {
       [/[\\$]/, "string"],
     ],
 
+    // Blood allows no comments here. Reading `//` as one would hide the closing brace and string.
     interpolation: [
+      [/\/\/+/, "operator"],
       [/\}/, "delimiter.interpolation", "@pop"],
       [/\{/, "@brackets", "@interpolationBlock"],
       { include: "@root" },
     ],
     interpolationBlock: [
+      [/\/\/+/, "operator"],
       [/\}/, "@brackets", "@pop"],
       [/\{/, "@brackets", "@interpolationBlock"],
       { include: "@root" },
@@ -177,6 +185,7 @@ export const bloodLanguage: languages.IMonarchLanguage = {
 
     attributeArguments: [
       [/\)/, "@brackets", "@pop"],
+      { include: "@comments" },
       { include: "@literals" },
       { include: "@numbers" },
       [/r#[A-Za-z_]\w*/, "identifier"],

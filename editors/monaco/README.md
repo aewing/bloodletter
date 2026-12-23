@@ -46,6 +46,7 @@ monaco.editor.defineTheme("my-dark", {
   colors: {},
   rules: [{ token: "function.blood", foreground: "DCDCAA" }],
 });
+monaco.editor.setTheme("my-dark");
 ```
 
 | Token | Used for |

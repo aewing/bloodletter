@@ -12,10 +12,17 @@ registerHooks({
 });
 
 const { window } = new JSDOM("", { pretendToBeVisual: true });
+// jsdom can't draw, and an editor needs something to draw on.
+window.HTMLCanvasElement.prototype.getContext = () =>
+  new Proxy({}, { get: (_, name) => (String(name).endsWith("PixelRatio") ? undefined : () => ({ width: 0 })) });
+
 const globals = ["document", "customElements", "Element", "HTMLElement", "MutationObserver", "UIEvent", "MouseEvent", "KeyboardEvent"] as const;
 Object.assign(globalThis, { window }, Object.fromEntries(globals.map((name) => [name, window[name]])), {
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   CSS: { escape: (value: string) => value },
 });
 
-export const monaco = await import("monaco-editor/editor");
+// Older versions have the same module under another name.
+const olderName: string = "monaco-editor/esm/vs/editor/editor.api.js";
+export const monaco = await import("monaco-editor/editor")
+  .catch(() => import(olderName) as Promise<typeof import("monaco-editor/editor")>);

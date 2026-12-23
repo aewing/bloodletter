@@ -121,6 +121,55 @@ test("a shebang is a comment on the first line only", () => {
   assert.ok(!tokens("\n#!x").includes("#!x → comment"));
 });
 
+test("attribute arguments may hold comments", () => {
+  assert.deepEqual(tokens('@derive(\n  Copy, // the "small one (cheap)\n  Eq,\n) pub'), [
+    "@derive → annotation",
+    "Copy → type",
+    '// the "small one (cheap) → comment',
+    "Eq → type",
+    "pub → keyword",
+  ]);
+});
+
+test("what follows a hash pin is a call, not attribute arguments", () => {
+  for (const pin of ["@#ab12cd", "@#4b12cd"]) {
+    assert.deepEqual(tokens(`g${pin}(if a)`), ["g → identifier", `${pin} → annotation`, "if → keyword.flow", "a → identifier"]);
+  }
+});
+
+test("slashes inside an interpolation don't hide its end", () => {
+  assert.deepEqual(tokens('"${a // b}" fn').slice(-4), ["b → identifier", "} → delimiter.interpolation", '" → string', "fn → keyword"]);
+});
+
+/** What the editor holds after typing `text` at the end of `before`, with `|` at the cursor. */
+async function type(before: string, text: string): Promise<string> {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const model = monaco.editor.createModel(before, bloodLanguageId);
+  const editor = monaco.editor.create(element, { model, autoIndent: "full", minimap: { enabled: false } });
+  editor.setPosition(model.getFullModelRange().getEndPosition());
+  // Monaco indents only where it has read the text, which it does when idle.
+  await new Promise((done) => setTimeout(done, 50));
+  for (const character of text) editor.trigger("keyboard", "type", { text: character });
+  const value = model.getValue();
+  const at = model.getOffsetAt(editor.getPosition()!);
+  editor.dispose();
+  model.dispose();
+  element.remove();
+  return `${value.slice(0, at)}|${value.slice(at)}`;
+}
+
+test("Enter indents inside a block and inside a closure", async () => {
+  assert.equal(await type("", "fn f() {\n"), "fn f() {\n    |\n}");
+  assert.equal(await type("    ", "v.sort_by { a, b =>\n"), "    v.sort_by { a, b =>\n        |\n    }");
+  assert.equal(await type("    v.each { (a: T) -> U =>", "\nx"), "    v.each { (a: T) -> U =>\n        x|");
+  assert.equal(await type("    .Some { x } =>", "\n"), "    .Some { x } =>\n    |");
+});
+
+test("typing `}` closes a block at its own indentation", async () => {
+  assert.equal(await type("fn f() {\n    x\n    ", "}"), "fn f() {\n    x\n}|");
+});
+
 test("unfinished code never breaks the tokenizer", () => {
   const source = readFileSync(new URL("fixtures/snippets.blood", import.meta.url), "utf8");
   for (let end = 0; end <= source.length; end++) monaco.editor.tokenize(source.slice(0, end), bloodLanguageId);

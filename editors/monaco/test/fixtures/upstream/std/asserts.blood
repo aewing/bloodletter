@@ -32,7 +32,7 @@ pub fn std.r#test.fail_msg(label: str) needs { std.r#test.Asserts } {
 /// BIR VM and long-native formatted paths. Short native assertion operands and raw native stderr
 /// instead carry the same 4-byte ASCII `\x1e`/`\x1f` escapes written by
 /// `@__blood_rt_write_err_escaped` (45 bytes before the label), and `expect_strip_markers` strips
-/// all three forms (raw, `\x1e`/`\x1f`, and JSON `\^^`/`\^_`) before rendering.
+/// all three forms (raw, `\x1e`/`\x1f`, and JSON `\u001e`/`\u001f`) before rendering.
 priv const FAIL_TAG_PREFIX: str = "\x1eBLOOD_FAIL_TAG_V1\x1f";
 
 /// Fails the calling test with `label` and a machine-readable 64-bit `tag` so a runner or

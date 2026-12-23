@@ -82,11 +82,34 @@ const intended: { name: string; reason: string; examples: string[]; accepts(diff
     accepts: ({ official, ours, text }) => official !== "attribute" && ours === "attribute" && /^(@#)?[0-9a-f]*$/.test(text),
   },
   {
+    name: "what follows a hash pin is a call",
+    reason: "The official grammar reads the arguments of `g@#ab12cd(...)` as those of an attribute, so it misses keywords and calls.",
+    examples: ["g@#ab12cd(if a { 1 } else { 2 })"],
+    accepts: ({ official, ours, before }) =>
+      /@#[0-9a-f]+\(/.test(before) && official === "plain" && ["keyword", "control keyword", "function", "operator"].includes(ours),
+  },
+  {
     name: "attribute arguments may hold character and byte literals",
     reason: "The official grammar only knows ordinary and raw strings there, so `'\"'` opens a string that never ends.",
     examples: ["@csv(quote: '\"', comma: ',') x", "@magic(b\"BM\") x"],
-    accepts: ({ official, ours, before }) =>
-      /@[\w.]+\([^)]*$/.test(before) && (official === "string" || ["character", "string"].includes(ours)),
+    accepts: ({ official, ours, text, before, after }) =>
+      /@[\w.]+\([^)]*$/.test(before) && (
+        ours === "character"
+        || (ours === "string" && /^[bc]$/.test(text) && after.startsWith('"'))
+        || (official === "string" && before.includes(`'"'`))
+      ),
+  },
+  {
+    name: "attribute arguments may hold comments",
+    reason: "Blood accepts them. The official grammar reads them as arguments, so a quote or `)` in one throws off the lines below.",
+    examples: ["@derive(\n  Copy, // small\n  Eq,\n) x"],
+    accepts: ({ official, ours, text }) => official === "plain" && ours === "comment" && text.startsWith("//"),
+  },
+  {
+    name: "`//` inside an interpolation is not a comment",
+    reason: "Blood allows no comments there. Reading one hides the closing brace, so the lines below look like a string.",
+    examples: ['"${a // b}"'],
+    accepts: ({ official, before }) => official === "comment" && /"[^"]*\$\{[^}]*/.test(before),
   },
 ];
 

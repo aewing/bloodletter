@@ -31,3 +31,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm pack --dry-run
+      # The oldest version that `peerDependencies` allows.
+      - run: test/consumer.sh 0.50.0
+      - run: npm install --no-save --ignore-scripts monaco-editor@0.50.0
+      - run: npm test
