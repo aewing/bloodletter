@@ -29,7 +29,7 @@ One interface, the rules and lessons in Blood, and two ways to run them.
 
 There is no Electron and no bundled browser. The window uses WebKitGTK on Linux and WKWebView on macOS.
 
-**Website.** `checker/` compiles Blood's own compiler to WebAssembly: a small entry of ours over the released sources, with a few lines changed where they assume an operating system. It runs in a worker, checks against the released standard library and gives the same answers as the native compiler for every exercise. It arrives when the learner opens their first exercise and stays on their device, as the rest of the site does, so later visits need no connection. Learners' code never leaves the page.
+**Website.** `checker/` compiles Blood's own compiler to WebAssembly: a small entry of ours over the released sources, with a few lines changed where they assume an operating system. It runs in a worker, checks against the released standard library and gives the same answers as the native compiler for every exercise. It arrives when the learner opens their first exercise and stays on their device, as the rest of the site does, so later visits need no connection. A new version arrives in the background. It is used from the next visit or reload, or at once when the learner chooses Update. Learners' code never leaves the page.
 
 **Desktop app.** The window shows the same interface from a private server inside the program. The server listens on the loopback address only, at a random port, and every address starts with a random key, so other pages and other users can't reach it. Browser storage belongs to a port, so the app keeps drafts, settings and keys in its own private files.
 
@@ -39,7 +39,7 @@ There is no Electron and no bundled browser. The window uses WebKitGTK on Linux 
 
 The tutor sits beside the lesson. It sees the lesson, the learner's code, the tests and the compiler's last answer, and it has tools to read the manual, look at progress, try code with the compiler and write exercises. The learner chooses what powers it:
 
-1. **An AI program on the computer** (desktop app). Claude Code, Codex, or any agent that speaks the Agent Client Protocol. The app finds the ones that are installed and uses the account the learner is signed in with. An agent gets our tools and nothing it could change the computer with. Where an agent can't be held to that, it asks and the learner decides.
+1. **An AI program on the computer** (desktop app). Claude Code, Codex, or any agent that speaks the Agent Client Protocol. The app finds the ones that are installed and uses the account the learner is signed in with. An agent gets our tools and nothing it could change the computer with. Where an agent can't be held to that, it asks and the learner decides. OpenCode gets settings of ours, because it may otherwise run commands without asking.
 2. **A key** (website and desktop app). Claude, OpenAI, or any address that works like either, including models on the learner's own computer.
 3. **The learner's own AI app.** `bloodletter mcp` offers the same teaching to any MCP client, for people who would rather stay there.
 

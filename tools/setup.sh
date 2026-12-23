@@ -10,7 +10,7 @@ version=$(sed -n 's/^ *toolchain: "\(.*\)"$/\1/p' workspace.blood)
 if [ ! -x "$HOME/.blood/toolchains/v$version/blood" ]; then
 	installer=$(mktemp)
 	trap 'rm -f "$installer"' EXIT
-	curl -fsSL --retry 3 -o "$installer" "https://github.com/anomalyco/blood/raw/v$version/tools/install/install.sh"
+	curl -fsSL --retry 3 -o "$installer" "https://raw.githubusercontent.com/anomalyco/blood/v$version/tools/install/install.sh"
 	sh "$installer" --version "$version"
 fi
 "$HOME/.blood/toolchains/v$version/blood" --version

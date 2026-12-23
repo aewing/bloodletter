@@ -4,6 +4,7 @@
 	import { link, route } from './lib/route.svelte.js';
 	import { theme } from './lib/theme.svelte.js';
 	import { tutor } from './lib/tutor/tutor.svelte.js';
+	import { update } from './lib/update.svelte.js';
 	import Learn from './parts/Learn.svelte';
 	import Manual from './parts/Manual.svelte';
 	import Tutor from './parts/Tutor.svelte';
@@ -22,6 +23,7 @@
 		<a href={link('learn')} aria-current={route.view === 'learn' ? 'page' : undefined}>Learn</a>
 		<a href={link('manual')} aria-current={route.view === 'manual' ? 'page' : undefined}>Manual</a>
 	</nav>
+	{#if update.ready}<button class="update" onclick={() => update.take()}>Update</button>{/if}
 	<button class="tutor" aria-pressed={tutor.shown} onclick={() => tutor.show(!tutor.shown)}>Tutor</button>
 	<span class="version">Blood {manual.version}</span>
 	<button class="theme" onclick={() => theme.toggle()} aria-label={theme.dark ? 'Use the light theme' : 'Use the dark theme'}>
@@ -57,6 +59,7 @@
 	.tutor { padding: 4px 13px; border: 1px solid var(--line); border-radius: 6px; font-weight: 550; }
 	.tutor:hover { border-color: var(--soft); }
 	.tutor[aria-pressed='true'] { background: var(--wash); border-color: transparent; }
+	.update { padding: 4px 13px; border: 1px solid var(--blood); border-radius: 6px; font-weight: 550; }
 	.version { color: var(--soft); font-size: 13px; }
 	.theme { display: grid; place-items: center; width: 32px; height: 32px; color: var(--soft); }
 	.theme:hover { color: var(--ink); }

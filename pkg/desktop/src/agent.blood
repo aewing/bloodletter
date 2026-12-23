@@ -11,15 +11,22 @@ pub struct AgentKind {
     pub speaks: str
     pub program: str
     pub args: Vec<str>
+    /// Settings it is started with, as `NAME=value`.
+    pub settings: Vec<str>
 }
+
+/// OpenCode may run commands and change files without asking, unless its settings say otherwise. This gives
+/// it an agent of ours with nothing but the teaching tools. The rules of an agent come after the learner's own,
+/// and the last rule that fits wins, so nothing they allow elsewhere counts here. Versions 1 and 2 read this.
+priv const OPENCODE_TUTOR: str = r#"OPENCODE_CONFIG_CONTENT={"default_agent":"bloodletter","agent":{"bloodletter":{"mode":"primary","description":"Teaches Blood","permission":{"*":"deny","bloodletter_*":"allow"}}}}"#
 
 pub fn agent_kinds() -> Vec<AgentKind> {
     [
-        AgentKind { id: "claude", name: "Claude Code", speaks: "claude", program: "claude", args: ["-p"] },
-        AgentKind { id: "codex", name: "Codex", speaks: "codex", program: "codex", args: ["app-server"] },
-        AgentKind { id: "opencode", name: "OpenCode", speaks: "acp", program: "opencode", args: ["acp"] },
-        AgentKind { id: "gemini", name: "Gemini", speaks: "acp", program: "gemini", args: ["--acp"] },
-        AgentKind { id: "copilot", name: "GitHub Copilot", speaks: "acp", program: "copilot", args: ["--acp", "--stdio"] },
+        AgentKind { id: "claude", name: "Claude Code", speaks: "claude", program: "claude", args: ["-p"], settings: [] },
+        AgentKind { id: "codex", name: "Codex", speaks: "codex", program: "codex", args: ["app-server"], settings: [] },
+        AgentKind { id: "opencode", name: "OpenCode", speaks: "acp", program: "opencode", args: ["acp"], settings: [OPENCODE_TUTOR] },
+        AgentKind { id: "gemini", name: "Gemini", speaks: "acp", program: "gemini", args: ["--acp"], settings: [] },
+        AgentKind { id: "copilot", name: "GitHub Copilot", speaks: "acp", program: "copilot", args: ["--acp", "--stdio"], settings: [] },
     ]
 }
 
@@ -51,7 +58,7 @@ pub fn find_program(program: str, dirs: Vec<str>) -> Option<str> needs { std.sys
 
 pub enum Order {
     /// `run` is the number of this start, so its lines can be told from an earlier agent's.
-    Start { run: u64, program: str, args: Vec<str>, path: str, dir: str }
+    Start { run: u64, program: str, args: Vec<str>, settings: Vec<str>, path: str, dir: str }
     Say { line: str }
     Stop
 }
@@ -96,14 +103,14 @@ pub fn stop_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64) {
 }
 
 /// Asks for an agent in place of the one that runs now, and gives the number of this start.
-pub fn start_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, program: str, args: Vec<str>, path: str, dir: str) -> u64 {
+pub fn start_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, program: str, args: Vec<str>, settings: Vec<str>, path: str, dir: str) -> u64 {
     a.with_mutex { mut t =>
         t.asked += 1
         t.wanted = true
         // Whatever was meant for the old agent no longer matters.
         t.orders = [
             Order.Stop
-            Order.Start { run: t.asked, program: program.clone(), args: args.clone(), path: path.clone(), dir: dir.clone() }
+            Order.Start { run: t.asked, program: program.clone(), args: args.clone(), settings: settings.clone(), path: path.clone(), dir: dir.clone() }
         ]
         t.asked
     }
@@ -126,7 +133,7 @@ priv const TICK_NS: u64 = 40_000_000
 pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>) needs { std.sys.Clock, std.sys.Process } {
     while !stop.load(.Acquire) {
         match next_order(a, false) {
-            .Some(.Start { run, program, args, path, dir }) => run_agent(a, stop, run, program, args, path, dir)
+            .Some(.Start { run, program, args, settings, path, dir }) => run_agent(a, stop, run, program, args, settings, path, dir)
             .Some(_) => {}
             .None => std.sys.Clock.sleep(std.time.nanos(TICK_NS))
         }
@@ -134,9 +141,11 @@ pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atom
 }
 
 /// Runs one agent until it ends or is told to stop.
-priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>, run: u64, program: str, args: Vec<str>, path: str, dir: str) needs { std.sys.Process } {
+priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>, run: u64, program: str, args: Vec<str>, settings: Vec<str>, path: str, dir: str) needs { std.sys.Process } {
     // `env` starts the program with everything we have, and a PATH on which it finds its own parts.
-    let words: Vec<str> = ["PATH=$path", program.clone()]
+    let words: Vec<str> = ["PATH=$path"]
+    words.append_cloned(settings)
+    words.push(program.clone())
     words.append_cloned(args)
     let command = std.sys.Command {
         program: "/usr/bin/env", args: move words, cwd: dir.clone(), stdout: .Capture, stderr: .Null, timeout_ns: 0

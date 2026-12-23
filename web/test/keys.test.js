@@ -147,7 +147,58 @@ test("another service gets none of what only Claude's own takes", async () => {
 	assert.ok(!('fallbacks' in body) && !('cache_control' in body) && !('betas' in body));
 });
 
+/** OpenAI itself: its own address, answered by the service here. */
+async function ownOpenai() {
+	const real = globalThis.fetch;
+	globalThis.fetch = (url, options) => real(String(url).replace(openai.HOME, address), options);
+	const { voice, shown } = await connect({ open: (o) => openai.open({ ...o, setup: { ...o.setup, address: '' } }) });
+	return { voice, shown, done: () => { globalThis.fetch = real; } };
+}
+const responds = (item, ...deltas) => ({ events: [
+	{ type: 'response.created', response: {} },
+	{ type: 'response.output_item.added', output_index: 0, item: { ...item, arguments: '', status: 'in_progress' } },
+	...deltas.map((delta) => ({ type: 'response.output_text.delta', item_id: item.id, delta })),
+	{ type: 'response.output_item.done', output_index: 0, item },
+	{ type: 'response.completed', response: { status: 'completed' } }
+] });
+
+test('OpenAI itself: a tool runs, nothing is stored there, and the thinking goes back with the answer', async () => {
+	const { voice, shown, done } = await ownOpenai();
+	try {
+		const thought = { type: 'reasoning', id: 'r1', summary: [], encrypted_content: 'sealed' };
+		const call = { type: 'function_call', id: 'f1', call_id: 'call-1', name: 'read_manual', arguments: '{"topic":"ownership"}' };
+		const first = responds(call);
+		first.events.splice(1, 0, { type: 'response.output_item.done', output_index: 0, item: thought });
+		replies = [first, responds({ type: 'message', id: 'm1', role: 'assistant', content: [{ type: 'output_text', text: 'Values move.' }] }, 'Values', ' move.')];
+		await voice.ask('Look it up');
+		assert.deepEqual(asked.map((a) => a.url), ['/responses', '/responses']);
+		assert.equal(asked[0].body.store, false);
+		assert.deepEqual(asked[1].body.input.map((i) => i.type ?? i.role), ['user', 'reasoning', 'function_call', 'function_call_output']);
+		assert.deepEqual(asked[1].body.input.at(-1), { type: 'function_call_output', call_id: 'call-1', output: 'read_manual: values move' });
+		assert.deepEqual(shown, { text: 'Values move.', steps: ['read_manual in_progress', 'completed'] });
+	} finally { done(); }
+});
+
+test('OpenAI itself: an answer that fails, is cut off or just ends is a problem', async () => {
+	const { voice, done } = await ownOpenai();
+	try {
+		replies = [
+			{ events: [{ type: 'response.failed', response: { error: { message: 'the model fell over' } } }] },
+			{ events: [{ type: 'response.incomplete', response: { incomplete_details: { reason: 'max_output_tokens' } } }] },
+			{ events: [{ type: 'error', message: 'overloaded' }] },
+			{ events: [{ type: 'response.output_text.delta', item_id: 'm', delta: 'Val' }] }
+		];
+		for (const problem of [/fell over/, /too long/, /overloaded/, /stopped before/]) await assert.rejects(voice.ask('Hi'), problem);
+	} finally { done(); }
+});
+
 test('the newest main model comes first at OpenAI', async () => {
 	replies = [{ body: { data: [{ id: 'sound-1', created: 9 }, { id: 'gpt-5', created: 1 }, { id: 'gpt-6.1', created: 3 }, { id: 'gpt-6.1-mini', created: 4 }] } }];
 	assert.equal((await openai.list({ address, key: KEY })).best, 'gpt-6.1');
+});
+
+test('at OpenAI the highest version wins, and models for one trade are left out', async () => {
+	const ids = ['gpt-5.5', 'gpt-6-luna', 'gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.3-astra-law', 'gpt-6.4-cyber', 'gpt-6.2-astra'];
+	replies = [{ body: { data: ids.map((id, created) => ({ id, created })) } }];
+	assert.equal((await openai.list({ address, key: KEY })).best, 'gpt-6.3-astra');
 });

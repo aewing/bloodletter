@@ -271,6 +271,9 @@ priv fn start(place: Place, agent: std.sync.Shared<std.sync.Mutex<AgentTalk>>, w
     }
     if words.is_empty() { fail bloodletter.app.Trouble { message: "There is no agent `${wanted.id}`." } }
     words.append_cloned(wanted.args)
+    // Also for a command the learner typed, because what a program may do doesn't depend on who typed it.
+    let settings: Vec<str> = []
+    for k in agent_kinds() { if words[0] == k.program || words[0].ends_with("/${k.program}") { settings = k.settings.clone() } }
     let .Some(program) = find_program(words[0], place.dirs) else {
         fail bloodletter.app.Trouble { message: "`${words[0]}` isn't installed on this computer." }
     }
@@ -282,5 +285,5 @@ priv fn start(place: Place, agent: std.sync.Shared<std.sync.Mutex<AgentTalk>>, w
     } catch {
         std.sys.IoError { kind, path } => fail bloodletter.app.trouble_from_io(kind, path)
     }
-    Started { run: start_agent(agent, program, words[1..].to_vec(), std.text.join(place.dirs, ":"), folder) }
+    Started { run: start_agent(agent, program, words[1..].to_vec(), settings, std.text.join(place.dirs, ":"), folder) }
 }

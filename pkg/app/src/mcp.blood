@@ -36,8 +36,10 @@ pub fn Server.new(home: str, beside: bool = false) -> Server { Server { home: ho
 pub fn Server.answer(mut s: Server, line: [u8]) -> Option<std.bytes.Bytes> needs { Compiler, std.sys.Clock, std.sys.Fs } {
     let out = std.bytes.Bytes.new()
     let incoming = try { jsonrpc.parse_incoming_bytes(line)? } catch {
-        jsonrpc.Error { .. } => {
-            write_error(jsonrpc.Id.null(), jsonrpc.RpcError.parse_error(), mut out)
+        jsonrpc.Error { code, .. } => {
+            // Such as `[]`, which is JSON but not a request.
+            let error = if code == -32600 { jsonrpc.RpcError.invalid_request() } else { jsonrpc.RpcError.parse_error() }
+            write_error(jsonrpc.Id.null(), error, mut out)
             return .Some(move out)
         }
     }

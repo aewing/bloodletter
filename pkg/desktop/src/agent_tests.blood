@@ -21,12 +21,12 @@ test "carries lines to an agent and back, and notices when it ends" {
         let seen: Vec<str> = []
         let (echoed, ended, stopped) = scope {
             let task = fork { attend(a, stop) }
-            let run = start_agent(a, "sh", ["-c", "read x; echo \"got $$x\"; echo two; read y; printf unfinished"], "/usr/bin:/bin", "/")
+            let run = start_agent(a, "sh", ["-c", "read x; echo \"$$HELLO $$x\"; echo two; read y; printf unfinished"], ["HELLO=got"], "/usr/bin:/bin", "/")
             assert tell_agent(a, run, "one")
             let echoed = wait_for(a, run, mut since, mut seen, "two")
             assert tell_agent(a, run, "bye")
             let ended = wait_for(a, run, mut since, mut seen, "It ended by itself.")
-            let next = start_agent(a, "sleep", ["60"], "/usr/bin:/bin", "/")
+            let next = start_agent(a, "sleep", ["60"], [], "/usr/bin:/bin", "/")
             stop_agent(a, next)
             let stopped = wait_for(a, next, mut since, mut seen, "")
             stop.store(true, .Release)
@@ -47,8 +47,8 @@ test "what is left of an earlier agent can't reach the one that took its place" 
         let seen: Vec<str> = []
         let heard = scope {
             let task = fork { attend(a, stop) }
-            let old = start_agent(a, "cat", [], "/usr/bin:/bin", "/")
-            let new = start_agent(a, "cat", [], "/usr/bin:/bin", "/")
+            let old = start_agent(a, "cat", [], [], "/usr/bin:/bin", "/")
+            let new = start_agent(a, "cat", [], [], "/usr/bin:/bin", "/")
             assert !tell_agent(a, old, "wrong")
             assert tell_agent(a, new, "right")
             stop_agent(a, old)
@@ -76,7 +76,7 @@ test "an agent that never listens can still be stopped" {
         let seen: Vec<str> = []
         let stopped = scope {
             let task = fork { attend(a, stop) }
-            let run = start_agent(a, "sh", ["-c", "echo here; sleep 60"], "/usr/bin:/bin", "/")
+            let run = start_agent(a, "sh", ["-c", "echo here; sleep 60"], [], "/usr/bin:/bin", "/")
             assert wait_for(a, run, mut since, mut seen, "here")
             let long = "x"
             for _ in 0..19 { long = "$long$long" }
@@ -90,4 +90,17 @@ test "an agent that never listens can still be stopped" {
         }
         assert stopped
     }
+}
+
+test "OpenCode gets the teaching tools and nothing else" {
+    for k in agent_kinds() {
+        if k.id != "opencode" { continue }
+        assert k.settings.len() == 1
+        assert k.settings[0].starts_with("OPENCODE_CONFIG_CONTENT={")
+        // It must be JSON, or OpenCode ignores it.
+        let _ = std.json.Value.parse(k.settings[0].split_once("=")?.after)?
+        assert k.settings[0].contains("\"permission\":{\"*\":\"deny\",\"bloodletter_*\":\"allow\"}")
+        return
+    }
+    assert false
 }

@@ -51,7 +51,7 @@ test "broken input gets an error and the server carries on" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         let s = Server.new("/home/learner")
         assert error_code(reply_to(mut s, "{ nope")?) == -32700
-        assert error_code(reply_to(mut s, "[]")?) != 0
+        assert error_code(reply_to(mut s, "[]")?) == -32600
         assert reply_to(mut s, r#"{"jsonrpc":"2.0","method":"notifications/cancelled"}"#)? == std.json.Value.Null
         assert use_tool(mut s, "read_manual", "{\"topic\":\"views\"}")? == "About views"
     }
