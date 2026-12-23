@@ -5,8 +5,10 @@ pub struct Concept {
     /// Lowercase words joined by hyphens.
     pub id: str
     pub name: str
-    /// What the learner should understand, in a sentence or two.
+    /// What it is and its rules, as Markdown.
     pub idea: str
+    /// Code that shows it, with a test that passes. The line `namespace exercise` is left out.
+    pub example: str
     /// The topic of `blood guide` that explains it.
     pub topic: str
     /// Ids of the concepts to learn first.

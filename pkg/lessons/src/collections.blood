@@ -5,48 +5,108 @@ pub fn collections() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "lists"
-            name: "Growing a list"
-            idea: "`Vec<T>` is a list. `push` adds at the end, `len()` counts, and `xs[i]` looks at one item but stops the program when `i` is past the end. `xs.get_view(i)` gives an `Option` instead."
+            name: "Lists"
+            idea: r#"`Vec<T>` is a list of values of type `T` that can grow. Write the type when you create one: `let xs: Vec<str> = ["a"]`. Without it you get an array, which has a fixed length.
+
+`xs.push(x)` adds an item at the end, and `xs.len()` returns the number of items. Positions start at 0.
+
+`xs[i]` reads the item at position `i`, but stops the program if there is no such item. `xs.get_view(i)` returns an `Option` instead: `.None` if the position doesn't exist."#
+            example: r#"test "reads a list safely" {
+    let queue: Vec<str> = ["Ada"]
+    queue.push("Bo")
+    assert queue[1] == "Bo"
+    assert queue.get_view(5) is .None
+}
+"#
             topic: "std"
             needs: ["options", "loops"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "list-building"
-            name: "A list from a list"
-            idea: "`[n * 2 for n in numbers]` makes a new list in one line, and `[n for n in numbers if n > 3]` keeps only some items. The old list stays as it was."
+            name: "List comprehensions"
+            idea: r#"A list comprehension creates a new list from an existing one. `[n * 2 for n in numbers]` calculates `n * 2` for each item.
+
+Add `if` at the end to keep only some of the items. The original list doesn't change."#
+            example: r#"test "doubles and filters" {
+    let numbers: Vec<u64> = [1, 4, 6]
+    let doubled = [n * 2 for n in numbers]
+    let large = [n for n in numbers if n > 3]
+    assert doubled == [2, 8, 12]
+    assert large == [4, 6]
+}
+"#
             topic: "std"
             needs: ["lists"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "closures"
-            name: "Handing over a bit of code"
-            idea: "`words.any { w => w.len() > 5 }` passes a small function: `w` is its parameter, and the part after `=>` its result. It can look at the locals around it. It's written where it's used and can't be kept for later."
+            name: "Closures"
+            idea: r#"A closure is a small function without a name that you write directly in a call. In `{ w => w.len() > 5 }`, `w` is the parameter and the part after `=>` is the result. A closure can also use the local variables around it.
+
+Many list methods take one. For example, `any` returns `true` if the closure is true for at least one item. You can only pass a closure to a function. You can't store it in a variable."#
+            example: r#"test "looks for a long word" {
+    let limit: u64 = 5
+    let words = ["tea", "coffee"]
+    assert words.any { w => w.len() > limit }
+}
+"#
             topic: "language"
             needs: ["lists"]
             errors: ["second_class_closure"]
         },
         bloodletter.core.Concept {
             id: "sorting"
-            name: "Putting things in order"
-            idea: "`xs.sort()` puts simple values in order, in place. For your own order, `xs.sort_by { (a: Item, b: Item) -> Ordering => a.price.cmp(b.price) }` says which of two comes first."
+            name: "Sorting"
+            idea: r#"`xs.sort()` sorts a list of numbers or text from low to high. It changes the list itself.
+
+To sort by something else, use `sort_by` with a closure that compares two items, `a` and `b`. `a.age.cmp(b.age)` sorts from low to high. Swap `a` and `b` to sort from high to low."#
+            example: r#"test "sorts up and down" {
+    let ages: Vec<u64> = [30, 4, 12]
+    ages.sort()
+    assert ages == [4, 12, 30]
+    ages.sort_by {
+        (a: u64, b: u64) -> Ordering => b.cmp(a)
+    }
+    assert ages == [30, 12, 4]
+}
+"#
             topic: "std"
             needs: ["closures"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "maps"
-            name: "Finding things by key"
-            idea: "`Map<str, u64>` finds a value by its key. `insert` takes both over, `get_view(key)` gives an `Option` that looks into the map, and `lookup(key)` gives you a copy. A key that isn't there is `.None`, not an error."
+            name: "Maps"
+            idea: r#"A map stores values by key. In a `Map<str, u64>`, each key is a text and each value is a number.
+
+`insert(key, value)` adds a value, or replaces the one that is there. `lookup(key)` returns a copy of the value as an `Option`, which is `.None` if the key isn't in the map. `get_view(key)` does the same with a view instead of a copy."#
+            example: r#"test "stores and finds a price" {
+    let prices: Map<str, u64> = Map.new()
+    prices.insert("tea", 3)
+    assert prices.lookup("tea") == .Some(3)
+    assert prices.lookup("milk") is .None
+}
+"#
             topic: "std"
             needs: ["options", "lists"]
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
             id: "splitting"
-            name: "Taking text apart"
-            idea: "`line.split(\",\")` gives a list of pieces, `trim()` drops the spaces around one, and `std.text.join(pieces, \", \")` puts them back together. Each gives you new text and leaves the old one alone."
+            name: "Splitting and joining text"
+            idea: r#"`line.split(",")` cuts a text at every comma and returns the pieces as a list. `piece.trim()` removes the spaces at both ends. `std.text.join(pieces, ", ")` combines a list into one text, with `, ` between the pieces.
+
+These functions return new text. The original doesn't change."#
+            example: r#"test "splits, trims and joins" {
+    let parts = "Ada, Bo".split(",")
+    assert parts.len() == 2
+    assert parts[1].trim() == "Bo"
+    let line = std.text.join(parts, " &")
+    assert line == "Ada & Bo"
+}
+"#
             topic: "std"
             needs: ["lists", "text"]
             errors: []
@@ -60,8 +120,8 @@ pub fn collections_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "lists-1"
             concept: "lists"
-            title: "Seat finder"
-            prompt: "`sitting_at` stops the program when the seat doesn't exist. Use `guests.get_view(seat)` and answer `\"nobody\"` instead. A view becomes text of your own with `to_owned()`."
+            title: "Find a seat"
+            prompt: "`sitting_at` should return the name of the guest at `seat`, or `nobody` if there is no such seat. Right now the program stops if the seat doesn't exist. Use `guests.get_view(seat)`, and turn the view into owned text with `to_owned()`."
             starter: r#"namespace exercise
 
 /// Who sits at `seat`, or `nobody`.
@@ -89,7 +149,7 @@ test "an empty seat is nobody" {
             id: "lists-2"
             concept: "lists"
             title: "Running total"
-            prompt: "Write `totals`: a list where each number is the sum of everything up to that point. `[2, 3, 4]` becomes `[2, 5, 9]`."
+            prompt: "Write `totals`. Each number in the result is the sum of all the numbers up to that position. For example, `totals([2, 3, 4])` is `[2, 5, 9]`."
             starter: r#"namespace exercise
 
 /// The sum so far after each of `numbers`.
@@ -124,7 +184,7 @@ test "adds up as it goes" {
             id: "list-building-1"
             concept: "list-building"
             title: "Price tags"
-            prompt: "Write `tags` in one line: a tag such as `5 coins` for each price that isn't 0."
+            prompt: "Write `tags` with a list comprehension. It returns a text such as `5 coins` for each price, and skips prices that are 0. For example, `tags([5, 0, 12])` returns `5 coins` and `12 coins`."
             starter: r#"namespace exercise
 
 /// A tag for everything that costs something.
@@ -150,8 +210,8 @@ test "free things get no tag" {
         bloodletter.core.Exercise {
             id: "closures-1"
             concept: "closures"
-            title: "Anyone allergic?"
-            prompt: "Write `is_safe` with `any`: a dish is safe when none of its ingredients is in `allergies`. `allergies.contains(x)` tells you about one ingredient."
+            title: "Check for allergies"
+            prompt: "Write `is_safe`. It returns `true` if none of the ingredients is in `allergies`. Use `any` with a closure, and `allergies.contains(x)` to check one ingredient."
             starter: r#"namespace exercise
 
 /// Whether a dish with `ingredients` is safe for someone with `allergies`.
@@ -179,8 +239,8 @@ test "one bad ingredient is enough" {
         bloodletter.core.Exercise {
             id: "closures-2"
             concept: "closures"
-            title: "Do it twice"
-            prompt: "`twice` takes a function `f` and should apply it two times. A parameter that is a function has a type such as `u64 -> u64`, and you call it like any other."
+            title: "Apply a function twice"
+            prompt: "`twice` should call the function `f` on `n`, and then call `f` again on the result. Right now it calls `f` only once. The type `u64 -> u64` means a function that takes a `u64` and returns a `u64`."
             starter: r#"namespace exercise
 
 /// `f` applied to the result of `f(n)`.
@@ -210,8 +270,8 @@ test "applies it two times" {
         bloodletter.core.Exercise {
             id: "sorting-1"
             concept: "sorting"
-            title: "Cheapest first"
-            prompt: "`by_price` puts the most expensive item first. Turn the order around."
+            title: "Sort by price"
+            prompt: "`by_price` should put the cheapest item first. Right now the most expensive one comes first. Change the comparison."
             starter: r#"namespace exercise
 
 pub struct Item { pub name: str, pub price: u64 }
@@ -243,8 +303,8 @@ test "the cheapest comes first" {
         bloodletter.core.Exercise {
             id: "maps-1"
             concept: "maps"
-            title: "Stock check"
-            prompt: "Looking something up may find nothing, so `lookup` gives an `Option`. Something that isn't in the map is out of stock: answer 0."
+            title: "Look up the stock"
+            prompt: "`in_stock` should return how many of an item there are, or 0 if the item isn't in the map. `lookup` returns an `Option`, so add a fallback."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -273,8 +333,8 @@ test "things that aren't there are out of stock" {
         bloodletter.core.Exercise {
             id: "maps-2"
             concept: "maps"
-            title: "Count the votes"
-            prompt: "Write `count`: how often each name was voted for. For each vote, look up the number so far, add one and insert it again."
+            title: "Count votes"
+            prompt: "Write `count`. It returns a map with the number of votes for each name. For each vote, look up the count so far, add 1 and insert the new count."
             starter: r#"namespace exercise
 
 /// The number of votes for each name.
@@ -308,8 +368,8 @@ test "counts every vote" {
         bloodletter.core.Exercise {
             id: "splitting-1"
             concept: "splitting"
-            title: "Tidy the tags"
-            prompt: "People type tags like ` tea ,, green`. Write `tidy`: split at the commas, trim each piece, leave out the empty ones and join them with one comma and a space."
+            title: "Clean up tags"
+            prompt: r#"Write `tidy`. It takes tags separated by commas, removes the extra spaces and the empty tags, and joins the rest with `, `. For example, `" tea ,, green"` becomes `"tea, green"`."#
             starter: r#"namespace exercise
 
 /// The tags in `text`, neatly separated.

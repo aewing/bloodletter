@@ -5,24 +5,64 @@ pub fn generics() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "generic-functions"
-            name: "One function for many types"
-            idea: "`fn first<T>(xs: Vec<T>)` works for a list of anything: `T` stands for the type, and the compiler fills it in at each call. Inside, you can only do what every type can do."
+            name: "Generic functions"
+            idea: r#"A generic function works with more than one type. `<T>` after the name declares a type parameter, and you use `T` where you would write a type. The compiler works out what `T` is from each call.
+
+Inside the function, `T` could be any type, so you can only do things that work for every type. The next lesson shows how to ask for more."#
+            example: r#"fn count<T>(xs: Vec<T>) -> u64 { xs.len() }
+
+test "counts any list" {
+    let ages: Vec<u64> = [30, 4, 12]
+    assert count(ages) == 3
+    let names: Vec<str> = ["Ada", "Bo"]
+    assert count(names) == 2
+}
+"#
             topic: "language"
             needs: ["lists", "move"]
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
             id: "bounds"
-            name: "Asking more of a type"
-            idea: "`<T: Eq>` accepts only types that can be compared, and in return lets you use `==` on them. `<T: Ord>` allows `<` and sorting. Without the bound, the compiler refuses the comparison."
+            name: "Trait bounds"
+            idea: r#"A bound limits which types a generic function accepts. In return, you can do more with them inside the function. `<T: Eq>` accepts only types that can be compared, so you can use `==`. `<T: Ord>` accepts only types that have an order, so you can use `<` and sort them.
+
+Without the bound, the compiler rejects the comparison."#
+            example: r#"fn same<T: Eq>(a: T, b: T) -> bool { a == b }
+
+test "compares numbers and text" {
+    assert same(4u64, 4u64)
+    assert !same("tea", "coffee")
+}
+"#
             topic: "language"
             needs: ["generic-functions", "derive"]
             errors: ["trait_impl"]
         },
         bloodletter.core.Concept {
             id: "traits"
-            name: "A promise that types can make"
-            idea: "`trait Area { fn area(s: Self) -> u64 }` names something types can do, and `impl Area for Square { .. }` keeps the promise for one of them. A function with `<T: Area>` then takes any of them."
+            name: "Traits"
+            idea: r#"A trait is a list of functions that a type can implement. `impl Area for Square` provides those functions for `Square`.
+
+A generic function with the bound `<T: Area>` accepts every type that implements the trait, and can call the trait's functions on it."#
+            example: r#"trait Area { fn area(s: Self) -> u64 }
+
+struct Square { side: u64 }
+
+impl Area for Square {
+    fn area(s: Square) -> u64 {
+        s.side * s.side
+    }
+}
+
+fn paint<T: Area>(thing: T) -> u64 {
+    thing.area() * 2
+}
+
+test "needs 2 tins for each unit" {
+    assert paint(Square { side: 3 }) == 18
+}
+"#
             topic: "language"
             needs: ["bounds", "methods"]
             errors: ["trait_impl"]
@@ -36,8 +76,8 @@ pub fn generics_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "generic-functions-1"
             concept: "generic-functions"
-            title: "This one or that one"
-            prompt: "`pick` works only for text. Make it work for two values of any type: add `<T>` after the name and use `T` where it says `str`."
+            title: "Pick one of two values"
+            prompt: "`pick` returns `a` or `b`, but it only works for text. Make it generic, so that it works for two values of any type: add `<T>` after the name, and replace `str` with `T`."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -72,8 +112,8 @@ test "picks numbers, text and lists" {
         bloodletter.core.Exercise {
             id: "bounds-1"
             concept: "bounds"
-            title: "How often?"
-            prompt: "`times` compares two values of type `T`, but not every type can be compared. Ask for one that can."
+            title: "Count matching items"
+            prompt: "`times` counts how often `wanted` is in the list. It compares values with `==`, but not every type `T` supports that. Add a bound to `T`."
             error: "trait_impl"
             starter: r#"namespace exercise
 
@@ -108,7 +148,7 @@ test "counts numbers and words" {
             id: "traits-1"
             concept: "traits"
             title: "Shipping costs"
-            prompt: "`Letter` keeps the promise `Cost`, and `Crate` doesn't yet. Write its `impl`: a crate costs 5, plus 2 for every kilo."
+            prompt: "`Letter` implements the trait `Cost`, but `Crate` doesn't. Write the `impl` for `Crate`. A crate costs 5, plus 2 for each kilo."
             error: "trait_impl"
             starter: r#"namespace exercise
 

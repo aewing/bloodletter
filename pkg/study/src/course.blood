@@ -23,6 +23,7 @@ pub struct ConceptView {
     pub id: str
     pub name: str
     pub idea: str
+    pub example: str
     pub topic: str
     pub needs: Vec<str>
     pub errors: Vec<str>
@@ -76,7 +77,7 @@ priv fn concept_view(
         })
     }
     ConceptView {
-        id: c.id.clone(), name: c.name.clone(), idea: c.idea.clone(), topic: c.topic.clone()
+        id: c.id.clone(), name: c.name.clone(), idea: c.idea.clone(), example: c.example.clone(), topic: c.topic.clone()
         needs: c.needs.clone(), errors: c.errors.clone()
         level: progress.level_of(c.id)
         due_day

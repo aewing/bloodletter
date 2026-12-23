@@ -1,0 +1,27 @@
+/** The compiler errors that lessons name, for learners. Blood's own reference is for people who know it. */
+export const errors = {
+	aliased_call_arguments: 'Two arguments of one call refer to the same value, and one of them is `mut`. Store one of them in a local variable before the call.',
+	aliased_loop_source: 'The body of a loop changes the list that the loop goes through. Collect the changes in another list, and apply them after the loop.',
+	call_aliases: 'Two arguments of one call refer to the same value. Store one of them in a local variable before the call.',
+	cannot_mutate_immutable_borrow: 'The code changes a parameter that isn\'t marked `mut`. Mark it `mut`, or change a copy.',
+	contract_violation_static: 'A call breaks a condition that the function `requires`. Check the value before the call, or pass another one.',
+	dot_call: 'The type has no method with this name. Check the spelling, and check that the method\'s name starts with the type, as in `Rect.area`.',
+	invalid_inout_argument: 'A `mut` argument has to be something that can be changed: a local variable, a field or an item such as `xs[0]`.',
+	layer_service_mismatch: 'The layer implements another service than the one that is needed. Provide a layer for that service.',
+	linear_not_consumed: 'A linear value is never used up. Move it into the function that finishes with it.',
+	live_view: 'The code changes or moves a value while a view of it is still needed. Finish using the view first, or copy what you need from it.',
+	missing_provider: 'A layer needs a service that nothing provides. Provide a layer for that service too, or list it in `needs`.',
+	missing_struct_field: 'A field without a default value is missing. Set the field.',
+	move_from_index: 'The code moves an item out of a list by its position, as in `move xs[0]`. Use `remove` or `pop`, or copy the item.',
+	moved_read_param: 'The code moves a borrowed parameter, but the caller still owns it. Copy it with `.clone()`, or mark the parameter `move`.',
+	mut_place_empty: 'A value was moved out of a `mut` parameter and nothing was put in its place. Use `std.mem.take`, or assign a new value.',
+	non_exhaustive_match: 'A `match` or `catch` doesn\'t cover every case. Add a branch for the missing one.',
+	region_escape_return: 'The code returns a view of memory that is freed at the end of the block. Return a copy.',
+	second_class_closure: 'A closure is stored in a variable or a field. Write it directly in the call instead.',
+	service_wiring: 'A function uses a service that it doesn\'t list. Add the service to `needs`, or provide a layer for it.',
+	trait_impl: 'A type doesn\'t implement a trait that is needed here. Add `@derive`, an `impl` or, in a generic function, a bound such as `<T: Eq>`.',
+	type_mismatch: 'A value has another type than the one that is expected here. Convert it, or change one of the two types.',
+	unhandled_failure: 'A call can fail, and the failure is neither handled nor listed. Handle it with `??` or `catch`, or pass it on with `?` and list it after `fails`.',
+	use_after_move: 'The code uses a value after moving it. Use it before the move, or move a copy.',
+	view_escapes: 'The code returns or stores a view of a value that will be freed first. Return the value itself, or a copy.'
+};

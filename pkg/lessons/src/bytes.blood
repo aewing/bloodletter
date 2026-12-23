@@ -5,24 +5,59 @@ pub fn bytes() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "bytes-and-text"
-            name: "Bytes aren't text yet"
-            idea: "Files and networks give you bytes, `[u8]`. Text, `str`, is always valid UTF-8, so turning bytes into text can fail: `std.bytes.to_str(data)?`. The other way always works: `std.bytes.of_str(text)`."
+            name: "Converting between bytes and text"
+            idea: r#"Files and networks deliver bytes, which have the type `[u8]`. A `str` is always valid UTF-8, the usual encoding for text. Not every sequence of bytes is valid UTF-8, so `std.bytes.to_str(data)` can fail.
+
+The other direction always works: `std.bytes.of_str(text)` returns the bytes of a text."#
+            example: r#"test "bytes to text" {
+    assert std.bytes.to_str(b"tea")? == "tea"
+    assert std.bytes.of_str("tea").len() == 3
+}
+"#
             topic: "bytes"
             needs: ["text", "passing-on"]
             errors: ["unhandled_failure"]
         },
         bloodletter.core.Concept {
             id: "slices"
-            name: "A window onto a list"
-            idea: "`data[2..5]` looks at items 2, 3 and 4 without copying them, and a parameter of type `[u8]` takes any such window. `data[1..]` leaves out the first. Going past the end stops the program, so check the length first."
+            name: "Slices"
+            idea: r#"A slice is a view of part of a list. `data[2..5]` contains the items at positions 2, 3 and 4, without copying them. `data[1..]` contains everything after the first item. A parameter of type `[u8]` accepts a slice of bytes.
+
+If a slice goes past the end of the list, the program stops. Check the length first."#
+            example: r#"fn sum(data: [u8]) -> u64 {
+    let total: u64 = 0
+    for b in data { total += b.to_u64() }
+    total
+}
+
+test "adds the middle two" {
+    let data: Vec<u8> = [9, 1, 2, 9]
+    assert sum(data[1..3]) == 3
+}
+"#
             topic: "bytes"
             needs: ["views", "lists"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "reading-data"
-            name: "Reading data piece by piece"
-            idea: "`std.bytes.Reader.new(data)` walks through bytes: `r.u8()` and `r.u16_be()` take the next number, and give `.None` when there isn't enough left. So cut-off data can't make your program read past the end."
+            name: "Reading binary data"
+            idea: r#"`std.bytes.Reader` reads numbers from bytes, one after another, and keeps track of the position. `r.u8()` reads one byte. `r.u16_be()` reads two bytes as one number, with the high byte first. This order is called big-endian.
+
+Each call returns an `Option`, which is `.None` if there aren't enough bytes left."#
+            example: r#"fn first_number(data: [u8]) -> u64 {
+    let r = std.bytes.Reader.new(data)
+    let .Some(n) = r.u16_be() else {
+        return 0
+    }
+    n.to_u64()
+}
+
+test "reads two bytes as one number" {
+    let data: Vec<u8> = [1, 0]
+    assert first_number(data) == 256
+}
+"#
             topic: "bytes"
             needs: ["slices", "options"]
             errors: []
@@ -36,8 +71,8 @@ pub fn bytes_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "bytes-and-text-1"
             concept: "bytes-and-text"
-            title: "Message from afar"
-            prompt: "The bytes come from the network, so they may not be text at all. Give the text when they are, and `(not text)` when they aren't."
+            title: "Decode a message"
+            prompt: "`show` should return the bytes as text, or `(not text)` if they aren't valid UTF-8. `std.bytes.to_str` can fail, so add that fallback."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -65,8 +100,8 @@ test "shows text and survives anything else" {
         bloodletter.core.Exercise {
             id: "slices-1"
             concept: "slices"
-            title: "Without the wrapping"
-            prompt: "Each packet has 2 bytes in front and 1 at the end around its contents. `size_of_contents` counts everything. Pass `count` a slice with only the contents, and give 0 for a packet that is too short."
+            title: "Size of the contents"
+            prompt: "A packet has 2 bytes before its contents and 1 byte after them. `size_of_contents` passes the whole packet to `count`. Pass only the contents, as a slice. If the packet has fewer than 3 bytes, return 0."
             starter: r#"namespace exercise
 
 /// How many bytes of `data` aren't zero.
@@ -111,8 +146,8 @@ test "counts only what is inside" {
         bloodletter.core.Exercise {
             id: "reading-data-1"
             concept: "reading-data"
-            title: "How big is the picture?"
-            prompt: "The data starts with one byte for the version, then the width and the height as big-endian `u16`. Read all three in order, and give the width times the height, or `.None` when the data is cut off."
+            title: "Size of a picture"
+            prompt: "The data starts with a version (one byte), a width and a height (a big-endian `u16` each). Write `dots`: read all three in order and return the width times the height, or `.None` if there isn't enough data."
             starter: r#"namespace exercise
 
 /// The number of dots in the picture, or `.None` when `data` is cut off.

@@ -5,24 +5,74 @@ pub fn concurrency() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "side-by-side"
-            name: "Two things at once"
-            idea: "`let (a, b) = all { load(x), load(y) }` runs both at the same time and goes on when both are done. If one fails, the other is stopped. The function needs `std.tasks.Tasks`, so its signature shows that it does this."
+            name: "Running two tasks at once"
+            idea: r#"`all { load(x), load(y) }` runs both calls at the same time and waits until both are finished. You get the results in the order you wrote them. If one call fails, the other is stopped.
+
+The function has to list the service `std.tasks.Tasks` under `needs`."#
+            example: r#"fn square(n: u64) -> u64 { n * n }
+
+fn both(x: u64, y: u64) -> u64
+needs { std.tasks.Tasks } {
+    let (a, b) = all { square(x), square(y) }
+    a + b
+}
+
+test "adds both results" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert both(3, 4) == 25
+    }
+}
+"#
             topic: "concurrency"
             needs: ["needs", "passing-on"]
             errors: ["service_wiring"]
         },
         bloodletter.core.Concept {
             id: "parallel-lists"
-            name: "Many at once, still in order"
-            idea: "`std.tasks.par_map(items, { x => work(x) })` spreads the work over the processor's cores. The results come back in the order of the items, whichever finished first."
+            name: "Processing a list in parallel"
+            idea: r#"`std.tasks.par_map(items, { x => work(x) })` calls a function on every item of a list and spreads the calls over the processor's cores.
+
+It returns the results in the same order as the items, even if a later item finishes first."#
+            example: r#"fn square(n: u64) -> u64 { n * n }
+
+fn squares(xs: Vec<u64>) -> Vec<u64>
+needs { std.tasks.Tasks } {
+    std.tasks.par_map(xs, { x => square(x) })
+}
+
+test "keeps the order" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert squares([1, 2]) == [1, 4]
+    }
+}
+"#
             topic: "concurrency"
             needs: ["side-by-side", "closures"]
             errors: ["service_wiring"]
         },
         bloodletter.core.Concept {
             id: "scopes"
-            name: "Tasks can't get lost"
-            idea: "Inside `scope { .. }`, `fork { work() }` starts a task, and `task.join_ok()` waits for its result. The scope doesn't end before all its tasks have, and a task you never join doesn't compile."
+            name: "Starting and joining tasks"
+            idea: r#"Inside a `scope` block, `fork { work() }` starts a task that runs while your code continues. `std.tasks.Task.join_ok(move task)` waits for the task and returns its result.
+
+The scope ends only after all its tasks have ended. If you never join a task, the code doesn't compile."#
+            example: r#"fn load() -> u64 { 40 }
+
+fn total() -> u64
+needs { std.tasks.Tasks } {
+    scope {
+        let task = fork { load() }
+        let mine: u64 = 2
+        std.tasks.Task.join_ok(move task) + mine
+    }
+}
+
+test "waits for the task" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert total() == 42
+    }
+}
+"#
             topic: "concurrency"
             needs: ["side-by-side", "linear"]
             errors: ["linear_not_consumed"]
@@ -36,8 +86,8 @@ pub fn concurrency_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "side-by-side-1"
             concept: "side-by-side"
-            title: "Breakfast"
-            prompt: "`breakfast` makes the coffee and the toast at the same time, but its signature doesn't say that it runs tasks. Add what it needs."
+            title: "Make breakfast"
+            prompt: "`breakfast` makes coffee and toast at the same time. Its signature doesn't list the service that runs tasks, so the code doesn't compile. Add it."
             error: "service_wiring"
             starter: r#"namespace exercise
 
@@ -74,8 +124,8 @@ test "both parts get done" {
         bloodletter.core.Exercise {
             id: "parallel-lists-1"
             concept: "parallel-lists"
-            title: "Thumbnails"
-            prompt: "Write `thumbnails` with `std.tasks.par_map`: call `shrink` on every picture, many at a time."
+            title: "Shrink pictures in parallel"
+            prompt: "Write `thumbnails`. It calls `shrink` on each width in the list, in parallel, and returns the results. Use `std.tasks.par_map`."
             starter: r#"namespace exercise
 
 /// The width of a picture's thumbnail.
@@ -110,8 +160,8 @@ test "keeps the order" {
         bloodletter.core.Exercise {
             id: "scopes-1"
             concept: "scopes"
-            title: "Wait for the cake"
-            prompt: "`party` starts baking a cake and forgets about it. Wait for the cake with `join_ok` and add its slices to the count."
+            title: "Join a task"
+            prompt: "`party` starts a task that bakes a cake, but never waits for it. Join the task with `std.tasks.Task.join_ok`, and add its result to `snacks`."
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 

@@ -57,7 +57,7 @@
 		tab = 'code';
 	}
 
-	const heading = { passed: 'Passed', refused: "It doesn't compile yet", failed: 'It compiles, but a test fails', sidestepped: 'It works, but not that way', broken: "The check didn't run" };
+	const heading = { passed: 'Passed', refused: "It doesn't compile yet", failed: 'It compiles, but a test fails', sidestepped: "It works, but doesn't use this lesson's topic yet", broken: "The check didn't run" };
 </script>
 
 <div class="bench">
@@ -93,7 +93,7 @@
 			{#if verdict && verdict.state !== 'passed'}<button class="button" onclick={() => tutor.ask('Help me read this error')}>Ask the tutor</button>{/if}
 			<button class="button" onclick={startOver} disabled={code === exercise.starter}>Start over</button>
 			{#if asking}
-				<span>Seeing it counts as needing help.</span>
+				<span>If you look, this exercise counts as solved with help.</span>
 				<button class="button" onclick={giveUp}>Show it</button>
 				<button class="button" onclick={() => (asking = false)}>Keep trying</button>
 			{:else if !solution}

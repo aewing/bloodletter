@@ -5,24 +5,78 @@ pub fn services() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "needs"
-            name: "Asking for what you use"
-            idea: "Code can't reach files, the clock or the network in secret. `fn greet() -> str needs { Clock }` says it uses the service `Clock`, and whoever calls `greet` must need it too or provide it. The signature tells you everything a function can touch."
+            name: "Using services"
+            idea: r#"Files, the clock and the network are services in Blood. A function that uses one lists it after the return type: `needs { Clock }`.
+
+Every function that calls it must list the service too, or provide it. You can therefore see from a signature whether a function uses files, the clock or the network."#
+            example: r#"service Clock { fn hour() -> u64 }
+
+fn is_open() -> bool needs { Clock } {
+    Clock.hour() >= 9
+}
+
+fn sign() -> str needs { Clock } {
+    if is_open() { "Open" } else { "Closed" }
+}
+
+layer Morning: Clock {
+    fn hour() -> u64 { 10 }
+}
+
+test "open in the morning" {
+    provide { Morning } {
+        assert sign() == "Open"
+    }
+}
+"#
             topic: "effects"
             needs: ["functions", "failing"]
             errors: ["service_wiring"]
         },
         bloodletter.core.Concept {
             id: "layers"
-            name: "Putting something behind a service"
-            idea: "A `service` lists what can be asked, and a `layer` answers. `layer Noon: Clock { fn hour() -> u64 { 12 } }` is a clock that always says noon. A layer can hold values too: `layer At(h: u64): Clock`."
+            name: "Implementing a service with a layer"
+            idea: r#"A `service` lists functions without saying how they work. A `layer` implements them. One service can have several layers, for example a real clock and a fixed one for tests.
+
+A layer can take parameters. `layer At(h: u64): Clock` below is a clock that always returns the hour you give it."#
+            example: r#"service Clock { fn hour() -> u64 }
+
+layer At(h: u64): Clock {
+    fn hour() -> u64 { h }
+}
+
+test "a clock with a fixed hour" {
+    provide { At(15) } {
+        assert Clock.hour() == 15
+    }
+}
+"#
             topic: "effects"
             needs: ["needs"]
             errors: ["layer_service_mismatch"]
         },
         bloodletter.core.Concept {
             id: "providing"
-            name: "Choosing who answers"
-            idea: "`provide { Noon } { .. }` picks the layer for the code inside. Real programs do it once, in `main`. Tests put a fake there, so code that uses a clock or a disk can be tested without either."
+            name: "Providing a layer"
+            idea: r#"`provide { Layer } { .. }` chooses the layer that the code inside the block uses. Functions called from the block use it as well.
+
+A program usually provides the real layers once, in `main`. A test provides a fake one, so it can check code that uses files or the network without touching either."#
+            example: r#"service Mail { fn send(to: str) -> str }
+
+layer FakeMail: Mail {
+    fn send(to: str) -> str { "fake to $to" }
+}
+
+fn invite(name: str) -> str needs { Mail } {
+    Mail.send(name)
+}
+
+test "sends no real mail" {
+    provide { FakeMail } {
+        assert invite("Bo") == "fake to Bo"
+    }
+}
+"#
             topic: "effects"
             needs: ["layers"]
             errors: ["service_wiring", "missing_provider"]
@@ -36,8 +90,8 @@ pub fn services_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "needs-1"
             concept: "needs"
-            title: "Good morning"
-            prompt: "`greeting` asks the clock for the hour, but doesn't say that it needs one. Add it to the signature."
+            title: "Declare a service"
+            prompt: "`greeting` uses the service `Clock`, but its signature doesn't list it. Add it after the return type."
             error: "service_wiring"
             starter: r#"namespace exercise
 
@@ -70,8 +124,8 @@ test "the greeting follows the clock" {
         bloodletter.core.Exercise {
             id: "layers-1"
             concept: "layers"
-            title: "A loaded die"
-            prompt: "`Dice` is a service, so a game can roll without knowing how. Write the layer `Loaded(n)`: a die that always shows `n`."
+            title: "A fixed die"
+            prompt: "`Loaded(n)` is a layer for the service `Dice`. Its `roll` should always return `n`, but it returns 1. Fix it."
             starter: r#"namespace exercise
 
 pub service Dice { fn roll() -> u64 }
@@ -107,8 +161,8 @@ test "always rolls the same" {
         bloodletter.core.Exercise {
             id: "providing-1"
             concept: "providing"
-            title: "Dry run"
-            prompt: "`preview` should say what `order` would do without sending anything. Run `order(item)` inside a `provide` block with the layer `Pretend`."
+            title: "Preview an order"
+            prompt: "`preview` should show what `order` would do, without sending anything. Call `order(item)` in a `provide` block that uses the layer `Pretend`."
             error: "service_wiring"
             starter: r#"namespace exercise
 

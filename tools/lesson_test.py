@@ -127,7 +127,7 @@ def main():
 
         c = Client(program, home)
         failed, text = c.call("list_concepts", subject="ownership")
-        check("remembers after a restart", "Parameters borrow. Solved alone" in text, text)
+        check("remembers after a restart", "Borrowed parameters. Solved alone" in text, text)
         failed, text = c.call("mark_hinted", exercise="mutate-1")
         check("notes a hint", not failed and "with help" in text, text)
         failed, text = c.call("mark_hinted", exercise="soup-1")

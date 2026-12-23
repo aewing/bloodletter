@@ -3,7 +3,7 @@ namespace bloodletter.core
 priv const BLOOD: str = "0.0.19"
 
 priv fn concept(id: str, needs: Vec<str>) -> Concept {
-    Concept { id: id.clone(), name: "", idea: "", topic: "ownership", needs: needs.clone(), errors: [] }
+    Concept { id: id.clone(), name: "", idea: "", example: "", topic: "ownership", needs: needs.clone(), errors: [] }
 }
 
 /// `next_step` in words, such as `Reason.Learn borrow`.

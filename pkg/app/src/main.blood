@@ -2,7 +2,7 @@ namespace bloodletter.app
 
 priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over standard input and output
                                  (--beside when the interface is open next to it)
-       bloodletter verify [ID].. check the built-in exercises with the compiler,
+       bloodletter verify [ID].. check the built-in lessons and exercises with the compiler,
                                  or only those of a subject, concept or exercise
        bloodletter --version
 "
@@ -57,12 +57,22 @@ priv fn serve(beside: bool) needs { Compiler, std.sys.Clock, std.sys.Env, std.sy
     }
 }
 
-/// Checks the built-in exercises that `wanted` names, or all of them, and prints what is wrong. A name
-/// is the id of a subject, a concept or an exercise.
+/// Checks the lessons' examples and the built-in exercises that `wanted` names, or all of them, and
+/// prints what is wrong. A name is the id of a subject, a concept or an exercise.
 priv fn verify(wanted: Vec<str>) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
     let used: Vec<str> = []
     let bad: u64 = 0
     for s in bloodletter.lessons.subjects() {
+        for c in s.concepts {
+            let named = false
+            for id in wanted {
+                if id == s.id || id == c.id {
+                    named = true
+                    used.push(id.clone())
+                }
+            }
+            if named || wanted.is_empty() { if !show(c.id, problems_of_example(c)?)? { bad += 1 } }
+        }
         for e in s.exercises {
             let named = false
             for id in wanted {
@@ -72,17 +82,21 @@ priv fn verify(wanted: Vec<str>) -> u8 needs { Compiler, std.sys.Stdio } fails {
                 }
             }
             if !named && !wanted.is_empty() { continue }
-            let problems = problems_of(e)?
-            if problems.is_empty() {
-                std.sys.Stdio.write_out("ok   ${e.id}\n")?
-            } else {
-                bad += 1
-                std.sys.Stdio.write_out("FAIL ${e.id}\n${std.text.join(problems, "\n")}\n")?
-            }
+            if !show(e.id, problems_of(e)?)? { bad += 1 }
         }
     }
     for id in wanted {
         if !used.contains(id) { fail Trouble { message: "No built-in subject, concept or exercise is called `$id`." } }
     }
     if bad == 0 { 0 } else { 1 }
+}
+
+/// Prints the result for `id`, and says whether it is fine.
+priv fn show(id: str, problems: Vec<str>) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if problems.is_empty() {
+        std.sys.Stdio.write_out("ok   $id\n")?
+        return true
+    }
+    std.sys.Stdio.write_out("FAIL $id\n${std.text.join(problems, "\n")}\n")?
+    false
 }

@@ -5,80 +5,202 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "borrow"
-            name: "Parameters borrow"
-            idea: "A plain parameter such as `name: str` lets a function read a value that the caller still owns. The function can't keep it or give it away."
+            name: "Borrowed parameters"
+            idea: r#"Every value in Blood has one owner. When you pass a value to a function with a plain parameter such as `name: str`, the function borrows it: it can read the value, but the caller still owns it.
+
+A function can't move a borrowed value somewhere else, for example into a list. To store it, the function has to make a copy with `.clone()`."#
+            example: r#"fn greet(name: str) -> str { "Hi $name" }
+
+test "the caller keeps the value" {
+    let name = "Ada"
+    assert greet(name) == "Hi Ada"
+    assert name == "Ada"
+}
+"#
             topic: "ownership"
             needs: ["functions", "structs"]
             errors: ["moved_read_param"]
         },
         bloodletter.core.Concept {
             id: "mutate"
-            name: "Changing a value through mut"
-            idea: "A `mut` parameter lets a function change the caller's value. A plain call says so too, as in `Score.add_point(mut score)`. The method form, `score.add_point()`, leaves the word out."
+            name: "Mutable parameters"
+            idea: r#"A function can change the caller's value only if the parameter is marked `mut`. A normal call has to say `mut` as well, so you can see at the call that the value may change.
+
+A method call with a dot, such as `score.add_point()`, doesn't need `mut`."#
+            example: r#"fn add_tax(mut price: u64) { price += 2 }
+
+test "changes the caller's variable" {
+    let price: u64 = 10
+    add_tax(mut price)
+    assert price == 12
+}
+"#
             topic: "ownership"
             needs: ["borrow"]
             errors: ["cannot_mutate_immutable_borrow", "invalid_inout_argument"]
         },
         bloodletter.core.Concept {
             id: "move"
-            name: "Giving a value away with move"
-            idea: "A `move` parameter takes ownership. After `post(move letter)` the caller no longer has `letter`, so it must take what it needs first."
+            name: "Moving ownership"
+            idea: r#"A parameter marked `move` takes ownership of the value. After the call, the caller can't use the value any more, and the compiler reports `use_after_move` if it tries.
+
+If you still need something from the value, such as one of its fields, read it before you move the value."#
+            example: r#"struct Letter { to: str }
+
+fn post(
+    mut box: Vec<Letter>, move letter: Letter,
+) {
+    box.push(move letter)
+}
+
+test "the letter is now in the box" {
+    let box: Vec<Letter> = []
+    let letter = Letter { to: "Bo" }
+    post(mut box, move letter)
+    assert box[0].to == "Bo"
+}
+"#
             topic: "ownership"
             needs: ["borrow"]
             errors: ["use_after_move"]
         },
         bloodletter.core.Concept {
             id: "clone"
-            name: "Copying on purpose"
-            idea: "Handing a list or a text to a function, or storing it, never makes a copy for you. `.clone()` does: it gives you a second value to change, and the first stays as it was."
+            name: "Copying with clone"
+            idea: r#"Blood never copies a list or a text automatically, because copying a large one takes time and memory. When you need a second, independent value, call `.clone()`.
+
+You can change the copy without changing the original."#
+            example: r#"test "changes only the copy" {
+    let names: Vec<str> = ["Ada", "Bo"]
+    let copy = names.clone()
+    copy.push("Cam")
+    assert copy.len() == 3
+    assert names.len() == 2
+}
+"#
             topic: "ownership"
             needs: ["borrow", "mutate"]
             errors: ["cannot_mutate_immutable_borrow", "moved_read_param"]
         },
         bloodletter.core.Concept {
             id: "views"
-            name: "Looking without owning"
-            idea: "`let first = names[0]` is a view: it looks into `names` without copying. While a view is still going to be used, nothing may change what it looks at."
+            name: "Views"
+            idea: r#"A view lets you read a value where it is, without copying it. `let first = names[0]` is a view of the first item in `names`.
+
+You can't change `names` while you still need the view, because the change could move or remove the item. The compiler reports `live_view`. Finish using the view first, or copy what you need from it."#
+            example: r#"test "uses the view before the change" {
+    let names: Vec<str> = ["Ada", "Bo"]
+    let first = names[0]
+    assert first == "Ada"
+    names.push("Cam")
+    assert names.len() == 3
+}
+"#
             topic: "ownership"
             needs: ["mutate", "move"]
             errors: ["live_view"]
         },
         bloodletter.core.Concept {
             id: "returning-views"
-            name: "Returning what outlives the call"
-            idea: "A function can return a view of something the caller already owns. A value made inside the function is gone when the function ends, so it has to be returned as an owner."
+            name: "Returning views and owned values"
+            idea: r#"A function can return a view of something that it borrowed from the caller, because that value still exists after the function returns.
+
+It can't return a view of a value that it created itself. That value is freed when the function returns, so the function must return the value, not a view of it."#
+            example: r#"fn first_name(names: Vec<str>) -> view str {
+    names[0]
+}
+
+fn shout(word: str) -> str { "${word}!" }
+
+test "a view and a new value" {
+    let names: Vec<str> = ["Ada", "Bo"]
+    assert first_name(names) == "Ada"
+    assert shout("hey") == "hey!"
+}
+"#
             topic: "ownership"
             needs: ["views"]
             errors: ["view_escapes", "region_escape_return"]
         },
         bloodletter.core.Concept {
             id: "elements"
-            name: "Taking values out of a list"
-            idea: "You can't move a value out of `jobs[0]`, because that would leave a hole in the list. Use an operation that closes the gap, such as `remove`, or one that puts something in its place."
+            name: "Removing items from a list"
+            idea: r#"You can read `jobs[0]`, but you can't move the item out of the list that way, because the list would be left with an empty position.
+
+Use a method that keeps the list complete. `jobs.remove(i)` removes the item at position `i` and shifts the later items down. `jobs.pop()` removes the last one. Both fail if there is no such item, so give a value to use instead: `jobs.pop() ?? "none"`. The subject "Handling failures" explains this in full."#
+            example: r#"test "takes the last item" {
+    let jobs: Vec<str> = ["wash", "dry"]
+    let last = jobs.pop() ?? "none"
+    assert last == "dry"
+    assert jobs.len() == 1
+}
+"#
             topic: "ownership"
             needs: ["move"]
             errors: ["move_from_index"]
         },
         bloodletter.core.Concept {
             id: "fields"
-            name: "Moving out of a borrowed struct"
-            idea: "A function may take a field out of a `mut` parameter only if it puts something back, because the caller still owns the whole struct. `std.mem.take` leaves an empty value behind."
+            name: "Moving a field out of a struct"
+            idea: r#"A `mut` parameter still belongs to the caller, so the struct must be complete when the function returns. If you move a field out, you have to put another value in its place.
+
+`std.mem.take(mut s.field)` does both: it returns the field's value and leaves an empty one, such as an empty list or text."#
+            example: r#"struct Form { note: str }
+
+fn take_note(mut form: Form) -> str {
+    std.mem.take(mut form.note)
+}
+
+test "leaves an empty note" {
+    let form = Form { note: "call Bo" }
+    assert take_note(mut form) == "call Bo"
+    assert form.note == ""
+}
+"#
             topic: "ownership"
             needs: ["mutate", "move"]
             errors: ["mut_place_empty"]
         },
         bloodletter.core.Concept {
             id: "one-writer"
-            name: "One writer at a time"
-            idea: "A value has either one writer or any number of readers. A loop over a list is reading it, so the loop's body can't add to the same list."
+            name: "Reading and writing at the same time"
+            idea: r#"While one part of the code reads a value, no other part may change it. This rule also applies to loops: `for word in words` reads `words` until the loop ends, so the body can't add to `words`.
+
+To get around this, do the work in two steps. First collect the changes in a new list, and then apply them after the loop."#
+            example: r#"fn add_doubles(mut numbers: Vec<u64>) {
+    let extra: Vec<u64> = []
+    for n in numbers { extra.push(n * 2) }
+    for n in extra { numbers.push(n) }
+}
+
+test "reads first, then writes" {
+    let numbers: Vec<u64> = [1, 5]
+    add_doubles(mut numbers)
+    assert numbers == [1, 5, 2, 10]
+}
+"#
             topic: "ownership"
             needs: ["views"]
             errors: ["aliased_loop_source", "aliased_call_arguments", "call_aliases"]
         },
         bloodletter.core.Concept {
             id: "linear"
-            name: "Values you must use up"
-            idea: "A `linear` value, such as an open file, has to be consumed exactly once. The compiler refuses code that forgets one, so nothing is left open."
+            name: "Linear values"
+            idea: r#"A value of a `linear` type must be used up exactly once, by moving it into a function that finishes with it. Open files and running tasks work this way.
+
+If a function can end without using up the value, the code doesn't compile. That way you can't forget to close a file or wait for a task."#
+            example: r#"linear struct Key { room: u64 }
+
+fn give_back(move key: Key) -> u64 {
+    let Key { room } = move key
+    room
+}
+
+test "every key is given back" {
+    let key = Key { room: 12 }
+    assert give_back(move key) == 12
+}
+"#
             topic: "ownership"
             needs: ["move"]
             errors: ["linear_not_consumed"]

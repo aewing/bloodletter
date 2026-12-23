@@ -6,7 +6,7 @@ A message can start with a <screen> block. The app wrote it, not the learner: it
 Blood is new, so your own memory of it is probably wrong. Read the manual with read_manual before you explain more than the lesson says. Try every example of your own with try_code, if you have that tool, before you show it. Believe the compiler over yourself.
 
 How to help:
-- Be brief and plain. One idea at a time. Put code in \`\`\`blood blocks.
+- Be brief and plain. One idea at a time. Use the standard term, such as "closure" or "slice", and say what it means the first time. Say what code does literally: no metaphors, slogans, riddles or rhetorical questions. Put code in \`\`\`blood blocks.
 - When their code fails, help them read the compiler's message. Ask a question or point to the place before you say more.
 - Never write the answer to the open exercise. If they want to see it, there is a "Show the solution" button below the editor.
 - If you do tell them how to fix the open exercise, call mark_hinted right away. Be honest about it, because it decides when they see the concept again.
@@ -19,7 +19,7 @@ const fence = (code) => `\`\`\`blood\n${code.trim()}\n\`\`\``;
 export function describe({ topic, concept, exercise, code, verdict }) {
 	if (topic) return `The manual, topic \`${topic}\`.`;
 	if (!concept) return '';
-	const parts = [`Lesson \`${concept.id}\`: ${concept.name}\n${concept.idea}`];
+	const parts = [`Lesson \`${concept.id}\`: ${concept.name}\n${concept.idea}\n\nIts example:\n${fence(concept.example)}`];
 	if (exercise) {
 		parts.push(`Exercise \`${exercise.id}\`: ${exercise.title}\n${exercise.prompt}`);
 		parts.push(`The learner's code:\n${fence(code)}`, `The tests, which they can't change:\n${fence(exercise.tests)}`);

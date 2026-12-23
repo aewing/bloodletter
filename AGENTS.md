@@ -46,9 +46,20 @@ Blood is new, so don't write it from memory.
 - Comments say what the code can't. Four-space indentation.
 - Fail with an error that names the problem. Never guess quietly.
 - `bloodletter mcp` writes only protocol messages to standard output.
-- After changing an exercise, run `verify` on it. The unit tests can't run the compiler.
+- After changing a lesson or an exercise, run `verify` on it. The unit tests can't run the compiler.
 - Nobody who uses Bloodletter should ever need a terminal. If something can only be done in one, it isn't finished.
 - The website and the desktop app show the same interface. `web/src/lib/desk.js` says which of the two it is.
+
+## Lessons
+
+Write for someone who is new to programming, in a way that doesn't slow down someone who isn't.
+
+- Name a lesson after the standard term, such as "Closures" or "Integer overflow", so that people can look it up.
+- Say what the thing is first, then its rules, then its limits. Explain each term where it first appears.
+- Say literally what the code does. No metaphors, slogans, riddles, rhetorical questions or clever closing lines. Code doesn't promise, forget or keep secrets.
+- Use the same word for the same thing: a function returns a value, a call fails, the compiler rejects code.
+- Give each lesson one short example. It must not contain the answer to its exercises. `verify` runs it, but not the text, so check what the text claims with `blood show`.
+- An exercise says what the function should do, with a sample result if it helps, then what is wrong now, then what to use.
 
 ## Changes
 

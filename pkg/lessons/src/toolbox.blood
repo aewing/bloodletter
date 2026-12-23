@@ -5,64 +5,147 @@ pub fn toolbox() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "parsing"
-            name: "Numbers out of text"
-            idea: "`std.num.parse_u64(text)?` turns text into a number. It can fail in two ways: `std.Malformed` when the text isn't a number, and `std.Overflow` when the number is too big. It accepts no spaces, so `text.trim()` first. There is one for each type, such as `parse_i64` and `parse_f64`."
+            name: "Converting text to numbers"
+            idea: r#"`std.num.parse_u64(text)` converts a text to a number. It can fail in two ways: `std.Malformed` if the text isn't a number, and `std.Overflow` if the number doesn't fit in the type. The other number types have their own functions, such as `parse_i64` and `parse_f64`.
+
+Spaces aren't allowed, so call `text.trim()` first if there may be some."#
+            example: r#"fn age(typed: str) -> u64
+fails { std.Malformed, std.Overflow } {
+    std.num.parse_u64(typed.trim())?
+}
+
+test "ignores spaces" {
+    assert age(" 42 ")? == 42
+}
+"#
             topic: "std"
             needs: ["splitting", "fallbacks"]
             errors: ["unhandled_failure"]
         },
         bloodletter.core.Concept {
             id: "sets"
-            name: "Have I seen this before?"
-            idea: "A `Set` holds each value once. `seen.insert(x)` gives `true` if `x` is new and `false` if it was there already, so one call both asks and remembers. `seen.contains(x)` only asks."
+            name: "Sets"
+            idea: r#"A `Set` stores values without duplicates. `seen.insert(x)` adds `x` and returns `true` if it wasn't in the set yet, or `false` if it was. `seen.contains(x)` checks for a value without adding it."#
+            example: r#"test "adds each name once" {
+    let guests: Set<str> = Set.new()
+    assert guests.insert("Ada")
+    assert !guests.insert("Ada")
+    assert guests.contains("Ada")
+}
+"#
             topic: "std"
             needs: ["maps"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "files"
-            name: "Keep files at the edge"
-            idea: "`std.sys.Fs.read_text(path)?` reads a file and `std.sys.write_text(path, text)?` replaces it. Put them in one layer, behind a small service of your own such as `Notes`. Everything else asks for `Notes`, so you can test it with a layer that holds plain text instead of a disk."
+            name: "Reading and writing files"
+            idea: r#"`std.sys.Fs.read_text(path)?` reads a file as text. `std.sys.write_text(path, text)?` creates a file, or replaces its contents.
+
+Tests are easier to write if most of your code doesn't use files directly. Define a small service of your own, such as `Notes`, and use files only in the layer that implements it. A test can then provide a layer that returns fixed text.
+
+The exercises here can't use real files, so they work with a service like this one."#
+            example: r#"service Notes { fn read(name: str) -> str }
+
+fn title(note: str) -> str needs { Notes } {
+    "Note: ${Notes.read(note)}"
+}
+
+layer Fixed: Notes {
+    fn read(_name: str) -> str { "Milk" }
+}
+
+test "needs no real file" {
+    provide { Fixed } {
+        assert title("a.txt") == "Note: Milk"
+    }
+}
+"#
             topic: "effects"
             needs: ["providing", "fallbacks"]
             errors: ["unhandled_failure"]
         },
         bloodletter.core.Concept {
             id: "paths"
-            name: "Paths can climb out"
-            idea: "A path is text with rules. `std.path.file_name(path)?` gives its last part, and `std.path.normalize(path)` works out every `..`. That matters when a name comes from someone else: `photos/../notes` starts with `photos`, but leads out of it. In a real program, `std.path.join` puts paths together."
+            name: "File paths"
+            idea: r#"`std.path.file_name(path)` returns the last part of a path. It fails if there is none. `std.path.join` combines two paths.
+
+In a path, `..` means the folder above. `std.path.normalize(path)` works out every `..`, so you can see where a path really leads. Do this before you use a path that someone else chose: `photos/../notes` starts with `photos`, but it leads to `notes`."#
+            example: r#"test "works out where a path leads" {
+    let path = "photos/../notes"
+    assert std.path.normalize(path) == "notes"
+}
+"#
             topic: "std"
             needs: ["text", "fallbacks"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "durations"
-            name: "Time comes with a unit"
-            idea: "Is 500 a lot? It depends on the unit, so Blood has a type for it: `std.time.millis(500)` and `std.time.seconds(2)` both make a `std.time.Duration`. You can compare durations with each other, but not with a plain number."
+            name: "Durations"
+            idea: r#"A length of time has its own type, `std.time.Duration`. You create one with a function that names the unit, such as `std.time.millis(500)` or `std.time.seconds(2)`.
+
+You can compare two durations, whatever units you used. You can't compare a duration with a plain number, because a number has no unit."#
+            example: r#"test "compares different units" {
+    let short = std.time.millis(500)
+    let long = std.time.seconds(2)
+    assert short < long
+}
+"#
             topic: "std"
             needs: ["structs"]
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
             id: "dates"
-            name: "Let the calendar do the counting"
-            idea: "`std.time.parse_date(\"2028-02-27\")?` reads a date, and `std.time.add_days(date, 3)` knows about short months and leap years. `std.time.format_date` turns it back into text, and `std.time.weekday` tells you the day of the week."
+            name: "Dates"
+            idea: r#"`std.time.parse_date("2028-02-27")?` converts a text to a date, and `std.time.format_date(date)` converts it back. `std.time.weekday(date)` returns the day of the week.
+
+`std.time.add_days(date, 3)` returns the date three days later. It takes the length of each month and leap years into account."#
+            example: r#"test "2028 is a leap year" {
+    let day = std.time.parse_date("2028-02-28")?
+    let next = std.time.add_days(day, 1)
+    let text = std.time.format_date(next)
+    assert text == "2028-02-29"
+}
+"#
             topic: "std"
             needs: ["passing-on", "match"]
             errors: ["unhandled_failure"]
         },
         bloodletter.core.Concept {
             id: "json"
-            name: "JSON from a struct"
-            idea: "Put `@derive(std.Json)` on a struct, and `std.json.encode(song)` writes it as JSON while `std.json.decode<Song>(text)?` reads it back. Reading fails if a field is missing, unless its type is an `Option`. Fields you don't know are skipped."
+            name: "Converting structs to and from JSON"
+            idea: r#"Put `@derive(std.Json)` above a struct to convert it to and from JSON. `std.json.encode(value)` returns the JSON as text. `std.json.decode<Song>(text)?` creates a `Song` from it.
+
+Decoding fails if a field is missing, unless the field's type is an `Option`. Extra fields in the JSON are ignored."#
+            example: r#"@derive(std.Json)
+struct Pet { name: str, age: u64 }
+
+test "reads a pet from JSON" {
+    let text = "{\"name\":\"Rex\",\"age\":4}"
+    let pet = std.json.decode<Pet>(text)?
+    assert pet.name == "Rex"
+    assert pet.age == 4
+}
+"#
             topic: "std"
             needs: ["derive", "options", "passing-on"]
             errors: ["trait_impl"]
         },
         bloodletter.core.Concept {
             id: "json-parts"
-            name: "One thing out of a big JSON"
-            idea: "Sometimes you want one value and don't care about the rest. `std.json.Cursor.new(bytes)` points at the start, `.field(\"user\")?` and `.index(0)?` step inside, and `.as_str()?` or `.as_u64()?` takes the value. `.u64_or(\"port\", 80)?` has an answer ready if the field is missing."
+            name: "Reading part of a JSON document"
+            idea: r#"If you need only a few values, you can read them with a cursor instead of defining a struct for the whole document. `std.json.Cursor.new(bytes)` starts at the outermost value. `.field("user")?` moves to a field, and `.index(0)?` moves to an item of an array. `.as_str()?` and `.as_u64()?` return the value there.
+
+`.u64_or("port", 80)?` reads a number field and returns 80 if the field is missing."#
+            example: r#"test "reads one value" {
+    let json = b"{\"user\":{\"ages\":[36, 4]}}"
+    let start = std.json.Cursor.new(json)
+    let ages = start.field("user")?.field("ages")?
+    assert ages.index(0)?.as_u64()? == 36
+}
+"#
             topic: "std"
             needs: ["json", "bytes-and-text"]
             errors: []
@@ -76,8 +159,8 @@ pub fn toolbox_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "parsing-1"
             concept: "parsing"
-            title: "Two ways to fail"
-            prompt: "`double` admits that the text may not be a number, but forgets that the number may be too big. Say so in the signature."
+            title: "List both failures"
+            prompt: "`double` converts a text to a number and doubles it. `parse_u64` can fail in two ways, but the signature lists only one. Add the other."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -107,8 +190,8 @@ test "doubles a number and refuses anything else" {
         bloodletter.core.Exercise {
             id: "parsing-2"
             concept: "parsing"
-            title: "The shopping bill"
-            prompt: "Each line should hold one price. Add up the prices, and count a line that isn't a number as 0. Some lines have spaces around the price, and those are lost right now."
+            title: "Add up a bill"
+            prompt: "`total` adds up the prices in `bill`, one on each line. A line that isn't a number counts as 0. Prices with spaces around them also count as 0 now, which is wrong. Remove the spaces first."
             starter: r#"namespace exercise
 
 /// The sum of the prices in `bill`, which has one on each line.
@@ -141,8 +224,8 @@ test "a line without a number counts as nothing" {
         bloodletter.core.Exercise {
             id: "sets-1"
             concept: "sets"
-            title: "Said twice"
-            prompt: "Give the first word that has already appeared earlier in the list, or `.None` if no word repeats. Go through the list only once."
+            title: "First repeated word"
+            prompt: "Write `first_repeat`. It returns the first word that is already earlier in the list, or `.None` if no word repeats. For `a, b, c, b, a` that is `b`. Go through the list once, and remember the words in a `Set`."
             starter: r#"namespace exercise
 
 /// The first word in `words` that was there before.
@@ -177,8 +260,8 @@ test "a list without repeats has none" {
         bloodletter.core.Exercise {
             id: "files-1"
             concept: "files"
-            title: "Hello, whoever you are"
-            prompt: "`greeting` reads a name from the notes, but there may be no such note. Greet a `stranger` then."
+            title: "Handle a missing note"
+            prompt: "`greeting` reads a name from a note and returns a greeting. `Notes.read` fails if the note doesn't exist. Use the name `stranger` in that case."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -222,8 +305,8 @@ test "greets by name, or a stranger" {
         bloodletter.core.Exercise {
             id: "paths-1"
             concept: "paths"
-            title: "Into the backup folder"
-            prompt: "`backup_of(\"notes/today.txt\")` should be `backup/today.txt`: the same file name, in the folder `backup`. A path without a file name goes to `backup/unnamed`."
+            title: "Path in the backup folder"
+            prompt: "`backup_of` should return the path of a file's backup: the same file name, in the folder `backup`. For example, `notes/today.txt` becomes `backup/today.txt`. If the path has no file name, return `backup/unnamed`."
             starter: r#"namespace exercise
 
 /// Where the copy of the file at `path` goes.
@@ -250,8 +333,8 @@ test "only the file name counts" {
         bloodletter.core.Exercise {
             id: "paths-2"
             concept: "paths"
-            title: "Stay in the folder"
-            prompt: "Visitors choose `name`, and must only get files from `photos`. Work out where the path really leads, and give `.None` unless it starts with `photos/`."
+            title: "Check that a path stays in a folder"
+            prompt: "Someone chooses `name`, and `photo` returns the path of that file in `photos`. A name such as `../secret.txt` would lead out of the folder. Normalize the path, and return `.None` unless it starts with `photos/`."
             starter: r#"namespace exercise
 
 /// The path of a visitor's photo, if it is in `photos`.
@@ -284,8 +367,8 @@ test "nobody gets out of the folder" {
         bloodletter.core.Exercise {
             id: "durations-1"
             concept: "durations"
-            title: "Half a second"
-            prompt: "An answer is slow if it took longer than 500 milliseconds. Tell the compiler which 500 you mean."
+            title: "Detect a slow answer"
+            prompt: "`is_slow` should return `true` if `took` is longer than 500 milliseconds. It compares a duration with a plain number, which doesn't compile. Replace the number with a duration."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -313,8 +396,8 @@ test "slow means more than half a second" {
         bloodletter.core.Exercise {
             id: "dates-1"
             concept: "dates"
-            title: "Back to the library"
-            prompt: "A book is due 14 days after you borrow it. Take the day as text, such as `2028-02-20`, and give the due date the same way."
+            title: "Due date"
+            prompt: "A library book is due 14 days after you borrow it. `due` takes the day you borrowed it, such as `2028-02-20`, and returns the due date in the same format. Handle the failure of `parse_date` with `?`, and add the 14 days."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -353,7 +436,7 @@ test "refuses a day that doesn't exist" {
             id: "dates-2"
             concept: "dates"
             title: "Is it the weekend?"
-            prompt: "`std.time.weekday(date)` gives a `std.time.Weekday`, an enum with `.Mon` to `.Sun`. Say whether the date is a Saturday or a Sunday."
+            prompt: "Write `is_weekend`. It returns `true` if the date is a Saturday or a Sunday. `std.time.weekday(date)` returns an enum with the variants `.Mon` to `.Sun`."
             starter: r#"namespace exercise
 
 /// Whether `date` is a Saturday or a Sunday.
@@ -384,8 +467,8 @@ test "two days out of seven" {
         bloodletter.core.Exercise {
             id: "json-1"
             concept: "json"
-            title: "Save the song"
-            prompt: "`save` wants to write a song as JSON, but `Song` doesn't know how. Give it that ability with one line."
+            title: "Write a struct as JSON"
+            prompt: "`save` should return a song as JSON, but `Song` can't be converted yet. Add the `@derive` that makes it possible."
             error: "trait_impl"
             starter: r#"namespace exercise
 
@@ -416,8 +499,8 @@ test "writes every field" {
         bloodletter.core.Exercise {
             id: "json-2"
             concept: "json"
-            title: "Not everyone has a nickname"
-            prompt: "`shown_name` fails for people without a nickname, because `nickname` has to be there. Make it optional, and show the name instead when it's missing."
+            title: "Optional JSON field"
+            prompt: "`shown_name` should return the nickname, or the name if the JSON has no nickname. Right now it fails if the nickname is missing. Make the field optional, and use the name as the fallback."
             starter: r#"namespace exercise
 
 @derive(std.Json)
@@ -458,8 +541,8 @@ test "a person needs a name" {
         bloodletter.core.Exercise {
             id: "json-parts-1"
             concept: "json-parts"
-            title: "Only the city"
-            prompt: "A weather service sends a lot of JSON, and you want only the city: the field `name` inside `city`. Step to it with a cursor."
+            title: "Read a nested field"
+            prompt: "`city` should return the name of the city from a weather report. The report has a field `city`, and that has a field `name`. Go through both with the cursor."
             starter: r#"namespace exercise
 
 /// The name of the city in `answer`.
@@ -490,8 +573,8 @@ test "says so when there is no city" {
         bloodletter.core.Exercise {
             id: "json-parts-2"
             concept: "json-parts"
-            title: "Port 8080, unless told otherwise"
-            prompt: "The settings may name a `port`. If they don't, use 8080. Something that isn't a number should still fail."
+            title: "Default port"
+            prompt: "`port` should return the field `port` from the settings, or 8080 if there is no such field. It should still fail if the field isn't a number. Use `u64_or`."
             starter: r#"namespace exercise
 
 /// The port in `settings`, or 8080.

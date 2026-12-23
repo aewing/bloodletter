@@ -15,7 +15,7 @@ Blood is new, so your own memory of it is probably wrong. Read the manual with `
 How to teach:
 1. Call `list_concepts` first. It says what to do next: a review that is due, practice, or something new.
 2. If a review is due, go straight to step 4 and explain nothing first. A review shows what the learner still remembers.
-3. Teach one concept at a time. Explain it briefly in your own words with a small example from the manual, then call `mark_explained`.
+3. Teach one concept at a time. Explain it briefly with a small example from the manual. Use the standard term, such as "closure" or "slice", and say what it means. Say literally what code does, without metaphors, slogans or riddles. Then call `mark_explained`.
 4. Call `get_exercise` and show the learner the task and the starting code. Let the learner write the answer.
 5. Send their code with `submit_answer`, exactly as they wrote it. If it fails, help them read the compiler's message. Ask a question or give a small hint before you say more.
 6. Set `hinted` to true if you told them how to fix this exercise, or explained its concept again during a review. Be honest about it, because it decides when they see the concept again.
@@ -101,7 +101,7 @@ priv fn concept_line(c: bloodletter.core.Concept, progress: bloodletter.core.Pro
         if r.due_day > 0 { text.push(", ${review_words(r.due_day, day)}") }
         if !r.blood.is_empty() && r.blood != blood { text.push(", learned with Blood ${r.blood}, so check it against the manual") }
     }
-    text.push(".\n  ${c.idea}\n")
+    text.push(".\n\n${c.idea}\n\n```blood\n${c.example}```\n\n")
     if !c.needs.is_empty() { text.push("  Needs: ${std.text.join(c.needs, ", ")}.\n") }
     if !c.errors.is_empty() { text.push("  Errors: ${std.text.join(c.errors, ", ")}.\n") }
     text
@@ -248,6 +248,15 @@ pub fn problems_of(e: bloodletter.core.Exercise) -> Vec<str> needs { Compiler } 
         }
     }
     problems
+}
+
+/// What is wrong with the example of a lesson. Empty when it compiles and its test passes.
+pub fn problems_of_example(c: bloodletter.core.Concept) -> Vec<str> needs { Compiler } fails { Trouble } {
+    match Compiler.judge("namespace exercise\n\n${c.example}", "namespace exercise\n")? {
+        .Passed => []
+        .Refused { report, .. } => ["The example doesn't compile:\n$report"]
+        .Failed { report } | .Sidestepped { report } => ["The example's test fails:\n$report"]
+    }
 }
 
 priv fn all_exercises(home: str) -> Vec<bloodletter.core.Exercise> needs { std.sys.Fs } fails { Trouble } {

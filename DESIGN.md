@@ -49,7 +49,7 @@ The MCP server speaks two forms of the protocol. Since `2026-07-28` there is no 
 
 ## Concepts, exercises and packs
 
-A **concept** is one idea to learn. It has a name, the concepts it needs first, the manual pages that explain it, and the compiler errors that point to it. Blood names each of its errors, such as `use_after_move`, so a learner's real mistakes lead to the right concept.
+A **concept** is one idea to learn. It has a name, an explanation, an example that the compiler runs, the concepts it needs first, the manual pages that explain it, and the compiler errors that point to it. Blood names each of its errors, such as `use_after_move`, so a learner's real mistakes lead to the right concept.
 
 An **exercise** belongs to one concept and has a prompt, starting code, a solution and tests. The starting code must fail: either with one named compiler error, or by compiling and failing the tests. Exercises that pass the checks are saved and used again in later lessons.
 

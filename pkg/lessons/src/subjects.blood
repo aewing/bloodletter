@@ -14,78 +14,78 @@ pub fn subjects() -> Vec<Subject> {
     [
         Subject {
             id: "basics"
-            name: "First steps"
-            about: "Functions, numbers, choices, loops and text."
+            name: "Basics"
+            about: "Functions, numbers, conditions, loops and text."
             concepts: basics()
             exercises: basics_exercises()
         },
         Subject {
             id: "data"
-            name: "Shaping data"
-            about: "Structs, enums, matching, and values that may be missing."
+            name: "Structs and enums"
+            about: "Your own types, matching and optional values."
             concepts: data()
             exercises: data_exercises()
         },
         Subject {
             id: "ownership"
             name: "Ownership"
-            about: "Who may read, change and keep a value."
+            about: "How values are borrowed, changed, moved and copied."
             concepts: ownership()
             exercises: ownership_exercises()
         },
         Subject {
             id: "collections"
             name: "Lists, maps and text"
-            about: "Keeping many things, finding them again and putting them in order."
+            about: "Storing, finding, sorting and transforming data."
             concepts: collections()
             exercises: collections_exercises()
         },
         Subject {
             id: "failures"
-            name: "When things go wrong"
-            about: "Saying what can fail, passing it on and dealing with it."
+            name: "Handling failures"
+            about: "Declaring failures, passing them on and handling them."
             concepts: failures()
             exercises: failures_exercises()
         },
         Subject {
             id: "services"
-            name: "The outside world"
-            about: "How code asks for a clock, a disk or a network, and how a test swaps them."
+            name: "Services"
+            about: "Using files, the clock and the network, and replacing them in tests."
             concepts: services()
             exercises: services_exercises()
         },
         Subject {
             id: "generics"
-            name: "Code for many types"
-            about: "Generic functions, and promises that types can make."
+            name: "Generics and traits"
+            about: "Functions that work with many types."
             concepts: generics()
             exercises: generics_exercises()
         },
         Subject {
             id: "checking"
-            name: "Checking your work"
-            about: "Tests, rules for callers and limits on memory."
+            name: "Tests and contracts"
+            about: "Tests, preconditions and memory limits."
             concepts: checking()
             exercises: checking_exercises()
         },
         Subject {
             id: "concurrency"
-            name: "Many things at once"
-            about: "Tasks that run side by side and can't get lost."
+            name: "Concurrency"
+            about: "Running tasks at the same time."
             concepts: concurrency()
             exercises: concurrency_exercises()
         },
         Subject {
             id: "bytes"
-            name: "Bytes"
-            about: "Slices, and reading data that others made."
+            name: "Bytes and slices"
+            about: "Working with binary data."
             concepts: bytes()
             exercises: bytes_exercises()
         },
         Subject {
             id: "toolbox"
-            name: "Blood's toolbox"
-            about: "Numbers, files, dates and JSON with the standard library."
+            name: "Standard library"
+            about: "Parsing, sets, files, paths, dates and JSON."
             concepts: toolbox()
             exercises: toolbox_exercises()
         },

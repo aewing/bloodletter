@@ -5,56 +5,157 @@ pub fn data() -> Vec<bloodletter.core.Concept> {
     [
         bloodletter.core.Concept {
             id: "structs"
-            name: "Grouping values in a struct"
-            idea: "`struct Line { sku: str, qty: u64 = 1 }` keeps values together under names. You build one with `Line { sku: \"tea\" }`, and fields with a default may be left out. `Line { qty: 6, ..old }` takes the rest from another one."
+            name: "Structs"
+            idea: r#"A struct groups related values under one name. Each value is a field with a name and a type. A field can have a default value, and then you may leave it out when you create the struct.
+
+`Line { qty: 6, ..old }` creates a new struct with `qty` set to 6 and the other fields taken from `old`."#
+            example: r#"struct Line { sku: str, qty: u64 = 1 }
+
+test "a line of an order" {
+    let line = Line { sku: "tea" }
+    assert line.sku == "tea"
+    assert line.qty == 1
+}
+"#
             topic: "language"
             needs: ["functions"]
             errors: ["missing_struct_field"]
         },
         bloodletter.core.Concept {
             id: "methods"
-            name: "Functions that belong to a type"
-            idea: "`fn Line.total(l: Line) -> u64` belongs to `Line`, and since it takes a `Line` first you can call it as `line.total()`. A function that makes one is usually called `Line.new`."
+            name: "Methods"
+            idea: r#"A method is a function that belongs to a type. Its name starts with the type, as in `Line.total`. If its first parameter has that type, you can call it with a dot after the value: `line.total()`.
+
+A function that creates a value of the type is usually named `new`, and is called as `Line.new(..)`."#
+            example: r#"struct Line { price: u64, qty: u64 }
+
+fn Line.new(price: u64) -> Line {
+    Line { price, qty: 1 }
+}
+
+fn Line.total(l: Line) -> u64 {
+    l.price * l.qty
+}
+
+test "a method call" {
+    let line = Line.new(4)
+    assert line.total() == 4
+}
+"#
             topic: "language"
             needs: ["structs"]
             errors: ["dot_call"]
         },
         bloodletter.core.Concept {
             id: "enums"
-            name: "One of several shapes"
-            idea: "An enum value is exactly one of its variants, and each variant can carry its own data: `enum Parcel { Waiting, Sent { day: u64 } }`. Where the type is known, `.Waiting` is enough."
+            name: "Enums"
+            idea: r#"An enum is a type with a fixed set of possible values, called variants. A value is always exactly one of them. A variant can also hold data: `Sent` below has a day.
+
+Where Blood already knows the type, you can leave out the enum's name and write `.Waiting`. `x is .Waiting` checks which variant `x` is."#
+            example: r#"enum Parcel { Waiting, Sent { day: u64 } }
+
+fn is_waiting(p: Parcel) -> bool {
+    p is .Waiting
+}
+
+test "checks the variant" {
+    assert is_waiting(.Waiting)
+    assert !is_waiting(.Sent { day: 3 })
+}
+"#
             topic: "language"
             needs: ["structs"]
             errors: []
         },
         bloodletter.core.Concept {
             id: "match"
-            name: "Handling every case with match"
-            idea: "`match` looks at which variant a value is and takes out its data. The compiler refuses a `match` that forgets a case, so adding a variant later shows you every place to update."
+            name: "Matching on enums"
+            idea: r#"`match` compares a value with a list of patterns and runs the branch for the first one that fits. A pattern can also read a variant's data, as `.Circle(r)` does below. Like `if`, `match` has a value.
+
+A `match` must cover every variant, or the code doesn't compile. If you add a variant later, the compiler lists each `match` that you need to update."#
+            example: r#"enum Shape { Circle(u64), Square(u64), Empty }
+
+fn width(s: Shape) -> u64 {
+    match s {
+        .Circle(r) => r * 2
+        .Square(side) => side
+        .Empty => 0
+    }
+}
+
+test "the width of each shape" {
+    assert width(.Circle(5)) == 10
+    assert width(.Empty) == 0
+}
+"#
             topic: "language"
             needs: ["enums", "choices"]
             errors: ["non_exhaustive_match"]
         },
         bloodletter.core.Concept {
             id: "options"
-            name: "Values that may be missing"
-            idea: "Blood has no null. `Option<T>` is either `.Some(value)` or `.None`, and you must look before you use it: `if x is .Some(v) { .. }`, `x ?? fallback`, or `let .Some(v) = x else { return .. }`."
+            name: "Optional values"
+            idea: r#"Blood has no `null`. A value that may be missing has the type `Option<T>`, which is either `.Some(value)` or `.None`. You have to handle `.None` before you can use the value.
+
+There are three common ways:
+
+- `x ?? fallback` uses `fallback` if `x` is `.None`.
+- `if x is .Some(v) { .. }` runs only if there is a value.
+- `let .Some(v) = x else { return .. }` returns early if there is none."#
+            example: r#"fn seat_text(seat: Option<u64>) -> str {
+    let .Some(n) = seat else {
+        return "standing"
+    }
+    "seat $n"
+}
+
+test "with and without a seat" {
+    assert seat_text(.Some(4)) == "seat 4"
+    assert seat_text(.None) == "standing"
+}
+"#
             topic: "language"
             needs: ["match"]
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
             id: "derive"
-            name: "Letting Blood write the obvious"
-            idea: "`@derive(Eq)` lets you compare two values with `==`, `Show` turns them into text, and `Copy` makes small values copy by themselves instead of moving. Without them, Blood refuses rather than guesses."
+            name: "Derived traits"
+            idea: r#"A new type can't be compared, printed or copied until you say how. `@derive` above the type tells Blood to write that code for you:
+
+- `Eq` lets you compare two values with `==`.
+- `Show` lets you insert a value in text.
+- `Copy` copies a value when you assign or pass it, instead of moving it. It is for small types such as a pair of numbers."#
+            example: r#"@derive(Copy, Eq)
+struct Point { x: i64, y: i64 }
+
+test "compares two points" {
+    let a = Point { x: 1, y: 2 }
+    let b = a
+    assert a == b
+}
+"#
             topic: "language"
             needs: ["structs"]
             errors: ["trait_impl"]
         },
         bloodletter.core.Concept {
             id: "limits"
-            name: "Types with a rule"
-            idea: "`type Percent = u64 where self <= 100` is a number that can't be wrong. `Percent.check(n)` gives an `Option`, so bad input is caught once, where it comes in. The compiler refuses a plain number it can't prove to be in range."
+            name: "Types with a condition"
+            idea: r#"You can define a number type with a condition that every value must meet, such as `where self <= 100`. A function that takes a `Percent` doesn't need to check the range itself.
+
+`Percent.check(n)` converts a plain number and returns an `Option`: `.None` if the number doesn't meet the condition. The compiler rejects a plain number unless it can work out that the number is in range."#
+            example: r#"type Percent = u64 where self <= 100
+
+fn is_valid(n: u64) -> bool {
+    Percent.check(n) is .Some(_)
+}
+
+test "checks the range" {
+    assert is_valid(80)
+    assert !is_valid(130)
+}
+"#
             topic: "language"
             needs: ["options"]
             errors: ["type_mismatch"]
@@ -68,8 +169,8 @@ pub fn data_exercises() -> Vec<bloodletter.core.Exercise> {
         bloodletter.core.Exercise {
             id: "structs-1"
             concept: "structs"
-            title: "Order a coffee"
-            prompt: "`order` leaves out a field that has no default. Fill it in from the parameter. The sugar can stay as it is."
+            title: "Create a coffee"
+            prompt: "`order` creates a `Coffee` but doesn't set `shots`, which has no default. Set it from the parameter. `sugars` has a default, so you can leave it out."
             error: "missing_struct_field"
             starter: r#"namespace exercise
 
@@ -101,8 +202,8 @@ test "the shots are yours and the sugar is the default" {
         bloodletter.core.Exercise {
             id: "structs-2"
             concept: "structs"
-            title: "Turn down the light"
-            prompt: "`dim` should change only the brightness and keep everything else. Use `..lamp` so you don't have to list the other fields."
+            title: "Dim a lamp"
+            prompt: "`dim` should return the same lamp with half the brightness. Right now it also changes `on` and `warmth`. Take the other fields from `lamp` with `..lamp`."
             starter: r#"namespace exercise
 
 @derive(Copy)
@@ -137,8 +238,8 @@ test "only the brightness changes" {
         bloodletter.core.Exercise {
             id: "methods-1"
             concept: "methods"
-            title: "Is it square?"
-            prompt: "The tests call `shape.area()`, but `area` doesn't belong to `Rect` yet. Make it a method. Don't change what it works out."
+            title: "Turn a function into a method"
+            prompt: "`describe` calls `r.area()`, but `area` is a plain function, so the call doesn't compile. Make it a method of `Rect`. The calculation is already right."
             error: "dot_call"
             starter: r#"namespace exercise
 
@@ -169,8 +270,8 @@ test "area is a method" {
         bloodletter.core.Exercise {
             id: "methods-2"
             concept: "methods"
-            title: "A counter of your own"
-            prompt: "Write `Counter.new`, which starts at zero, and make `bump` add one to the counter it is given. `bump` changes the counter, so its parameter is `mut`."
+            title: "Write a counter"
+            prompt: "`Counter.new` should return a counter that starts at 0, and `bump` should add 1 to the counter's `count`."
             starter: r#"namespace exercise
 
 pub struct Counter { pub count: u64 }
@@ -207,7 +308,7 @@ test "starts at zero and counts up" {
             id: "enums-1"
             concept: "enums"
             title: "Traffic light"
-            prompt: "`next` always gives red. Make it go from red to green, green to yellow, and yellow to red. Compare with `is`, as in `light is .Red`."
+            prompt: "`next` should return the light that comes next: green after red, yellow after green, and red after yellow. Right now it always returns red. Check the current light with `is`, as in `light is .Red`."
             starter: r#"namespace exercise
 
 @derive(Copy, Eq, Show)
@@ -240,8 +341,8 @@ test "goes round" {
         bloodletter.core.Exercise {
             id: "match-1"
             concept: "match"
-            title: "Where is my parcel?"
-            prompt: "Someone added the `Lost` variant and forgot this `match`. Add the missing case. A lost parcel says `Lost since day 9`, with its own day."
+            title: "Add a missing case"
+            prompt: "The enum `Parcel` has a variant `Lost`, but the `match` in `status` doesn't cover it. Add it. For a parcel lost on day 9, `status` returns `Lost since day 9`."
             error: "non_exhaustive_match"
             starter: r#"namespace exercise
 
@@ -278,8 +379,8 @@ test "says something about every parcel" {
         bloodletter.core.Exercise {
             id: "match-2"
             concept: "match"
-            title: "A tiny calculator"
-            prompt: "Write `run` with a `match`. `Add` and `Times` carry the number to use, `Negate` flips the sign and `Clear` gives 0."
+            title: "Small calculator"
+            prompt: "Write `run` with a `match`. It returns the new number on the display after a key is pressed. `Add` adds its number, `Times` multiplies by its number, `Negate` changes the sign, and `Clear` returns 0."
             starter: r#"namespace exercise
 
 pub enum Key { Add(i64), Times(i64), Negate, Clear }
@@ -318,7 +419,7 @@ test "each key does its job" {
             id: "options-1"
             concept: "options"
             title: "Nickname or name"
-            prompt: "`nickname` may be missing, so it isn't a `str` yet. Use the nickname when there is one, and `name` otherwise."
+            prompt: "`greeting_name` should return the nickname if the person has one, and otherwise the name. `nickname` is an `Option<str>`, so you can't return it as a `str`. Use `??` to give a fallback."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -349,8 +450,8 @@ test "prefers the nickname" {
         bloodletter.core.Exercise {
             id: "options-2"
             concept: "options"
-            title: "First hot day"
-            prompt: "Write `first_above`: the first temperature above `limit`, or `.None` when there isn't one. Return early with `return .Some(..)`."
+            title: "First value above a limit"
+            prompt: "Write `first_above`. It returns the first temperature that is higher than `limit`, or `.None` if there isn't one. Return from inside the loop with `return .Some(..)`."
             starter: r#"namespace exercise
 
 /// The first of `degrees` that is above `limit`.
@@ -380,8 +481,8 @@ test "finds it, or says there is none" {
         bloodletter.core.Exercise {
             id: "derive-1"
             concept: "derive"
-            title: "Same card?"
-            prompt: "Blood doesn't know what it means for two cards to be equal. Let it write the comparison for you."
+            title: "Compare two cards"
+            prompt: "`is_pair` compares two cards with `==`, but `Card` has no comparison yet. Add the `@derive` that provides it."
             error: "trait_impl"
             starter: r#"namespace exercise
 
@@ -413,7 +514,7 @@ test "compares suit and rank" {
             id: "limits-1"
             concept: "limits"
             title: "Set the volume"
-            prompt: "`Volume` can't be above 11, and the compiler can't tell that `wanted` fits. Use `Volume.check(wanted)`, and keep the current volume when the wish is out of range."
+            prompt: "`Volume` allows numbers up to 11. `set` should return `wanted` if it is allowed, and otherwise `current`. `wanted` is a plain `u64`, so check it with `Volume.check(wanted)`."
             error: "type_mismatch"
             starter: r#"namespace exercise
 

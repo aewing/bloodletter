@@ -1,10 +1,12 @@
 <script>
 	import { untrack } from 'svelte';
 	import manual from '../generated/manual.json';
+	import { errors } from '../lib/errors.js';
 	import { learner } from '../lib/learner.svelte.js';
 	import { link } from '../lib/route.svelte.js';
 	import { screen } from '../lib/screen.svelte.js';
 	import { html } from '../lib/study.js';
+	import Example from './Example.svelte';
 	import Workbench from './Workbench.svelte';
 
 	let { concept } = $props();
@@ -27,13 +29,6 @@
 		screen.concept = concept;
 		return () => (screen.concept = undefined);
 	});
-
-	function explain(name) {
-		const error = manual.errors[name];
-		if (!error) return '';
-		return `${error.when[0].toUpperCase()}${error.when.slice(1)}. To fix it, ${error.fix}.`;
-	}
-
 </script>
 
 <article>
@@ -44,17 +39,19 @@
 			<p class="needs">Easier after {#each needs as c, i (c.id)}{i ? ' and ' : ''}<a href={link('learn', c.id)}>{c.name}</a>{/each}.</p>
 		{/if}
 		<div class="prose">{@html html(concept.idea)}</div>
+		<h2>Example</h2>
+		<Example code={concept.example} />
 
 		{#if concept.errors.length}
-			<h2>What the compiler says</h2>
+			<h2>Compiler errors you may see</h2>
 			<dl>
 				{#each concept.errors as name (name)}
 					<dt>{name}</dt>
-					<dd class="prose">{@html html(explain(name))}</dd>
+					<dd class="prose">{@html html(errors[name])}</dd>
 				{/each}
 			</dl>
 		{/if}
-		{#if topic}<p class="more"><a href={link('manual', topic.id)}>Read about {topic.id} in the manual</a></p>{/if}
+		{#if topic}<p class="more"><a href={link('manual', topic.id)}>Manual page: {topic.id}</a></p>{/if}
 		{#if concept.level === 'Unseen'}
 			<button class="button" onclick={() => learner.record('explained', concept.id)}>Mark as read</button>
 		{/if}
