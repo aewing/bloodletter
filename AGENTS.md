@@ -16,7 +16,16 @@ out/bloodletter verify          # the built-in exercises; add a subject, concept
 tools/lesson_test.py out/bloodletter    # a whole lesson, as an AI app would do it
 ```
 
-WebAssembly builds need a `wasm-ld` at least as new as `clang`.
+The interface is in `web`, and needs Node:
+
+```bash
+tools/web-assets.sh             # the Svelte compiler, our WebAssembly module and the manual
+tools/checker.sh                # Blood's compiler for the website; minutes, but only after a change to it
+(cd web && npm ci && npm test && npm run build)
+tools/package.sh                # the desktop app, in out/app and as a package
+```
+
+`BLOODLETTER_PAGES=web/dist` lets a freshly built `pkg/desktop` use the interface without packaging it, and `BLOODLETTER_HOME` keeps its progress apart from yours. WebAssembly builds need a `wasm-ld` at least as new as `clang`.
 
 ## Look before writing
 
@@ -36,6 +45,8 @@ Blood is new, so don't write it from memory.
 - Fail with an error that names the problem. Never guess quietly.
 - `bloodletter mcp` writes only protocol messages to standard output.
 - After changing an exercise, run `verify` on it. The unit tests can't run the compiler.
+- Nobody who uses Bloodletter should ever need a terminal. If something can only be done in one, it isn't finished.
+- The website and the desktop app show the same interface. `web/src/lib/desk.js` says which of the two it is.
 
 ## Changes
 

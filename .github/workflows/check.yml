@@ -28,7 +28,7 @@ jobs:
       - run: blood build pkg/app -o out/bloodletter
       - run: out/bloodletter verify
       - run: tools/lesson_test.py out/bloodletter
-      - run: blood build bloodletter.desktop -o out/bloodletter-desktop
+      - run: blood build pkg/desktop -o out/bloodletter-desktop
 
   macos:
     runs-on: macos-15
@@ -38,7 +38,7 @@ jobs:
         with: { persist-credentials: false }
       - run: tools/setup.sh
       - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - run: blood build bloodletter.desktop -o out/bloodletter-desktop
+      - run: blood build pkg/desktop -o out/bloodletter-desktop
       - run: blood build pkg/app -o out/bloodletter
       - run: out/bloodletter verify
       - run: tools/lesson_test.py out/bloodletter
@@ -62,3 +62,13 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: tools/package.sh
+      - name: The packaged app needs nothing else on the computer
+        run: |
+          mkdir "$RUNNER_TEMP/home"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin out/app/bin/bloodletter verify basics
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bloodletter-linux-x86_64
+          path: out/*.deb
+          if-no-files-found: error

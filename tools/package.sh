@@ -8,14 +8,14 @@ set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.blood/bin:$PATH"
 blood_version=$(sed -n 's/^ *toolchain: "\(.*\)"$/\1/p' workspace.blood)
-version=$(sed -n 's/.*VERSION: str = "\(.*\)"$/\1/p' pkg/app/src/mcp.blood)
+version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' pkg/app/src/mcp.blood)
 [ -n "$version" ] || { echo "package: no version in pkg/app/src/mcp.blood" >&2; exit 1; }
 toolchain=$HOME/.blood/toolchains/v$blood_version
 app=out/app
 
 rm -rf "$app"
 mkdir -p "$app/bin" "$app/lib/bloodletter/std-store" "$app/share/applications" "$app/share/icons/hicolor/scalable/apps" "$app/share/icons/hicolor/512x512/apps" "$app/share/doc/bloodletter"
-blood build bloodletter.desktop --release -o "$app/bin/bloodletter"
+blood build pkg/desktop --release -o "$app/bin/bloodletter"
 
 cp "$toolchain/blood" "$app/lib/bloodletter/"
 cp "$toolchain/std-store/sysroot.k2" "$app/lib/bloodletter/std-store/"

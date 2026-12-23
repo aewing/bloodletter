@@ -14,9 +14,9 @@
 </script>
 
 <header>
-	<a class="mark" href={link('learn')}>
+	<a class="mark" href={link('learn')} aria-label="Bloodletter">
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 1.500c4.200 6.200 7.500 9.900 7.500 14a7.500 7.500 0 0 1-15 0c0-4.100 3.300-7.800 7.500-14z" fill="currentColor" /></svg>
-		Bloodletter
+		<span>Bloodletter</span>
 	</a>
 	<nav aria-label="Main">
 		<a href={link('learn')} aria-current={route.view === 'learn' ? 'page' : undefined}>Learn</a>
@@ -66,4 +66,5 @@
 		.tutoring .view { display: none; }
 	}
 	@media (max-width: 520px) { header { gap: 16px; padding: 0 12px; } .version { display: none; } }
+	@media (max-width: 440px) { .mark span { display: none; } }
 </style>

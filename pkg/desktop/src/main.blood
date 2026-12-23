@@ -45,6 +45,7 @@ priv fn open() -> u8 needs { bloodletter.app.Compiler, Window, std.sys.Clock, st
     scope {
         let server = fork { serve(listener, key, place, agent, stop)? }
         let line = fork { attend(agent, stop) }
+        let warm = fork { warm_up() }
         if !only_serve {
             code = match Window.run(std.bytes.of_str(url).view_of()) {
                 0 => 0
@@ -54,9 +55,19 @@ priv fn open() -> u8 needs { bloodletter.app.Compiler, Window, std.sys.Clock, st
             stop.store(true, .Release)
         }
         std.tasks.Task.join_ok(move line)
+        std.tasks.Task.join_ok(move warm)
         if std.tasks.Task.join(move server) is .Err(bloodletter.app.Trouble { message }) { code = complain(message) }
     }
     code
+}
+
+/// Checks something small while the learner reads. The very first check on a computer takes seconds,
+/// because Blood then prepares its library.
+priv fn warm_up() needs { bloodletter.app.Compiler } {
+    let _ = try { bloodletter.app.Compiler.judge("namespace exercise\n", "namespace exercise\n\ntest \"ready\" {}\n")? } catch {
+        // A real check says what is wrong.
+        bloodletter.app.Trouble { .. } => bloodletter.core.Verdict.Passed
+    }
 }
 
 /// Answers the window until `stop` is set.

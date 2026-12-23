@@ -2,59 +2,41 @@
 
 Learn to write [Blood](https://github.com/anomalyco/blood) with an AI tutor that the compiler keeps honest.
 
+Bloodletter is a website and a desktop app. Both have the same lessons, exercises, manual and tutor.
+
 > [!NOTE]
-> This is an early version. It teaches one subject, ownership, in ten steps. There is no interface of its own yet: you use it through your AI app.
+> This is an early version, and neither the website nor the app is published yet.
 
-You ask your own AI, such as Claude or Codex, to teach you something: "help me learn ownership". It uses Bloodletter as a tool, and Bloodletter does the parts an AI is bad at:
+## What you get
 
-- **It has the manual.** The text comes from the Blood compiler you have installed, so it matches your version.
-- **It checks every exercise.** The solution has to pass, and the starting code has to fail with the expected error, before you see it.
-- **It checks your answers.** The compiler and the exercise's tests decide, not the AI.
-- **It remembers what you know.** Hearing an explanation, solving with a hint, solving alone and still knowing it weeks later all count differently, and it tells your AI when a review is due.
+- **A course.** 49 short lessons in ten subjects, from "functions give back their last line" to concurrency and bytes, with 61 exercises. Each lesson names the compiler errors you'll meet and links to the manual.
+- **The real compiler.** Blood itself checks your code and runs the tests. On the website it runs inside the page, and the app brings its own copy, so there is nothing to install.
+- **A tutor.** It sees your lesson, your code and what the compiler said, and it nudges before it tells. It can try code with the compiler before it shows you any.
+- **A memory.** Solving something alone counts for more than solving it with help, and lessons come back for review just before you'd forget them.
 
-## Try it
+Everything works without a connection, except the tutor.
 
-You need Git, curl and one of these:
+## The tutor
 
-- **Linux** with Clang 16 or newer.
-- **macOS 15 or newer on Apple silicon** with the Xcode Command Line Tools. Nobody has tried Bloodletter on macOS yet.
+Bring the AI you already have:
 
-```bash
-git clone https://github.com/aewing/bloodletter
-cd bloodletter
-tools/setup.sh        # installs the Blood version and packages this repo uses
-mkdir -p ~/.local/bin
-~/.blood/bin/blood build pkg/app -o ~/.local/bin/bloodletter
-```
+- **In the app:** Claude Code, Codex, or any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com), such as OpenCode, Gemini or GitHub Copilot. The app finds what is installed and uses the account you're signed in with.
+- **In the app and on the website:** a key for Claude or OpenAI, or the address of any service that works like one of them, including models on your own computer.
 
-Then connect your AI app. For Claude Code:
+If you'd rather stay in your AI app, the program is also an MCP server: `bloodletter mcp`.
 
-```bash
-claude mcp add --scope user bloodletter -- ~/.local/bin/bloodletter mcp
-```
+## Your data
 
-For Codex:
+Your progress stays on your computer: in the browser on the website, and in `~/.local/share/bloodletter` with the app. Your code is checked there too. Only the tutor you choose gets to see your lesson, your code and your progress. A key you enter is sent only to its own service.
 
-```bash
-codex mcp add bloodletter -- ~/.local/bin/bloodletter mcp
-```
+Exercises can't use files, the network or C code, and they are stopped if they run too long. That limits accidents, but it isn't a security sandbox.
 
-Any other app that can start an MCP server works too. The command is `bloodletter mcp`.
+## Working on it
 
-Now start a new session and say "help me learn ownership in Blood".
+[DESIGN.md](DESIGN.md) explains how it fits together. [AGENTS.md](AGENTS.md) has the setup and conventions.
 
-## Your files
-
-Your progress is in `~/.local/share/bloodletter`, or in the folder that `BLOODLETTER_HOME` names. It stays on your machine, except for what your AI app reads through the tools.
-
-Exercises are compiled and run on your machine. They can't use files, the network or C code, and they are stopped if they run too long. On Linux they are also stopped if they use too much memory. That limits accidents, but it isn't a security sandbox.
-
-## What comes next
-
-An interface with the manual and a code editor, then a web version that works offline, then Blood's libraries, then other languages.
-
-[DESIGN.md](DESIGN.md) has the plan. [AGENTS.md](AGENTS.md) has the setup and conventions for working on it.
+`editors/monaco` holds `monaco-blood`, Blood's syntax support for the Monaco editor, which other projects can use as well.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Blood is also under the MIT license, and the website and the app include its compiler.

@@ -89,7 +89,7 @@ def main():
         found = c.ask("server/discover")["result"]
         check("offers the current protocol", found["supportedVersions"][0] == "2026-07-28", found)
         tools = [t["name"] for t in c.ask("tools/list")["result"]["tools"]]
-        check("lists seven tools", len(tools) == 7, tools)
+        check("lists nine tools", len(tools) == 9, tools)
 
         failed, text = c.call("list_concepts")
         check("starts with the first concept", not failed and "Next: `functions`" in text, text)
@@ -115,6 +115,10 @@ def main():
         check("stops an answer that eats memory", "Not yet" in text and "too much memory" in text, text)
         failed, text = submit(READS_FILES)
         check("refuses code that reads files", "Not yet" in text and "Fs" in text, text)
+        failed, text = c.call("try_code", code='namespace exercise\n\npub fn two() -> u64 { 2 }\n\ntest "is two" { assert two() == 2 }\n')
+        check("tries code that is no answer", text == "It compiles, and its tests pass.", text)
+        failed, text = c.call("try_code", code='namespace exercise\n\npub fn two() -> u64 { "2" }\n')
+        check("explains why tried code is refused", "type_mismatch" in text, text)
         failed, text = c.call("list_concepts", subject="ownership")
         check("failed answers record nothing", "Explained, not solved yet" in text, text)
         failed, text = submit(FIXED)
@@ -124,6 +128,10 @@ def main():
         c = Client(program, home)
         failed, text = c.call("list_concepts", subject="ownership")
         check("remembers after a restart", "Parameters borrow. Solved alone" in text, text)
+        failed, text = c.call("mark_hinted", exercise="mutate-1")
+        check("notes a hint", not failed and "with help" in text, text)
+        failed, text = c.call("mark_hinted", exercise="soup-1")
+        check("names an unknown exercise", failed and "soup-1" in text, text)
         failed, text = c.call("list_concepts", subject="cooking")
         check("names an unknown subject", failed and "cooking" in text, text)
 
@@ -159,7 +167,7 @@ def main():
         check("still speaks to older apps", answer["protocolVersion"] == "2025-06-18", answer)
         c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         answer = c.ask("tools/list", modern=False)["result"]
-        check("older apps get the older form", len(answer["tools"]) == 7 and "resultType" not in answer, answer)
+        check("older apps get the older form", len(answer["tools"]) == 9 and "resultType" not in answer, answer)
         c.close()
 
         with tempfile.TemporaryDirectory() as project:
