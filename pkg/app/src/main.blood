@@ -8,33 +8,37 @@ priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over st
 priv const MAX_LINE_BYTES: u64 = 4_194_304
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, Compiler.Live } {
-        let args = std.os.args()
-        let command = if args.len() > 0 { args[0].clone() } else { "" }
-        try {
-            match command {
-                "mcp" if args.len() == 1 => serve()?,
-                "verify" if args.len() <= 2 => return verify(if args.len() == 2 { args[1].clone() } else { "" })?,
-                "--version" => std.sys.Stdio.write_out("bloodletter $VERSION\n")?,
-                _ => {
-                    std.sys.Stdio.eprintln(USAGE.trim())
-                    return 2
-                }
+    provide { std.sys.Host } {
+        provide { Compiler.Live(Toolchain.find()) } { run() }
+    }
+}
+
+priv fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    let command = if args.len() > 0 { args[0].clone() } else { "" }
+    try {
+        match command {
+            "mcp" if args.len() == 1 => serve()?,
+            "verify" if args.len() <= 2 => return verify(if args.len() == 2 { args[1].clone() } else { "" })?,
+            "--version" => std.sys.Stdio.write_out("bloodletter $VERSION\n")?,
+            _ => {
+                std.sys.Stdio.eprintln(USAGE.trim())
+                return 2
             }
-            0
-        } catch {
-            Trouble { message } => {
-                std.sys.Stdio.eprintln("bloodletter: $message")
-                1
-            }
-            std.sys.IoError { .. } => {
-                std.sys.Stdio.eprintln("bloodletter: can't read or write standard input or output")
-                1
-            }
-            std.io.TooLong { .. } => {
-                std.sys.Stdio.eprintln("bloodletter: a message was longer than $MAX_LINE_BYTES bytes")
-                1
-            }
+        }
+        0
+    } catch {
+        Trouble { message } => {
+            std.sys.Stdio.eprintln("bloodletter: $message")
+            1
+        }
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("bloodletter: can't read or write standard input or output")
+            1
+        }
+        std.io.TooLong { .. } => {
+            std.sys.Stdio.eprintln("bloodletter: a message was longer than $MAX_LINE_BYTES bytes")
+            1
         }
     }
 }

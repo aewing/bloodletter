@@ -1,0 +1,158 @@
+namespace bloodletter.desktop
+
+// Every address starts with a key that is new each time the app starts. Other programs and web
+// pages can reach this machine's ports, but they can't guess the key.
+
+/// What the interface sends to have an answer checked.
+@derive(std.Json)
+pub struct Answer {
+    pub concept: str
+    pub exercise: str
+    pub code: str
+    pub hinted: bool = false
+}
+
+@derive(std.Json)
+pub struct Checked {
+    /// `passed`, `refused` when it doesn't compile, or `failed` when a test fails.
+    pub state: str
+    pub errors: Vec<str>
+    pub report: str
+    pub course: bloodletter.study.Course
+}
+
+@derive(std.Json)
+pub struct Noted {
+    pub solution: str
+    pub course: bloodletter.study.Course
+}
+
+@derive(std.Json)
+struct Note { name: str, text: str }
+
+@derive(std.Json)
+struct Problem { error: str }
+
+pub layer Desk(key: str, pages: str, home: str): http.App needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_endpoint(http.get_route("/{key}/"), 0)?
+        b.add_endpoint(http.get_route("/{key}/assets/{file}"), 1)?
+        b.add_endpoint(http.get_route("/{key}/api/course"), 2)?
+        b.add_endpoint(http.post_route("/{key}/api/event"), 3)?
+        b.add_endpoint(http.post_route("/{key}/api/check"), 4)?
+        b.add_endpoint(http.get_route("/{key}/api/kept"), 5)?
+        b.add_endpoint(http.post_route("/{key}/api/keep"), 6)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(res) { return res }
+        if !same_key(req.param(0) ?? "", key) { return http.Response.status(404) }
+        try {
+            match req.route_id() {
+                0 => page(pages)?
+                1 => asset(pages, req.param(1) ?? "")?
+                2 => http.Response.json(200, course_now(home)?)
+                3 => http.Response.json(200, note(home, req.body_bytes())?)
+                4 => http.Response.json(200, check(home, req.body_bytes())?)
+                5 => http.Response.json(200, bloodletter.app.load_kept(home)?)
+                _ => {
+                    let note = std.json.decode_bytes<Note>(req.body_bytes())?
+                    bloodletter.app.keep(home, note.name, note.text)?
+                    http.Response.status(204)
+                }
+            }
+        } catch {
+            bloodletter.app.Trouble { message } => http.Response.json(400, Problem { error: message })
+            std.json.Bad => http.Response.json(400, Problem { error: "The request isn't in the form this version expects." })
+            std.sys.IoError { .. } => http.Response.status(404)
+            std.Malformed { .. } => http.Response.status(500)
+        }
+    }
+}
+
+/// Compares without telling, by the time it takes, how much of the key was right.
+priv fn same_key(given: str, key: str) -> bool {
+    std.crypto.ct_eq(std.bytes.of_str(given).view_of(), std.bytes.of_str(key).view_of())
+}
+
+/// Letters, digits, `-`, `_` and `.`, with no dot in front.
+pub fn is_plain_name(file: str) -> bool {
+    if file.is_empty() || file.starts_with(".") { return false }
+    for i in 0..file.len() {
+        let c = file.byte(i)
+        let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'
+        if !plain { return false }
+    }
+    true
+}
+
+/// The interface's page, told that it runs in the desktop app.
+priv fn page(pages: str) -> http.Response needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text("$pages/index.html")?
+    let told = text.replace("name=\"host\" content=\"web\"", "name=\"host\" content=\"desktop\"")
+    http.Response.bytes(200, std.bytes.of_str(told))
+        .with_content_type("text/html; charset=utf-8")
+        .with_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'")
+        .with_header("Referrer-Policy", "no-referrer")
+}
+
+priv fn asset(pages: str, file: str) -> http.Response needs { std.sys.Fs } fails { std.sys.IoError } {
+    // The names that Vite makes. Nothing here can climb out of the folder.
+    if !is_plain_name(file) { return http.Response.status(404) }
+    http.Response.bytes(200, std.sys.Fs.read("$pages/assets/$file")?)
+        .with_content_type(content_type(file))
+        .with_header("X-Content-Type-Options", "nosniff")
+}
+
+pub fn content_type(file: str) -> str {
+    let parts = file.split(".")
+    match parts[parts.len() - 1] {
+        "js" => "text/javascript"
+        "css" => "text/css"
+        "wasm" => "application/wasm"
+        "woff2" => "font/woff2"
+        "ttf" => "font/ttf"
+        "svg" => "image/svg+xml"
+        _ => "application/octet-stream"
+    }
+}
+
+priv fn course_now(home: str) -> bloodletter.study.Course needs { std.sys.Clock, std.sys.Fs } fails { bloodletter.app.Trouble } {
+    bloodletter.study.course(bloodletter.app.load_progress(home)?, bloodletter.app.load_saved(home)?, bloodletter.app.today())
+}
+
+/// Notes that an explanation was read or a solution was shown. Solving goes through `check`.
+priv fn note(home: str, body: [u8]) -> Noted needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } fails { bloodletter.app.Trouble, std.json.Bad } {
+    let event = std.json.decode_bytes<bloodletter.study.Event>(body)?
+    let solution = ""
+    let outcome = match event.kind {
+        "explained" => bloodletter.core.Outcome.Explained
+        "gave-up" => {
+            solution = bloodletter.app.find_exercise(home, event.exercise)?.solution.clone()
+            bloodletter.core.Outcome.GaveUp
+        }
+        _ => fail bloodletter.app.Trouble { message: "There is no event `${event.kind}`." }
+    }
+    let concept = bloodletter.app.find_concept(event.concept)?
+    let _ = bloodletter.app.record_outcome(home, concept.id, event.exercise, outcome, bloodletter.app.today(), bloodletter.app.Compiler.version()?)?
+    Noted { solution: move solution, course: course_now(home)? }
+}
+
+priv fn check(home: str, body: [u8]) -> Checked needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } fails { bloodletter.app.Trouble, std.json.Bad } {
+    let answer = std.json.decode_bytes<Answer>(body)?
+    let exercise = bloodletter.app.find_exercise(home, answer.exercise)?
+    let (state, errors, report) = match bloodletter.app.Compiler.judge(answer.code, exercise.tests)? {
+        .Passed => {
+            let solved = bloodletter.core.Outcome.Solved { hinted: answer.hinted }
+            let _ = bloodletter.app.record_outcome(home, exercise.concept, exercise.id, solved, bloodletter.app.today(), bloodletter.app.Compiler.version()?)?
+            let none: Vec<str> = []
+            ("passed", move none, "")
+        }
+        .Refused { errors, report } => ("refused", errors.clone(), report.clone())
+        .Failed { report } => {
+            let none: Vec<str> = []
+            ("failed", move none, report.clone())
+        }
+    }
+    Checked { state: state.clone(), errors: move errors, report: move report, course: course_now(home)? }
+}

@@ -45,9 +45,11 @@ pub struct ExerciseView {
     pub helped_today: bool
 }
 
-pub fn course(progress: bloodletter.core.Progress, day: u32) -> Course {
+/// `extra` holds the exercises an AI wrote for this learner.
+pub fn course(progress: bloodletter.core.Progress, move extra: Vec<bloodletter.core.Exercise>, day: u32) -> Course {
     let concepts = bloodletter.lessons.ownership()
     let exercises = bloodletter.lessons.ownership_exercises()
+    exercises.append_move(move extra)
     let (next, reason) = match bloodletter.core.next_step(concepts, progress, day) {
         .Some(step) => (step.concept.clone(), reason_name(step.reason))
         .None => ("", "")

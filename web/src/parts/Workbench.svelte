@@ -1,5 +1,5 @@
 <script>
-	import { available, check } from '../lib/checker.js';
+	import { kept } from '../lib/kept.js';
 	import { learner } from '../lib/learner.svelte.js';
 	import { html } from '../lib/study.js';
 	import Editor from './Editor.svelte';
@@ -8,9 +8,9 @@
 
 	// The parent makes a new Workbench for each exercise, so its first values are the right ones.
 	// svelte-ignore state_referenced_locally
-	const key = `bloodletter.draft.${exercise.id}`;
+	const key = `draft.${exercise.id}`;
 	// svelte-ignore state_referenced_locally
-	let code = $state(localStorage.getItem(key) ?? exercise.starter);
+	let code = $state(kept.get(key) || exercise.starter);
 	let tab = $state('code');
 	let busy = $state(false);
 	let verdict = $state.raw();
@@ -20,17 +20,15 @@
 	const shown = $derived({ code, tests: exercise.tests, solution }[tab]);
 
 	$effect(() => {
-		if (code === exercise.starter) localStorage.removeItem(key);
-		else localStorage.setItem(key, code);
+		kept.set(key, code === exercise.starter ? '' : code);
 	});
 
 	async function submit() {
-		if (busy || !available) return;
+		if (busy || !learner.canCheck) return;
 		busy = true;
 		verdict = undefined;
 		try {
-			verdict = await check(code, exercise.tests);
-			if (verdict.state === 'passed') learner.record('solved', concept.id, exercise.id);
+			verdict = await learner.submit(concept.id, exercise, code);
 		} catch (error) {
 			verdict = { state: 'broken', errors: [], report: error.message };
 		} finally {
@@ -38,9 +36,9 @@
 		}
 	}
 
-	function giveUp() {
-		solution = learner.record('gave-up', concept.id, exercise.id);
+	async function giveUp() {
 		asking = false;
+		solution = await learner.record('gave-up', concept.id, exercise.id);
 		tab = 'solution';
 	}
 
@@ -81,7 +79,7 @@
 			</div>
 		{/if}
 		<div class="actions">
-			<button class="button main" onclick={submit} disabled={busy || !available}>{busy ? 'Checking…' : 'Check my code'}</button>
+			<button class="button main" onclick={submit} disabled={busy || !learner.canCheck}>{busy ? 'Checking…' : 'Check my code'}</button>
 			<button class="button" onclick={startOver} disabled={code === exercise.starter}>Start over</button>
 			{#if asking}
 				<span>Seeing it counts as needing help.</span>

@@ -1,0 +1,38 @@
+namespace bloodletter.app
+
+/// Small things the desktop app remembers by name, such as the theme and unfinished answers. A new
+/// window has a new address, so the browser's own storage would forget them.
+@derive(std.Json)
+pub struct Kept {
+    pub format: u32
+    pub notes: std.Map<str, str>
+}
+
+priv const KEPT_FORMAT: u32 = 1
+priv const MAX_NOTES: u64 = 2000
+
+pub fn load_kept(home: str) -> std.Map<str, str> needs { std.sys.Fs } fails { Trouble } {
+    let path = "$home/kept.json"
+    let .Some(text) = read_saved(path, KEPT_FORMAT)? else { return std.Map.new() }
+    let kept = try { std.json.decode<Kept>(text)? } catch { std.json.Bad { .. } => fail damaged(path) }
+    let Kept { notes, .. } = move kept
+    notes
+}
+
+/// Remembers `text` as `name`, or forgets `name` when `text` is empty.
+pub fn keep(home: str, name: str, text: str) needs { std.sys.Fs } fails { Trouble } {
+    if name.is_empty() || name.len() > 100 { fail Trouble { message: "A note needs a name of 1 to 100 bytes." } }
+    if text.len() > MAX_CODE_BYTES { fail Trouble { message: "The note `$name` is too long. The limit is $MAX_CODE_BYTES bytes." } }
+    try {
+        make_home(home)?
+        std.sys.Fs.with_lock("$home/lock", .Exclusive) { =>
+            let notes = load_kept(home)?
+            if text.is_empty() { let _ = notes.remove(name) } else { notes.insert(name.clone(), text.clone()) }
+            if notes.len() > MAX_NOTES { fail Trouble { message: "There are too many notes. The limit is $MAX_NOTES." } }
+            write_saved("$home/kept.json", std.json.encode_pretty(Kept { format: KEPT_FORMAT, notes }))?
+        }?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}

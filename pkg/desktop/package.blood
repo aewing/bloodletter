@@ -1,0 +1,19 @@
+/// The desktop app: one program that serves the interface to its own window, checks code with the
+/// real compiler and keeps progress.
+Package {
+    name: "bloodletter.desktop"
+    src: "src"
+    entry: "bloodletter.desktop.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "bloodletter.app", caps: [.Clock, .Env, .Fs, .Process, .Stdio] }
+        Dep { name: "bloodletter.core" }
+        Dep { name: "bloodletter.study" }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+    ffi: Ffi {
+        symbols: ["bl_window_run"]
+        linux: Link { c_sources: ["native/window_linux.c"], c_flags: ["-std=c23"], libs: ["dl"] }
+        macos: Link { c_sources: ["native/window_mac.m"], c_flags: ["-fobjc-arc"], frameworks: ["AppKit", "WebKit"] }
+    }
+}

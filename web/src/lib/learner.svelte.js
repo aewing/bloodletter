@@ -1,4 +1,7 @@
 import manual from '../generated/manual.json';
+import * as checker from './checker.js';
+import { ask, desktop } from './desk.js';
+import { kept } from './kept.js';
 import * as study from './study.js';
 
 const KEY = 'bloodletter.progress';
@@ -6,19 +9,30 @@ const KEY = 'bloodletter.progress';
 /** Days since 1970-01-01 in local time. */
 const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
 
+const opened = desktop ? await ask('course') : undefined;
+
 /** One learner's progress. Blood decides what each event means; this only keeps the result. */
 class Learner {
-	#saved = $state(localStorage.getItem(KEY) ?? '');
+	#saved = $state(kept.get('progress'));
 	#day = $state(today());
+	/** What the desktop app last answered. The website works it out from `#saved` instead. */
+	#told = $state.raw(opened);
 
-	course = $derived(study.course(this.#saved, this.#day));
+	course = $derived(this.#told ?? study.course(this.#saved, this.#day));
 	concepts = $derived((this.course.subjects ?? []).flatMap((subject) => subject.concepts));
+
+	/** Whether this copy of the interface can reach a compiler. */
+	canCheck = desktop || checker.available;
 
 	constructor() {
 		addEventListener('storage', (event) => {
 			if (event.key === KEY) this.#saved = event.newValue ?? '';
 		});
-		addEventListener('focus', () => (this.#day = today()));
+		addEventListener('focus', async () => {
+			this.#day = today();
+			// An AI app may have added to the progress in the meantime.
+			if (desktop) this.#told = await ask('course');
+		});
 	}
 
 	concept(id) {
@@ -26,13 +40,29 @@ class Learner {
 	}
 
 	/** Notes what happened, and gives the solution after giving up. */
-	record(kind, concept, exercise = '') {
+	async record(kind, concept, exercise = '') {
+		if (desktop) {
+			const { solution, course } = await ask('event', { kind, concept, exercise });
+			this.#told = course;
+			return solution;
+		}
 		const result = study.record(this.#saved, { kind, concept, exercise }, this.#day, manual.version);
 		if (result.error) throw Error(result.error);
-		const saved = JSON.stringify(result.progress);
-		localStorage.setItem(KEY, saved);
-		this.#saved = saved;
+		this.#saved = JSON.stringify(result.progress);
+		kept.set('progress', this.#saved);
 		return result.solution;
+	}
+
+	/** Has the real compiler judge an answer, and notes a pass. */
+	async submit(concept, exercise, code) {
+		if (desktop) {
+			const { course, ...verdict } = await ask('check', { concept, exercise: exercise.id, code });
+			this.#told = course;
+			return verdict;
+		}
+		const verdict = await checker.check(code, exercise.tests);
+		if (verdict.state === 'passed') await this.record('solved', concept, exercise.id);
+		return verdict;
 	}
 
 	/** What a review date means today. */

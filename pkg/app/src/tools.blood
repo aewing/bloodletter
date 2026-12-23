@@ -203,14 +203,14 @@ priv fn all_exercises(home: str) -> Vec<bloodletter.core.Exercise> needs { std.s
     all
 }
 
-priv fn find_exercise(home: str, id: str) -> bloodletter.core.Exercise needs { std.sys.Fs } fails { Trouble } {
+pub fn find_exercise(home: str, id: str) -> bloodletter.core.Exercise needs { std.sys.Fs } fails { Trouble } {
     for e in move all_exercises(home)? {
         if e.id == id { return e }
     }
     fail Trouble { message: "There is no exercise `$id`. Get one with `get_exercise`." }
 }
 
-priv fn find_concept(id: str) -> bloodletter.core.Concept fails { Trouble } {
+pub fn find_concept(id: str) -> bloodletter.core.Concept fails { Trouble } {
     for c in move bloodletter.lessons.ownership() {
         if c.id == id { return c }
     }
