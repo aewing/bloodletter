@@ -33,7 +33,49 @@ struct Note { name: str, text: str }
 @derive(std.Json)
 struct Problem { error: str }
 
-pub layer Desk(key: str, pages: str, home: str): http.App needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } {
+/// What the interface can start, and how that agent reaches the teaching tools.
+@derive(std.Json)
+struct Agents {
+    kinds: Vec<AgentOffer>
+    /// A folder of its own, so that the agent doesn't start inside one of the learner's projects.
+    folder: str
+    tools: ToolServer
+}
+
+@derive(std.Json)
+struct AgentOffer { id: str, name: str, found: bool }
+
+/// The MCP server, in the form the Agent Client Protocol wants.
+@derive(std.Json)
+struct ToolServer { name: str, command: str, args: Vec<str>, env: Vec<EnvValue> }
+
+@derive(std.Json)
+struct EnvValue { name: str, value: str }
+
+@derive(std.Json)
+struct StartAgent {
+    /// The id of a known agent, or empty to run `command`.
+    id: str = ""
+    /// A program and its arguments, separated by spaces.
+    command: str = ""
+}
+
+@derive(std.Json)
+struct SayLine { line: str }
+
+/// What the desktop app knows about the machine it runs on.
+pub struct Place {
+    /// The full path of this program.
+    pub program: str
+    /// The folder with the interface.
+    pub pages: str
+    /// The folder with the learner's files.
+    pub home: str
+    /// Where to look for agents.
+    pub dirs: Vec<str>
+}
+
+pub layer Desk(key: str, place: Place, move agent: std.sync.Shared<std.sync.Mutex<AgentTalk>>): http.App needs { bloodletter.app.Compiler, std.sys.Clock, std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add_endpoint(http.get_route("/{key}/"), 0)?
         b.add_endpoint(http.get_route("/{key}/assets/{file}"), 1)?
@@ -42,6 +84,11 @@ pub layer Desk(key: str, pages: str, home: str): http.App needs { bloodletter.ap
         b.add_endpoint(http.post_route("/{key}/api/check"), 4)?
         b.add_endpoint(http.get_route("/{key}/api/kept"), 5)?
         b.add_endpoint(http.post_route("/{key}/api/keep"), 6)?
+        b.add_endpoint(http.get_route("/{key}/api/agents"), 7)?
+        b.add_endpoint(http.post_route("/{key}/api/agent-start"), 8)?
+        b.add_endpoint(http.post_route("/{key}/api/agent-say"), 9)?
+        b.add_endpoint(http.get_route("/{key}/api/agent-news/{since}"), 10)?
+        b.add_endpoint(http.post_route("/{key}/api/agent-stop"), 11)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -49,15 +96,31 @@ pub layer Desk(key: str, pages: str, home: str): http.App needs { bloodletter.ap
         if !same_key(req.param(0) ?? "", key) { return http.Response.status(404) }
         try {
             match req.route_id() {
-                0 => page(pages)?
-                1 => asset(pages, req.param(1) ?? "")?
-                2 => http.Response.json(200, course_now(home)?)
-                3 => http.Response.json(200, note(home, req.body_bytes())?)
-                4 => http.Response.json(200, check(home, req.body_bytes())?)
-                5 => http.Response.json(200, bloodletter.app.load_kept(home)?)
+                0 => page(place.pages)?
+                1 => asset(place.pages, req.param(1) ?? "")?
+                2 => http.Response.json(200, course_now(place.home)?)
+                3 => http.Response.json(200, note(place.home, req.body_bytes())?)
+                4 => http.Response.json(200, check(place.home, req.body_bytes())?)
+                5 => http.Response.json(200, bloodletter.app.load_kept(place.home)?)
+                7 => http.Response.json(200, offer_agents(place))
+                8 => {
+                    start_agent(place, agent, std.json.decode_bytes<StartAgent>(req.body_bytes())?)?
+                    http.Response.status(204)
+                }
+                9 => {
+                    let say = std.json.decode_bytes<SayLine>(req.body_bytes())?
+                    if say.line.contains("\n") { fail bloodletter.app.Trouble { message: "A message to an agent must be one line." } }
+                    if !give_order(agent, .Say { line: say.line.clone() }) { fail bloodletter.app.Trouble { message: "The agent isn't listening." } }
+                    http.Response.status(204)
+                }
+                10 => http.Response.json(200, agent_news(agent, std.num.parse_u64(req.param(1) ?? "") ?? 0))
+                11 => {
+                    let _ = give_order(agent, .Stop)
+                    http.Response.status(204)
+                }
                 _ => {
                     let note = std.json.decode_bytes<Note>(req.body_bytes())?
-                    bloodletter.app.keep(home, note.name, note.text)?
+                    bloodletter.app.keep(place.home, note.name, note.text)?
                     http.Response.status(204)
                 }
             }
@@ -155,4 +218,39 @@ priv fn check(home: str, body: [u8]) -> Checked needs { bloodletter.app.Compiler
         }
     }
     Checked { state: state.clone(), errors: move errors, report: move report, course: course_now(home)? }
+}
+
+priv fn offer_agents(place: Place) -> Agents needs { std.sys.Fs } {
+    Agents {
+        kinds: [AgentOffer { id: k.id.clone(), name: k.name.clone(), found: find_program(k.program, place.dirs).is_some() } for k in agent_kinds()]
+        folder: agent_folder(place.home)
+        tools: ToolServer {
+            name: "bloodletter", command: place.program.clone(), args: ["mcp"]
+            env: [EnvValue { name: "BLOODLETTER_HOME", value: place.home.clone() }]
+        }
+    }
+}
+
+priv fn agent_folder(home: str) -> str { "$home/agent" }
+
+/// Starts the agent that `wanted` names, in place of the one that runs now.
+priv fn start_agent(place: Place, agent: std.sync.Shared<std.sync.Mutex<AgentTalk>>, wanted: StartAgent) needs { std.sys.Fs } fails { bloodletter.app.Trouble } {
+    let words: Vec<str> = [w.clone() for w in wanted.command.split(" ") if !w.is_empty()]
+    for k in agent_kinds() {
+        if k.id == wanted.id {
+            words = [k.program.clone()]
+            words.append_cloned(k.args)
+        }
+    }
+    if words.is_empty() { fail bloodletter.app.Trouble { message: "There is no agent `${wanted.id}`." } }
+    let .Some(program) = find_program(words[0], place.dirs) else {
+        fail bloodletter.app.Trouble { message: "`${words[0]}` isn't installed on this computer." }
+    }
+    let folder = agent_folder(place.home)
+    try { std.sys.Fs.make_dir_all(folder)? } catch {
+        std.sys.IoError { kind, path } => fail bloodletter.app.trouble_from_io(kind, path)
+    }
+    let _ = give_order(agent, .Stop)
+    let started = give_order(agent, .Start { program, args: words[1..].to_vec(), path: std.text.join(place.dirs, ":"), dir: folder })
+    if !started { fail bloodletter.app.Trouble { message: "The agent isn't listening." } }
 }

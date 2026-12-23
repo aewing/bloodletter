@@ -1,0 +1,171 @@
+namespace bloodletter.desktop
+
+// An AI agent on this machine that speaks the Agent Client Protocol: JSON messages, one per line. The
+// interface writes and reads the messages. This file only runs the agent and carries the lines.
+
+/// An agent we know how to start.
+pub struct AgentKind { pub id: str, pub name: str, pub program: str, pub args: Vec<str> }
+
+pub fn agent_kinds() -> Vec<AgentKind> {
+    [
+        AgentKind { id: "claude", name: "Claude", program: "claude-agent-acp", args: [] },
+        AgentKind { id: "codex", name: "Codex", program: "codex-acp", args: [] },
+        AgentKind { id: "opencode", name: "OpenCode", program: "opencode", args: ["acp"] },
+        AgentKind { id: "gemini", name: "Gemini", program: "gemini", args: ["--acp"] },
+        AgentKind { id: "copilot", name: "GitHub Copilot", program: "copilot", args: ["--acp", "--stdio"] },
+    ]
+}
+
+/// Where programs are: the PATH, and the places where agents install themselves. An app that was
+/// started from a menu or the Dock doesn't get the PATH that the learner's terminal has.
+pub fn program_dirs() -> Vec<str> needs { std.sys.Env } {
+    let dirs: Vec<str> = []
+    if std.sys.Env.var_non_empty("PATH") is .Some(path) {
+        for dir in path.split(":") { if dir.starts_with("/") { dirs.push(dir.clone()) } }
+    }
+    let more: Vec<str> = ["/usr/local/bin", "/opt/homebrew/bin"]
+    if std.sys.Env.var_non_empty("HOME") is .Some(home) {
+        for dir in [".local/bin", ".bun/bin", ".cache/.bun/bin", ".npm-global/bin", ".opencode/bin", ".volta/bin", ".local/share/mise/shims"] {
+            more.push("$home/$dir")
+        }
+    }
+    for dir in more { if !dirs.contains(dir) { dirs.push(dir.clone()) } }
+    dirs
+}
+
+/// The full path of `program`, or `.None` when it isn't installed.
+pub fn find_program(program: str, dirs: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    if program.starts_with("/") { return if std.sys.Fs.exists(program) ?? false { .Some(program.clone()) } else { .None } }
+    for dir in dirs {
+        if std.sys.Fs.exists("$dir/$program") ?? false { return .Some("$dir/$program") }
+    }
+    .None
+}
+
+pub enum Order {
+    Start { program: str, args: Vec<str>, path: str, dir: str }
+    Say { line: str }
+    Stop
+}
+
+/// What the window's requests and the task that runs the agent tell each other.
+pub struct AgentTalk {
+    pub orders: Vec<Order>
+    /// What the agent said and the window didn't fetch yet. `first` is the number of the first line.
+    pub lines: Vec<str>
+    pub first: u64
+    pub running: bool
+    /// Why the agent isn't running, in words. Empty when all is well.
+    pub problem: str
+}
+
+pub fn new_agent_line() -> std.sync.Shared<std.sync.Mutex<AgentTalk>> {
+    std.sync.Shared.new_mutex(AgentTalk { orders: [], lines: [], first: 0, running: false, problem: "" })
+}
+
+/// Asks the task to do something. False when it has too much waiting already.
+pub fn give_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, move order: Order) -> bool {
+    a.with_mutex { mut t =>
+        if t.orders.len() >= 256 { false } else { t.orders.push(move order); true }
+    }
+}
+
+priv fn next_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>) -> Option<Order> {
+    a.with_mutex { mut t => if t.orders.is_empty() { .None } else { .Some(try { t.orders.remove(0)? } catch { std.NotFound { .. } => return .None }) } }
+}
+
+/// The most one agent may say before the window fetches it, so a broken one can't fill the memory.
+priv const MAX_WAITING_LINES: u64 = 20_000
+priv const MAX_LINE_BYTES: u64 = 16_777_216
+priv const TICK_NS: u64 = 40_000_000
+
+/// Runs agents, one at a time, until `stop` is set.
+pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>) needs { std.sys.Clock, std.sys.Process } {
+    while !stop.load(.Acquire) {
+        match next_order(a) {
+            .Some(.Start { program, args, path, dir }) => run_agent(a, stop, program, args, path, dir)
+            .Some(_) => {}
+            .None => std.sys.Clock.sleep(std.time.nanos(TICK_NS))
+        }
+    }
+}
+
+/// Runs one agent until it ends or is told to stop.
+priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>, program: str, args: Vec<str>, path: str, dir: str) needs { std.sys.Process } {
+    // `env` starts the program with everything we have, and a PATH on which it finds its own parts.
+    let words: Vec<str> = ["PATH=$path", program.clone()]
+    words.append_cloned(args)
+    let command = std.sys.Command {
+        program: "/usr/bin/env", args: move words, cwd: dir.clone(), stdout: .Capture, stderr: .Null, timeout_ns: 0
+    }
+    let options = std.sys.SpawnOptions { stderr: .Null, ..std.sys.SpawnOptions.piped() }
+    let child = try { std.sys.spawn_io(command, options)? } catch {
+        std.sys.IoError { .. } => {
+            a.with_mutex { mut t => t.running = false; t.problem = "It couldn't be started." }
+            return
+        }
+    }
+    a.with_mutex { mut t =>
+        t.first += t.lines.len()
+        t.lines.clear()
+        t.running = true
+        t.problem = ""
+    }
+    let waiting = std.bytes.Bytes.new()
+    let problem = loop {
+        if stop.load(.Acquire) { break "" }
+        let order = next_order(a)
+        if order is .Some(.Stop) { break "" }
+        if order is .Some(.Say { line }) {
+            let sent = try { child.write_all(std.bytes.of_str("$line\n"))?; true } catch { std.sys.IoError { .. } => false }
+            if !sent { break "It stopped listening." }
+        }
+        let read = try { child.read_stdout_within(mut waiting, if order.is_some() { 0 } else { TICK_NS })? } catch {
+            std.sys.IoError { kind: .TimedOut, .. } => continue
+            std.sys.IoError { .. } => break "The connection to it broke."
+        }
+        if read == 0 { break "It ended by itself." }
+        if waiting.len() > MAX_LINE_BYTES { break "It sent a message that is too long." }
+        if !keep_lines(a, mut waiting) { break "It said more than the window could take in." }
+    }
+    child.abort()
+    a.with_mutex { mut t => t.running = false; t.problem = problem.clone() }
+}
+
+/// Moves the complete lines in `waiting` to where the window finds them. False when too many wait.
+priv fn keep_lines(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut waiting: std.bytes.Bytes) -> bool {
+    let at: u64 = 0
+    let lines: Vec<str> = []
+    while at < waiting.len() {
+        let end = waiting.view_of().find_byte(at, waiting.len(), '\n')
+        if end == waiting.len() { break }
+        let line = std.text.from_utf8_lossy(waiting.view_of()[at..end])
+        if !line.is_empty() { lines.push(move line) }
+        at = end + 1
+    }
+    waiting.consume(at)
+    a.with_mutex { mut h =>
+        h.lines.append_cloned(lines)
+        h.lines.len() <= MAX_WAITING_LINES
+    }
+}
+
+@derive(std.Json)
+pub struct News {
+    pub lines: Vec<str>
+    /// The number to ask from next time.
+    pub next: u64
+    pub running: bool
+    pub problem: str
+}
+
+/// What the agent said from line number `since` on. Older lines are forgotten.
+pub fn agent_news(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, since: u64) -> News {
+    a.with_mutex { mut h =>
+        let done = if since > h.first { std.num.min(since - h.first, h.lines.len()) } else { 0 }
+        let rest: Vec<str> = h.lines.slice(done, h.lines.len())
+        h.first += done
+        h.lines = rest.clone()
+        News { next: h.first + rest.len(), lines: move rest, running: h.running, problem: h.problem.clone() }
+    }
+}

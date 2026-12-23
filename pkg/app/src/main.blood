@@ -14,7 +14,8 @@ pub fn main() -> u8 {
     }
 }
 
-priv fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+/// Does what the arguments ask, for the program's `main` and the desktop app's.
+pub fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let args = std.os.args()
     let command = if args.len() > 0 { args[0].clone() } else { "" }
     try {

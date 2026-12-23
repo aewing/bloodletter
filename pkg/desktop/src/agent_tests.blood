@@ -1,0 +1,39 @@
+namespace bloodletter.desktop
+
+/// Waits until `found` says yes to the news, for at most five seconds.
+priv fn wait_for(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut since: u64, mut seen: Vec<str>, wanted: str) -> bool needs { std.sys.Clock } {
+    for _ in 0..500 {
+        let news = agent_news(a, since)
+        since = news.next
+        seen.append_cloned(news.lines)
+        if seen.contains(wanted) || (!news.running && news.problem == wanted) { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    false
+}
+
+test "carries lines to an agent and back, and notices when it ends" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let a = new_agent_line()
+        defer std.sync.Shared.release_mutex(move a)
+        let stop = std.sync.Atomic.new(false)
+        let since: u64 = 0
+        let seen: Vec<str> = []
+        let (echoed, ended, missing) = scope {
+            let task = fork { attend(a, stop) }
+            assert give_order(a, .Start { program: "sh", args: ["-c", "read x; echo \"got $$x\"; echo two; read y"], path: "/usr/bin:/bin", dir: "/" })
+            assert give_order(a, .Say { line: "one" })
+            let echoed = wait_for(a, mut since, mut seen, "two")
+            assert give_order(a, .Say { line: "bye" })
+            let ended = wait_for(a, mut since, mut seen, "It ended by itself.")
+            assert give_order(a, .Start { program: "sleep", args: ["60"], path: "/usr/bin:/bin", dir: "/" })
+            assert give_order(a, .Stop)
+            let stopped = wait_for(a, mut since, mut seen, "")
+            stop.store(true, .Release)
+            std.tasks.Task.join_ok(move task)
+            (echoed, ended, stopped)
+        }
+        assert echoed && ended && missing
+        assert seen == ["got one", "two"]
+    }
+}

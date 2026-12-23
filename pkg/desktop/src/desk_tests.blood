@@ -20,6 +20,8 @@ priv fn body_text(r: http.Response) -> str fails { std.Malformed } {
     }
 }
 
+priv fn place() -> Place { Place { program: "/app/bloodletter", pages: "/pages", home: "/home/l", dirs: ["/bin"] } }
+
 priv fn set_up() needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("/pages/assets")?
     std.sys.write_text("/pages/index.html", "<meta name=\"host\" content=\"web\" />")?
@@ -30,7 +32,7 @@ priv fn set_up() needs { std.sys.Fs } fails { std.sys.IoError } {
 test "answers only addresses that hold the key" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         set_up()?
-        provide { Desk(KEY, "/pages", "/home/l") } {
+        provide { Desk(KEY, place(), new_agent_line()) } {
             assert http.call(.Get, "/$KEY/").status == 200
             assert http.call(.Get, "/$KEY/assets/a.js").status == 200
             for path in ["/", "/wrong/", "/0123456789abcdee/", "/wrong/api/course", "/wrong/assets/a.js"] {
@@ -44,7 +46,7 @@ test "answers only addresses that hold the key" {
 test "the page learns that it runs in the desktop app, and allows no outside scripts" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         set_up()?
-        provide { Desk(KEY, "/pages", "/home/l") } {
+        provide { Desk(KEY, place(), new_agent_line()) } {
             let page = http.call(.Get, "/$KEY/")
             assert body_text(page)?.contains("content=\"desktop\"")
             assert (page.header("Content-Security-Policy") ?? "").contains("default-src 'self'")
@@ -60,7 +62,7 @@ test "file names can't climb out of the folder" {
 test "a right answer is noted and a wrong one isn't" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         set_up()?
-        provide { Desk(KEY, "/pages", "/home/l") } {
+        provide { Desk(KEY, place(), new_agent_line()) } {
             let wrong = body_text(http.call(.Post, "/$KEY/api/check", "", "{\"concept\":\"borrow\",\"exercise\":\"borrow-1\",\"code\":\"x\"}"))?
             assert wrong.contains("\"state\":\"refused\"") && wrong.contains("use_after_move") && !wrong.contains("\"Alone\"")
             let right = body_text(http.call(.Post, "/$KEY/api/check", "", "{\"concept\":\"borrow\",\"exercise\":\"borrow-1\",\"code\":\"good\"}"))?
@@ -72,9 +74,25 @@ test "a right answer is noted and a wrong one isn't" {
 test "says what is wrong with a bad request" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         set_up()?
-        provide { Desk(KEY, "/pages", "/home/l") } {
+        provide { Desk(KEY, place(), new_agent_line()) } {
             assert http.call(.Post, "/$KEY/api/check", "", "{").status == 400
             assert body_text(http.call(.Post, "/$KEY/api/event", "", "{\"kind\":\"solved\",\"concept\":\"borrow\",\"exercise\":\"borrow-1\"}"))?.contains("no event `solved`")
+        }
+    }
+}
+
+test "offers the agents that are installed, with the teaching tools" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up()?
+        std.sys.Fs.make_dir_all("/bin")?
+        std.sys.write_text("/bin/opencode", "")?
+        provide { Desk(KEY, place(), new_agent_line()) } {
+            let offer = body_text(http.call(.Get, "/$KEY/api/agents"))?
+            assert offer.contains("{\"id\":\"opencode\",\"name\":\"OpenCode\",\"found\":true}")
+            assert offer.contains("\"id\":\"claude\",\"name\":\"Claude\",\"found\":false")
+            assert offer.contains("\"command\":\"/app/bloodletter\",\"args\":[\"mcp\"]")
+            assert body_text(http.call(.Post, "/$KEY/api/agent-start", "", "{\"id\":\"claude\"}"))?.contains("isn't installed")
+            assert http.call(.Post, "/$KEY/api/agent-start", "", "{\"id\":\"opencode\"}").status == 204
         }
     }
 }
