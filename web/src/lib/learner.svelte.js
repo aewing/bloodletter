@@ -24,6 +24,9 @@ class Learner {
 	/** How much of the compiler is still on its way, in words. Empty once it can check. */
 	waiting = $derived(desktop || checker.ready ? '' : checker.arrived < 1 ? `Getting the compiler, ${Math.floor(checker.arrived * 100)}%` : 'Starting the compiler');
 
+	/** Whether someone has just arrived and done nothing yet. */
+	fresh = $derived(this.concepts.every((concept) => concept.level === 'Unseen'));
+
 	constructor() {
 		addEventListener('storage', (event) => {
 			if (event.key === KEY) this.#saved = event.newValue ?? '';

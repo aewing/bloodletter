@@ -1,4 +1,5 @@
 // Runs the compiler beside the page, so typing stays smooth while it works.
+import { decompress } from 'fzstd';
 import files from '../generated/checker.json';
 import { Compiler } from './module.js';
 
@@ -14,24 +15,19 @@ async function shelf() {
 	return caches.open(name);
 }
 
-async function load({ name, size }, base, kept) {
+async function load({ name }, base, kept) {
 	const url = new URL(`${name}?${files.made}`, base).href;
 	const saved = await kept?.match(url);
 	const response = saved ?? (await fetch(url));
 	if (!response.ok) throw Error(`The compiler didn't arrive (${response.status}).`);
 	const parts = [];
-	let own = 0;
 	for await (const part of response.body) {
 		parts.push(part);
-		// Some servers unpack the file on the way, so more can arrive than was sent.
-		const counted = Math.min(own + part.length, size);
-		arrived += counted - own;
-		own = counted;
+		arrived += part.length;
 		self.postMessage({ arrived: arrived / total });
 	}
 	const packed = new Uint8Array(await new Blob(parts).arrayBuffer());
-	const zipped = packed[0] === 0x1f && packed[1] === 0x8b;
-	const bytes = zipped ? new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : packed;
+	const bytes = decompress(packed);
 	// Only a whole file is worth keeping. A full disk just means it is fetched again next time.
 	if (!saved) await kept?.put(url, new Response(packed)).catch(console.warn);
 	return bytes;

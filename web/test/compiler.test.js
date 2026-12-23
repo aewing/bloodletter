@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { test } from 'node:test';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { gunzipSync } from 'node:zlib';
+import { decompress } from 'fzstd';
 import { Compiler } from '../src/compiler/module.js';
 import { openStudy } from '../src/lib/study-module.js';
 
@@ -18,7 +18,7 @@ async function study() {
 
 async function compiler() {
 	const files = JSON.parse(file('../src/generated/checker.json'));
-	const read = ({ name }) => new Uint8Array(gunzipSync(file(`../public/checker/${name}`)));
+	const read = ({ name }) => decompress(file(`../public/checker/${name}`));
 	return Compiler.open(read(files.module), files.library.map((entry) => [entry.path, read(entry)]));
 }
 

@@ -1,7 +1,7 @@
 // The page is in the address after `#`, so back, forward and links work with no server.
 const read = () => {
 	const [view = '', id = '', part = ''] = location.hash.replace(/^#\/?/, '').split('/');
-	return { view: view === 'manual' ? 'manual' : 'learn', id: decodeURIComponent(id), part: decodeURIComponent(part) };
+	return { view: ['manual', 'about'].includes(view) ? view : 'learn', id: decodeURIComponent(id), part: decodeURIComponent(part) };
 };
 
 let current = $state(read());

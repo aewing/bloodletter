@@ -7,7 +7,7 @@ Bloodletter is a website and a desktop app. Both have the same lessons, exercise
 **[Open the website](https://aewing.github.io/bloodletter/)**
 
 > [!NOTE]
-> This is an early version. The app isn't published yet.
+> This is an early version, and so is Blood: its makers call it early pre-alpha and advise against using it in production. There is no download of the desktop app yet.
 
 ## What you get
 

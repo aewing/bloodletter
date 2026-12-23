@@ -5,6 +5,7 @@
 	import { theme } from './lib/theme.svelte.js';
 	import { tutor } from './lib/tutor/tutor.svelte.js';
 	import { update } from './lib/update.svelte.js';
+	import About from './parts/About.svelte';
 	import Learn from './parts/Learn.svelte';
 	import Manual from './parts/Manual.svelte';
 	import Tutor from './parts/Tutor.svelte';
@@ -24,6 +25,7 @@
 	<nav aria-label="Main">
 		<a href={link('learn')} aria-current={route.view === 'learn' ? 'page' : undefined}>Learn</a>
 		<a href={link('manual')} aria-current={route.view === 'manual' ? 'page' : undefined}>Manual</a>
+		<a href={link('about')} aria-current={route.view === 'about' ? 'page' : undefined}>About</a>
 	</nav>
 	{#if update.ready}<button class="update" onclick={() => update.take()}>Update</button>{/if}
 	<button class="tutor" aria-pressed={tutor.shown} onclick={() => tutor.show(!tutor.shown)}>Tutor</button>
@@ -40,7 +42,7 @@
 	</main>
 {:else}
 	<div class={['work', tutor.shown && 'tutoring']}>
-		<div class="view">{#if route.view === 'manual'}<Manual />{:else}<Learn />{/if}</div>
+		<div class="view">{#if route.view === 'manual'}<Manual />{:else if route.view === 'about'}<About />{:else}<Learn />{/if}</div>
 		{#if tutor.shown}<Tutor />{/if}
 	</div>
 {/if}

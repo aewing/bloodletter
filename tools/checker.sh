@@ -10,10 +10,10 @@ export PATH="$HOME/.blood/bin:$PATH"
 version=$(sed -n 's/^ *toolchain: "\(.*\)"$/\1/p' workspace.blood)
 toolchain=$HOME/.blood/toolchains/v$version
 out=$root/web/public/checker
-made=$(cat "$0" checker/* | sha256sum | cut -c1-16)-$version
+made=$(cat "$0" tools/checker-pack.mjs checker/* | sha256sum | cut -c1-16)-$version
 
 list=web/src/generated/checker.json
-if [ -f "$out/checker.wasm.gz" ] && grep -q "\"made\":\"$made\"" "$list" 2>/dev/null; then
+if [ -f "$out/checker.wasm.zst" ] && grep -q "\"made\":\"$made\"" "$list" 2>/dev/null; then
 	exit 0
 fi
 
@@ -52,23 +52,5 @@ chmod +x "$work/ld"
 (cd "$work/module" && BLOOD_STD_STORE=$work/std BLOOD_WASM_LD=$work/ld BLOOD_OBJ_CACHE=0 \
 	blood build checker --target wasm32-unknown-unknown --emit cdylib -o "$work/checker.wasm")
 
-# Compressed here, so it makes no difference what the web host can do.
-mkdir -p "$out"
-rm -f "$out"/*.gz
-library=$(echo "$toolchain"/std-store/k2-std/*)
-gzip -9 -n -c "$work/checker.wasm" > "$out/checker.wasm.gz"
-gzip -9 -n -c "$toolchain/std-store/sysroot.k2" > "$out/sysroot.k2.gz"
-for file in genesis.k2 backing.pack std.names; do
-	gzip -9 -n -c "$library/$file" > "$out/$file.gz"
-done
+node tools/checker-pack.mjs "$work/checker.wasm" "$toolchain/std-store" "$version" "$made"
 cat "$toolchain/LICENSE" "$toolchain/THIRD-PARTY-NOTICES.md" "$toolchain/UNICODE-LICENSE.txt" > "$out/licenses.txt"
-mkdir -p web/src/generated
-LIST=$list node -e '
-	const { statSync, writeFileSync } = require("node:fs");
-	const [out, version, made, key] = process.argv.slice(1);
-	const at = { "sysroot.k2": "sysroot.k2" };
-	for (const name of ["genesis.k2", "backing.pack", "std.names"]) at[name] = `k2-std/${key}/${name}`;
-	const files = Object.entries(at).map(([name, path]) => ({ name: `${name}.gz`, path, size: statSync(`${out}/${name}.gz`).size }));
-	const module = { name: "checker.wasm.gz", size: statSync(`${out}/checker.wasm.gz`).size };
-	writeFileSync(process.env.LIST, JSON.stringify({ version, made, module, library: files }));
-' "$out" "$version" "$made" "$(basename "$library")"

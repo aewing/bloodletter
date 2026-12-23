@@ -62,6 +62,10 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: web
+      - run: npm run test:browsers
+        working-directory: web
       - run: tools/package.sh
       - name: The packaged app needs nothing else on the computer
         run: |

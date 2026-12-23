@@ -31,8 +31,11 @@
 	});
 </script>
 
-<article>
+<main>
 	<div class="page">
+		{#if learner.fresh}
+			<p class="new">Blood is a new systems programming language. You can learn it here even if you have never programmed. <a href={link('about')}>About Blood and this course</a></p>
+		{/if}
 		<p class="status">{status}{#if due}, {due.toLowerCase()}{/if}</p>
 		<h1>{concept.name}</h1>
 		{#if needs.length}
@@ -79,11 +82,12 @@
 			{/key}
 		</section>
 	{/if}
-</article>
+</main>
 
 <style>
-	article { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); min-height: 0; }
+	main { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); min-height: 0; }
 	.page { overflow-y: auto; padding: 34px 34px 50px; }
+	.new { margin: 0 0 24px; padding: 11px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--soft); }
 	.status { margin: 0 0 8px; color: var(--soft); font-size: 14px; }
 	h1 { font: 600 38px/1.08 var(--read); letter-spacing: -0.022em; margin: 0 0 16px; text-wrap: balance; }
 	h2 { font: 600 20px/1.3 var(--read); margin: 32px 0 10px; }
@@ -99,7 +103,7 @@
 	.pick button { padding: 11px 0 9px; color: var(--soft); white-space: nowrap; border-bottom: 2px solid transparent; }
 	.pick button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--blood); }
 	@container (max-width: 820px) {
-		article { display: block; overflow-y: auto; }
+		main { display: block; overflow-y: auto; }
 		.page { overflow: visible; padding: 26px 20px; }
 		section { border-left: 0; border-top: 1px solid var(--line); height: 760px; }
 	}

@@ -87,6 +87,7 @@
 				{#if verdict.state !== 'passed'}<pre>{verdict.report}</pre>{/if}
 			</div>
 		{/if}
+		{#if learner.waiting && !busy && !verdict}<p class="loading">{learner.waiting}. It runs on your device, so it only loads once.</p>{/if}
 		<div class="actions">
 			{#if verdict?.state === 'passed'}{@render next()}{/if}
 			<button class={['button', verdict?.state !== 'passed' && 'main']} onclick={submit} disabled={busy}>{busy ? learner.waiting || 'Checking…' : 'Check my code'}</button>
@@ -117,6 +118,7 @@
 	.verdict strong { color: var(--blood); font-size: 16px; }
 	.verdict.passed strong { color: var(--good); }
 	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+	.loading { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
 	.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 	.actions span { color: var(--soft); }
 	.quiet { border-color: transparent; background: none; color: var(--soft); margin-left: auto; }

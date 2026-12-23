@@ -25,6 +25,8 @@
 	/** Colours the Blood code in a page made from Markdown. */
 	function colourAll(node) {
 		for (const code of node.querySelectorAll('code.language-blood')) void colour(code);
+		// The arrow keys can then scroll code that is wider than the page.
+		for (const pre of node.querySelectorAll('pre')) if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
 	}
 	const show = (part) => (node) => {
 		if (part === route.part) node.scrollIntoView();
@@ -63,7 +65,8 @@
 		{/each}
 	</nav>
 	{#key `${page?.id}/${route.part}`}
-		<main>
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<main tabindex="0">
 			<div class="page">
 				{#if !page}
 					<h1>Manual</h1>
@@ -89,7 +92,7 @@
 					{/if}
 					{#each page.entries as entry (entry.symbol)}
 						<section {@attach show(entry.symbol)}>
-							<h3><code {@attach (node) => void colour(node)}>{entry.usage}</code></h3>
+							<h2 class="call"><code {@attach (node) => void colour(node)}>{entry.usage}</code></h2>
 							<div class="prose">{@html html(entry.about)}</div>
 							{#if entry.fails.length || entry.needs.length}
 								<p class="also">
@@ -133,14 +136,15 @@
 	nav a.code { font: 12.5px/1.6 var(--code); }
 	nav .all { display: none; }
 	.none { padding: 10px; color: var(--soft); }
+	main:focus-visible { outline-offset: -2px; }
 	main { overflow-y: auto; padding: 42px 40px 90px; }
 	.page { max-width: 740px; margin: 0 auto; }
 	h1 { font: 600 38px/1.08 var(--read); letter-spacing: -0.022em; margin: 0 0 16px; }
 	main h2 { font: 600 24px/1.2 var(--read); margin: 40px 0 8px; }
 	section { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
 	section h2 { margin-top: 0; }
-	h3 { margin: 0 0 8px; }
-	h3 code { font: 600 14.5px/1.5 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+	section .call { margin: 0 0 8px; }
+	.call code { font: 600 14.5px/1.5 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 	section .prose { font-size: 17px; }
 	.also { color: var(--soft); margin: 0 0 14px; }
 	.also code { font: 12.5px var(--code); }
