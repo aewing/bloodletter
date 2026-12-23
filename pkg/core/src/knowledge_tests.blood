@@ -1,0 +1,26 @@
+namespace bloodletter.core
+
+test "reading never counts as solving" {
+    assert next_level(.Unseen, .Read) == Level.Read
+    assert next_level(.Alone, .Read) == Level.Alone
+}
+
+test "a hint caps what one exercise can prove" {
+    assert next_level(.Read, .SolvedWithHelp) == Level.Helped
+    assert next_level(.Read, .SolvedAlone) == Level.Alone
+}
+
+test "only recall after a gap proves it was kept" {
+    assert next_level(.Alone, .SolvedAlone) == Level.Alone
+    assert next_level(.Alone, .Recalled) == Level.Kept
+}
+
+test "a miss lowers a level but never raises one" {
+    assert next_level(.Kept, .Missed) == Level.Helped
+    assert next_level(.Read, .Missed) == Level.Read
+    assert next_level(.Unseen, .Missed) == Level.Unseen
+}
+
+test "review gaps triple, then stop growing" {
+    assert [review_gap_days(n) for n in 0..6u32] == [1, 3, 9, 27, 81, 81]
+}

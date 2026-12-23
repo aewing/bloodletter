@@ -1,0 +1,7 @@
+/// What a learner knows and when to check it again. No files, network or clock, so the same code
+/// runs in the local app and as WebAssembly in a browser.
+Package {
+    name: "bloodletter.core"
+    src: "src"
+    caps: []
+}

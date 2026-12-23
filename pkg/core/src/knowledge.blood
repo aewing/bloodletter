@@ -1,0 +1,41 @@
+namespace bloodletter.core
+
+/// How well someone knows a concept, weakest first.
+@derive(Copy, Eq, Ord, Show, std.Json)
+pub enum Level { Unseen, Read, Helped, Alone, Kept }
+
+/// Something that happened while learning a concept. Only these change a `Level`: code in
+/// someone's repository isn't evidence, because an agent may have written it.
+@derive(Copy, Eq, Show, std.Json)
+pub enum Evidence {
+    /// Read the manual page or an explanation.
+    Read
+    /// Finished an exercise after a hint.
+    SolvedWithHelp
+    /// Finished an exercise without a hint.
+    SolvedAlone
+    /// Finished an exercise without a hint once a review was due.
+    Recalled
+    /// Didn't finish an exercise.
+    Missed
+}
+
+/// The level after `seen`. A miss drops someone who had solved it alone back to `Helped`, and
+/// nothing else lowers a level.
+pub fn next_level(level: Level, seen: Evidence) -> Level {
+    match seen {
+        .Read => std.num.max(level, Level.Read),
+        .SolvedWithHelp => std.num.max(level, Level.Helped),
+        .SolvedAlone => std.num.max(level, Level.Alone),
+        .Recalled => Level.Kept,
+        .Missed => std.num.min(level, Level.Helped),
+    }
+}
+
+/// Days to wait before checking a concept again, after `streak` recalls in a row. Each recall
+/// triples the wait, up to 81 days.
+pub fn review_gap_days(streak: u32) -> u32 {
+    let days: u32 = 1
+    for _ in 0..std.num.min(streak, 4) { days = days * 3 }
+    days
+}
