@@ -4,9 +4,9 @@ priv const KEY: str = "0123456789abcdef"
 
 /// A toolchain that passes any code with `good` in it.
 layer FakeCompiler: bloodletter.app.Compiler {
-    fn judge(code: str, _tests: str) -> bloodletter.app.Verdict {
-        if code.contains("good") { return bloodletter.app.Verdict.Passed }
-        bloodletter.app.Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
+    fn judge(code: str, _tests: str) -> bloodletter.core.Verdict {
+        if code.contains("good") { return bloodletter.core.Verdict.Passed }
+        bloodletter.core.Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
     }
     fn guide(topic: str) -> str { "About $topic" }
     fn version() -> str { "0.0.19" }
@@ -88,11 +88,11 @@ test "offers the agents that are installed, with the teaching tools" {
         std.sys.write_text("/bin/opencode", "")?
         provide { Desk(KEY, place(), new_agent_line()) } {
             let offer = body_text(http.call(.Get, "/$KEY/api/agents"))?
-            assert offer.contains("{\"id\":\"opencode\",\"name\":\"OpenCode\",\"found\":true}")
-            assert offer.contains("\"id\":\"claude\",\"name\":\"Claude\",\"found\":false")
-            assert offer.contains("\"command\":\"/app/bloodletter\",\"args\":[\"mcp\"]")
+            assert offer.contains("{\"id\":\"opencode\",\"name\":\"OpenCode\",\"speaks\":\"acp\",\"found\":true}")
+            assert offer.contains("\"id\":\"claude\",\"name\":\"Claude Code\",\"speaks\":\"claude\",\"found\":false")
+            assert offer.contains("\"command\":\"/app/bloodletter\",\"args\":[\"mcp\",\"--beside\"]")
             assert body_text(http.call(.Post, "/$KEY/api/agent-start", "", "{\"id\":\"claude\"}"))?.contains("isn't installed")
-            assert http.call(.Post, "/$KEY/api/agent-start", "", "{\"id\":\"opencode\"}").status == 204
+            assert http.call(.Post, "/$KEY/api/agent-start", "", "{\"id\":\"opencode\"}").status == 200
         }
     }
 }

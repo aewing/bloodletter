@@ -74,13 +74,9 @@ priv fn serve(listener: std.os.Fd, key: str, place: Place, agent: std.sync.Share
     }
 }
 
-/// The folder with the interface: `BLOODLETTER_PAGES`, or `share/bloodletter` beside the program's.
-priv fn pages_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { bloodletter.app.Trouble, std.sys.IoError } {
-    let dir = if std.sys.Env.var_non_empty("BLOODLETTER_PAGES") is .Some(given) { given.clone() } else {
-        let program = std.sys.Process.self_path()?
-        let bin = std.path.parent(program) ?? "/"
-        "${std.path.parent(bin) ?? "/"}/share/bloodletter"
-    }
+/// The folder with the interface: `BLOODLETTER_PAGES`, or the one that came with the program.
+priv fn pages_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { bloodletter.app.Trouble } {
+    let dir = if std.sys.Env.var_non_empty("BLOODLETTER_PAGES") is .Some(given) { given.clone() } else { bloodletter.app.installed("lib/bloodletter/pages") }
     if !(std.sys.Fs.exists("$dir/index.html") ?? false) { fail bloodletter.app.Trouble { message: "The interface is missing from `$dir`." } }
     dir
 }

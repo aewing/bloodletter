@@ -22,7 +22,8 @@ static struct {
 	void (*g_set_prgname)(const char *);
 	unsigned long (*g_signal_connect_data)(Object, const char *, Callback, void *, void *, int);
 	int (*g_app_info_launch_default_for_uri)(const char *, void *, void *);
-	Object (*webkit_web_view_new)(void);
+	Object (*webkit_web_context_new_ephemeral)(void);
+	Object (*webkit_web_view_new_with_context)(Object);
 	void (*webkit_web_view_load_uri)(Object, const char *);
 	Object (*webkit_navigation_policy_decision_get_navigation_action)(Object);
 	Object (*webkit_navigation_action_get_request)(Object);
@@ -68,7 +69,8 @@ static bool load(void) {
 	FIND(g_set_prgname);
 	FIND(g_signal_connect_data);
 	FIND(g_app_info_launch_default_for_uri);
-	FIND(webkit_web_view_new);
+	FIND(webkit_web_context_new_ephemeral);
+	FIND(webkit_web_view_new_with_context);
 	FIND(webkit_web_view_load_uri);
 	FIND(webkit_navigation_policy_decision_get_navigation_action);
 	FIND(webkit_navigation_action_get_request);
@@ -88,7 +90,8 @@ int bl_window_run(const char *url, size_t length) {
 	lib.g_set_prgname("bloodletter");
 	if (!lib.gtk_init_check(NULL, NULL)) return 2;
 	Object window = lib.gtk_window_new(0);
-	Object view = lib.webkit_web_view_new();
+	// The app keeps everything itself, so the web view has nothing to store.
+	Object view = lib.webkit_web_view_new_with_context(lib.webkit_web_context_new_ephemeral());
 	lib.gtk_window_set_title(window, "Bloodletter");
 	lib.gtk_window_set_icon_name(window, "bloodletter");
 	lib.gtk_window_set_default_size(window, 1360, 860);

@@ -28,3 +28,37 @@ jobs:
       - run: blood build pkg/app -o out/bloodletter
       - run: out/bloodletter verify
       - run: tools/lesson_test.py out/bloodletter
+      - run: blood build bloodletter.desktop -o out/bloodletter-desktop
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: tools/setup.sh
+      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood build bloodletter.desktop -o out/bloodletter-desktop
+      - run: blood build pkg/app -o out/bloodletter
+      - run: out/bloodletter verify
+      - run: tools/lesson_test.py out/bloodletter
+
+  # The interface, and Blood's compiler as the website uses it.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - run: tools/setup.sh
+      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: tools/web-assets.sh
+      - run: tools/checker.sh
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web

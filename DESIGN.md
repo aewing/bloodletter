@@ -1,6 +1,6 @@
 # Bloodletter design
 
-Bloodletter helps people learn programming languages and their libraries. Blood is the first language. An AI does the tutoring. Bloodletter holds the manual, checks the exercises and remembers what the learner knows.
+Bloodletter helps people learn programming languages and their libraries. Blood is the first language. It is a website that people open and a desktop app that they double-click. Both hold lessons, exercises that Blood's own compiler checks, the manual, a record of what the learner knows, and an AI tutor.
 
 ## Rules
 
@@ -8,36 +8,44 @@ Bloodletter helps people learn programming languages and their libraries. Blood 
 2. **Knowledge needs evidence.** Only finished exercises and later recall raise a level. Code in the learner's repositories proves nothing, because an agent may have written it.
 3. **Knowledge can go stale.** When a release changes something a concept depends on, the concept is marked as changed and its exercises run again.
 4. **Any AI works.** Nothing depends on one provider.
-5. **Local first.** Progress stays on the learner's machine. Nothing is sent anywhere except to the AI the learner connects.
-6. **No secrets through unaudited TLS.** Blood's own TLS is unaudited. Until that changes, requests that carry an API key go through `curl`, with the key passed on standard input and never in the arguments.
+5. **No terminal.** Everything a learner needs, from installing to connecting an AI, happens in the interface. The app brings its own compiler and never asks for a command.
+6. **Local first.** Progress stays on the learner's machine, and lessons work without a connection. Nothing is sent anywhere except to the AI the learner connects.
+7. **No secrets through unaudited TLS.** Blood's own TLS is unaudited. Requests that carry an API key are made by the browser engine that shows the interface.
 
 ## Shape
 
-One core written in Blood, one web interface, two ways to run them.
+One interface, the rules and lessons in Blood, and two ways to run them.
 
 | Part | What it does |
 |---|---|
-| `bloodletter.core` | Concepts, levels, reviews and exercise rules. No files, network or clock. Compiles natively and to WebAssembly. |
-| Local app | One Blood program. Serves the interface on localhost, runs the compiler, stores progress, speaks MCP and starts agents over ACP. |
-| Web version | The same interface with the core as WebAssembly. Works offline after the first visit. |
-| Interface | Svelte, with Monaco as the code editor. |
+| `bloodletter.core` | Concepts, levels, reviews, exercise rules and what the compiler's answers mean. No files, network or clock. Compiles natively and to WebAssembly. |
+| `bloodletter.lessons` | The subjects, concepts and exercises. |
+| `bloodletter.study` | What the interface shows and records. Shared by the website and the desktop app. |
+| Interface (`web/`) | Svelte, compiled by Blood Runes, with Monaco as the code editor. |
+| Website | The interface, `bloodletter.web` and Blood's compiler, all in the page. Static files, no server. |
+| Desktop app (`bloodletter.desktop`) | One Blood program: a native window with the system's web view, the compiler beside it, the stored progress, the tools for AI agents, and the learner's own AI programs. |
+| `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and for a command of its own. |
 | `monaco-blood` | Blood support for Monaco, as an npm package that other projects can use. |
 
-There is no Electron. The local app opens in the browser, and a small native window can come later.
+There is no Electron and no bundled browser. The window uses WebKitGTK on Linux and WKWebView on macOS.
 
-**The web version can't check new code yet.** The Blood compiler isn't known to run in a browser. It has an evaluator that needs no LLVM, so this may be possible, and it is worth its own experiment. Until then the web version has the manual, the exercises that were already checked, and progress. It never runs learners' code on a server.
+**Website.** `checker/` compiles Blood's own compiler to WebAssembly: a small entry of ours over the released sources, with a few lines changed where they assume an operating system. It runs in a worker, checks against the released standard library and gives the same answers as the native compiler for every exercise. It arrives when the learner opens their first exercise and stays on their device, as the rest of the site does, so later visits need no connection. Learners' code never leaves the page.
 
-**The hosted site doesn't talk to the local app.** Browsers ask for permission before a site may reach localhost. The local app serves its own copy of the interface instead.
+**Desktop app.** The window shows the same interface from a private server inside the program. The server listens on the loopback address only, at a random port, and every address starts with a random key, so other pages and other users can't reach it. Browser storage belongs to a port, so the app keeps drafts, settings and keys in its own private files.
 
-## Connecting an AI
+**The website doesn't talk to the desktop app.** Browsers ask for permission before a site may reach localhost, and neither needs the other.
 
-1. **MCP.** The learner's own agent uses Bloodletter's tools. This comes first because it needs no interface and no key.
-2. **ACP.** Bloodletter starts the learner's agent and gives it the same MCP server when it opens a session. Local app only.
-3. **API.** Any OpenAI-compatible or Anthropic-compatible address and key. This needs a tutor loop of our own, so it comes last.
+## The tutor
+
+The tutor sits beside the lesson. It sees the lesson, the learner's code, the tests and the compiler's last answer, and it has tools to read the manual, look at progress, try code with the compiler and write exercises. The learner chooses what powers it:
+
+1. **An AI program on the computer** (desktop app). Claude Code, Codex, or any agent that speaks the Agent Client Protocol. The app finds the ones that are installed and uses the account the learner is signed in with. An agent gets our tools and nothing it could change the computer with. Where an agent can't be held to that, it asks and the learner decides.
+2. **A key** (website and desktop app). Claude, OpenAI, or any address that works like either, including models on the learner's own computer.
+3. **The learner's own AI app.** `bloodletter mcp` offers the same teaching to any MCP client, for people who would rather stay there.
+
+The tutor's guide and the tools' descriptions are what make an AI a tutor: teach one concept at a time, let the learner write the code, hint before answering, and believe the compiler over its own memory. Change them with the same care as code.
 
 The MCP server speaks two forms of the protocol. Since `2026-07-28` there is no handshake and every request names its version. Earlier versions start with `initialize`. AI apps move at their own speed, so keep both until the older ones are gone.
-
-A tool's descriptions and the server's instructions are what make the AI a tutor: teach one concept at a time, let the learner write the code, hint before answering, and believe the compiler over its own memory. Change them with the same care as code.
 
 ## Concepts, exercises and packs
 
@@ -47,9 +55,9 @@ An **exercise** belongs to one concept and has a prompt, starting code, a soluti
 
 A **pack** holds the concepts and exercises for one language or library, where its manual comes from, and how to check code. Blood is one pack and each library is another. Keep this boundary clear, but don't build support for other languages before Blood works.
 
-The Blood pack reads its manual from the installed toolchain: `blood guide TOPIC --json`, `share/skill/std.sig`, `share/skill/pkg.sig`, `share/skill/references/errors.md`, and for changes `share/migrations/UPGRADE.md` and `share/migrations/api-diff.txt`.
+The Blood pack takes its manual from the pinned toolchain: `blood guide TOPIC --json`, `share/skill/std.sig`, `share/skill/pkg.sig`, `share/skill/references/errors.md`, and for changes `share/migrations/UPGRADE.md` and `share/migrations/api-diff.txt`.
 
-**Running code.** Checking an exercise compiles and runs it on the learner's machine. Exercise packages get `caps: []`, `test_caps: []` and no `ffi`, so the compiler refuses code that asks for files, processes, the network or C. Every run has a time limit, a temporary folder of its own and only the environment variables that Blood needs. The kernel also limits the memory and processor time of each process, because a wrong answer can easily loop forever while filling memory, and because stopping Blood doesn't stop the tests it started. macOS has no memory limit of this kind. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
+**Running code.** Checking an exercise compiles it and runs its tests in Blood's own evaluator, on the learner's machine. Exercise packages get `caps: []`, `test_caps: []` and no `ffi`, so the compiler refuses code that asks for files, processes, the network or C. Every run has a time limit, a temporary folder of its own and only the environment variables that Blood needs. The kernel also limits the memory and processor time of each process, because a wrong answer can easily loop forever while filling memory, and because stopping Blood doesn't stop the tests it started. macOS has no memory limit of this kind. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
 
 ## Levels
 
@@ -65,24 +73,10 @@ Asking for the solution is a miss, and moves `Alone` and `Kept` back to `Helped`
 
 An exercise solved on the same day as a hint or its solution counts as `Helped`, however it is reported, because copying isn't knowing. A review starts with the exercise, not with an explanation.
 
-The learner's AI reports whether it gave a hint, so a level is only as honest as that report. An exercise should be hard to pass without the idea it teaches. Code the learner shouldn't change belongs in the tests file, where they can't change it.
+The tutor notes when it gives a fix away, so a level is only as honest as that note. An exercise should be hard to pass without the idea it teaches. Code the learner shouldn't change belongs in the tests file, where they can't change it.
 
-## First slice
+## Next
 
-One subject, ownership, working from start to finish in an MCP client.
-
-- `bloodletter mcp` speaks MCP over standard input and output.
-- About ten ownership concepts, each with its manual section and its error names.
-- At least one checked exercise per concept.
-- Tools to list concepts and progress, read the manual, propose an exercise and have it checked, and submit an answer.
-- Progress saved in the user's data folder, written so that a crash can't corrupt it.
-- Tests that cover the whole loop without a network or an AI.
-
-It is done when a learner can say "help me learn ownership" to an MCP client, solve an exercise, close everything, and find their progress there the next day.
-
-## Order after that
-
-1. The interface in the local app: manual, exercises and progress.
-2. The web version.
-3. Following Blood releases, and packs for its libraries.
-4. ACP, then APIs.
+1. Lessons for Blood's libraries, each as a pack.
+2. Following Blood releases: run every exercise against a new version, mark the concepts it changed, and offer them for review.
+3. Installers for macOS and Windows.

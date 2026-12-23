@@ -2,10 +2,10 @@ namespace bloodletter.app
 
 /// A toolchain that judges by looking for words in the code.
 layer FakeCompiler: Compiler {
-    fn judge(code: str, _tests: str) -> Verdict {
-        if code.contains("good") { return Verdict.Passed }
-        if code.contains("bad") { return Verdict.Failed { report: "1 != 2" } }
-        Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
+    fn judge(code: str, _tests: str) -> bloodletter.core.Verdict {
+        if code.contains("good") { return bloodletter.core.Verdict.Passed }
+        if code.contains("bad") { return bloodletter.core.Verdict.Failed { report: "1 != 2" } }
+        bloodletter.core.Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
     }
     fn guide(topic: str) -> str { "About $topic" }
     fn version() -> str { "0.0.19" }
@@ -27,7 +27,7 @@ priv fn use_tool(mut s: Server, name: str, args: str) -> str needs { Compiler, s
     let .Some(result) = v.get_view("result") else { return std.json.encode(v) }
     let failed = if result.get_view("isError") is .Some(f) { f.as_bool() ?? true } else { true }
     let text = ""
-    if result.get_view("content") is .Some(content) && content.at_view(0) is .Some(first) { text = text_at(first, "text") }
+    if result.get_view("content") is .Some(content) && content.at_view(0) is .Some(first) { text = bloodletter.core.text_at(first, "text") }
     if failed { "ERROR $text" } else { text }
 }
 
@@ -62,7 +62,7 @@ test "after a handshake, requests need no version" {
         let s = Server.new("/home/learner")
         let hello = reply_to(mut s, r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"1999-01-01","capabilities":{}}}"#)?
         let .Some(result) = hello.get_view("result") else { assert false; return }
-        assert text_at(result, "protocolVersion") == LEGACY[0]
+        assert bloodletter.core.text_at(result, "protocolVersion") == LEGACY[0]
         assert error_code(reply_to(mut s, r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#)?) == 0
         let list = reply_to(mut s, r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#)?
         assert list.get_view("result").is_some()
@@ -85,11 +85,11 @@ test "several messages on one line are answered only in the version that has the
 test "every listed tool exists and has a schema" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         let tools = tool_list()
-        assert tools.len() == 7
+        assert tools.len() == 9
         for i in 0..tools.len() {
             let .Some(tool) = tools.at_view(i) else { assert false; return }
             assert tool.get_view("inputSchema").is_some()
-            assert call_tool("/home/learner", text_at(tool, "name"), std.json.Value.Null).is_some()
+            assert call_tool("/home/learner", bloodletter.core.text_at(tool, "name"), std.json.Value.Null).is_some()
         }
         assert call_tool("/home/learner", "nope", std.json.Value.Null) == .None
     }
@@ -147,5 +147,25 @@ test "a damaged or newer file is never overwritten" {
             assert use_tool(mut s, "mark_explained", "{\"concept\":\"move\"}")?.starts_with("ERROR `$path`")
             assert std.sys.Fs.read_text(path)? == text
         }
+    }
+}
+
+test "next to the interface, the AI doesn't handle the exercises itself" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        let s = Server.new("/home/learner", true)
+        let hello = std.json.encode(reply_to(mut s, r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#)?)
+        assert !hello.contains("instructions")
+        let list = std.json.encode(reply_to(mut s, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)?)
+        assert list.contains("try_code") && list.contains("read_manual")
+        for name in ["get_exercise", "submit_answer", "show_solution"] { assert !list.contains("\"name\":\"$name\"") }
+    }
+}
+
+test "a hint makes the next pass count as help" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        let s = Server.new("/home/learner")
+        assert use_tool(mut s, "mark_hinted", "{\"exercise\":\"move-1\"}")?.contains("with help")
+        assert use_tool(mut s, "submit_answer", "{\"exercise\":\"move-1\",\"code\":\"good\",\"hinted\":false}")?.contains("counts as solved with help")
+        assert use_tool(mut s, "try_code", "{\"code\":\"bad\"}")?.contains("1 != 2")
     }
 }

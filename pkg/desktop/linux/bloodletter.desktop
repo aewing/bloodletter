@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bloodletter
+GenericName=Programming tutor
+Comment=Learn to write Blood, with exercises checked by the real compiler
+Exec=bloodletter
+Icon=bloodletter
+Terminal=false
+Categories=Education;Development;
+Keywords=blood;learn;lesson;exercise;tutor;programming;
+StartupWMClass=bloodletter

@@ -1,10 +1,16 @@
 <script>
 	import manual from '../generated/manual.json';
 	import { link, route } from '../lib/route.svelte.js';
+	import { screen } from '../lib/screen.svelte.js';
 	import { html } from '../lib/study.js';
 
 	const topic = $derived(manual.topics.find((t) => t.id === route.id) ?? manual.topics[0]);
 	let words = $state('');
+
+	$effect(() => {
+		screen.topic = topic.id;
+		return () => (screen.topic = '');
+	});
 	const found = $derived.by(() => {
 		const wanted = words.trim().toLowerCase();
 		if (!wanted) return manual.topics;
@@ -43,7 +49,7 @@
 	.none { padding: 10px; color: var(--soft); }
 	main { overflow-y: auto; padding: 42px 40px 90px; }
 	main .prose { max-width: 740px; margin: 0 auto; }
-	@media (max-width: 900px) {
+	@container (max-width: 860px) {
 		.manual { display: block; overflow-y: auto; }
 		nav { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px; }
 		main { overflow: visible; padding: 26px 20px 60px; }

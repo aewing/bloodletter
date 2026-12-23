@@ -1,0 +1,13 @@
+{
+	"name": "Bloodletter",
+	"short_name": "Bloodletter",
+	"description": "Learn to write Blood, with exercises checked by the real compiler.",
+	"start_url": "./",
+	"display": "standalone",
+	"background_color": "#120d0c",
+	"theme_color": "#120d0c",
+	"icons": [
+		{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+		{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+	]
+}

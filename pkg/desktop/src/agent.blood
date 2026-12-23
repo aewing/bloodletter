@@ -1,18 +1,25 @@
 namespace bloodletter.desktop
 
-// An AI agent on this machine that speaks the Agent Client Protocol: JSON messages, one per line. The
-// interface writes and reads the messages. This file only runs the agent and carries the lines.
+// An AI agent on this machine that talks in JSON messages, one per line. The interface writes and reads
+// the messages. This file only runs the agent and carries the lines.
 
 /// An agent we know how to start.
-pub struct AgentKind { pub id: str, pub name: str, pub program: str, pub args: Vec<str> }
+pub struct AgentKind {
+    pub id: str
+    pub name: str
+    /// How it talks: `acp` for the Agent Client Protocol, or `claude` or `codex` for their own ways.
+    pub speaks: str
+    pub program: str
+    pub args: Vec<str>
+}
 
 pub fn agent_kinds() -> Vec<AgentKind> {
     [
-        AgentKind { id: "claude", name: "Claude", program: "claude-agent-acp", args: [] },
-        AgentKind { id: "codex", name: "Codex", program: "codex-acp", args: [] },
-        AgentKind { id: "opencode", name: "OpenCode", program: "opencode", args: ["acp"] },
-        AgentKind { id: "gemini", name: "Gemini", program: "gemini", args: ["--acp"] },
-        AgentKind { id: "copilot", name: "GitHub Copilot", program: "copilot", args: ["--acp", "--stdio"] },
+        AgentKind { id: "claude", name: "Claude Code", speaks: "claude", program: "claude", args: ["-p"] },
+        AgentKind { id: "codex", name: "Codex", speaks: "codex", program: "codex", args: ["app-server"] },
+        AgentKind { id: "opencode", name: "OpenCode", speaks: "acp", program: "opencode", args: ["acp"] },
+        AgentKind { id: "gemini", name: "Gemini", speaks: "acp", program: "gemini", args: ["--acp"] },
+        AgentKind { id: "copilot", name: "GitHub Copilot", speaks: "acp", program: "copilot", args: ["--acp", "--stdio"] },
     ]
 }
 
@@ -43,7 +50,8 @@ pub fn find_program(program: str, dirs: Vec<str>) -> Option<str> needs { std.sys
 }
 
 pub enum Order {
-    Start { program: str, args: Vec<str>, path: str, dir: str }
+    /// `run` is the number of this start, so its lines can be told from an earlier agent's.
+    Start { run: u64, program: str, args: Vec<str>, path: str, dir: str }
     Say { line: str }
     Stop
 }
@@ -51,6 +59,9 @@ pub enum Order {
 /// What the window's requests and the task that runs the agent tell each other.
 pub struct AgentTalk {
     pub orders: Vec<Order>
+    /// How many starts were asked for, and which one the rest belongs to.
+    pub asked: u64
+    pub run: u64
     /// What the agent said and the window didn't fetch yet. `first` is the number of the first line.
     pub lines: Vec<str>
     pub first: u64
@@ -60,13 +71,26 @@ pub struct AgentTalk {
 }
 
 pub fn new_agent_line() -> std.sync.Shared<std.sync.Mutex<AgentTalk>> {
-    std.sync.Shared.new_mutex(AgentTalk { orders: [], lines: [], first: 0, running: false, problem: "" })
+    std.sync.Shared.new_mutex(AgentTalk { orders: [], asked: 0, run: 0, lines: [], first: 0, running: false, problem: "" })
 }
 
 /// Asks the task to do something. False when it has too much waiting already.
 pub fn give_order(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, move order: Order) -> bool {
     a.with_mutex { mut t =>
         if t.orders.len() >= 256 { false } else { t.orders.push(move order); true }
+    }
+}
+
+/// Asks for an agent in place of the one that runs now, and gives the number of this start.
+pub fn start_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, program: str, args: Vec<str>, path: str, dir: str) -> u64 {
+    a.with_mutex { mut t =>
+        t.asked += 1
+        // Whatever was meant for the old agent no longer matters.
+        t.orders = [
+            Order.Stop
+            Order.Start { run: t.asked, program: program.clone(), args: args.clone(), path: path.clone(), dir: dir.clone() }
+        ]
+        t.asked
     }
 }
 
@@ -83,7 +107,7 @@ priv const TICK_NS: u64 = 40_000_000
 pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>) needs { std.sys.Clock, std.sys.Process } {
     while !stop.load(.Acquire) {
         match next_order(a) {
-            .Some(.Start { program, args, path, dir }) => run_agent(a, stop, program, args, path, dir)
+            .Some(.Start { run, program, args, path, dir }) => run_agent(a, stop, run, program, args, path, dir)
             .Some(_) => {}
             .None => std.sys.Clock.sleep(std.time.nanos(TICK_NS))
         }
@@ -91,7 +115,7 @@ pub fn attend(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atom
 }
 
 /// Runs one agent until it ends or is told to stop.
-priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>, program: str, args: Vec<str>, path: str, dir: str) needs { std.sys.Process } {
+priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.Atomic<bool>, run: u64, program: str, args: Vec<str>, path: str, dir: str) needs { std.sys.Process } {
     // `env` starts the program with everything we have, and a PATH on which it finds its own parts.
     let words: Vec<str> = ["PATH=$path", program.clone()]
     words.append_cloned(args)
@@ -101,13 +125,14 @@ priv fn run_agent(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, stop: std.sync.
     let options = std.sys.SpawnOptions { stderr: .Null, ..std.sys.SpawnOptions.piped() }
     let child = try { std.sys.spawn_io(command, options)? } catch {
         std.sys.IoError { .. } => {
-            a.with_mutex { mut t => t.running = false; t.problem = "It couldn't be started." }
+            a.with_mutex { mut t => t.run = run; t.running = false; t.problem = "It couldn't be started." }
             return
         }
     }
     a.with_mutex { mut t =>
         t.first += t.lines.len()
         t.lines.clear()
+        t.run = run
         t.running = true
         t.problem = ""
     }
@@ -152,6 +177,8 @@ priv fn keep_lines(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, mut waiting: s
 
 @derive(std.Json)
 pub struct News {
+    /// Which start this is about.
+    pub run: u64
     pub lines: Vec<str>
     /// The number to ask from next time.
     pub next: u64
@@ -166,6 +193,6 @@ pub fn agent_news(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, since: u64) -> 
         let rest: Vec<str> = h.lines.slice(done, h.lines.len())
         h.first += done
         h.lines = rest.clone()
-        News { next: h.first + rest.len(), lines: move rest, running: h.running, problem: h.problem.clone() }
+        News { run: h.run, next: h.first + rest.len(), lines: move rest, running: h.running, problem: h.problem.clone() }
     }
 }

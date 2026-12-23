@@ -1,0 +1,108 @@
+/// The exercise checker's exported surface for a browser. One handle owns an in-memory volume
+/// holding the library files and the opened library; every other call borrows it.
+namespace checker
+
+priv linear struct Host {
+    volume: std.sys.MemoryVolume
+    web: Option<blood.drive.WebHost>
+    /// The answer the last call left for `bl_result`.
+    answer: str
+}
+
+priv const BAD_HANDLE: i32 = -1
+priv const REFUSED: i32 = -2
+priv const TARGET: str = "aarch64-unknown-linux-gnu"
+
+priv enum Call {
+    Put { path: str, bytes: Vec<u8> }
+    Open { domains: Vec<u8> }
+    Test { source: str, tests: str, limit_ms: u64 }
+    Judge { source: str, tests: str, limit_ms: u64 }
+}
+
+priv fn perform(mut web: Option<blood.drive.WebHost>, call: Call) -> str needs { std.sys.Fs, std.sys.Process } fails { blood.drive.HostRefusal, std.sys.IoError } {
+    match call {
+        .Put { path, bytes } => {
+            let name = "/std-store/$path"
+            let cut = name.rfind("/") ?? 0
+            let parent = name[0..cut].clone()
+            std.sys.Fs.make_dir_all(parent)?
+            std.sys.Fs.write(name, bytes)?
+            ""
+        }
+        .Open { domains } => {
+            std.sys.Fs.make_dir_all("/work")?
+            web = .Some(blood.drive.WebHost.open(TARGET, domains)?)
+            ""
+        }
+        .Test { source, tests, limit_ms } => {
+            let host = web.take() ?? fail blood.drive.HostRefusal { text: "bl_open has not run" }
+            let out = host.test("exercise", [("exercise.blood", source.clone()), ("exercise_tests.blood", tests.clone())], limit_ms)
+            web = .Some(move host)
+            out
+        }
+        .Judge { source, tests, limit_ms } => {
+            let host = web.take() ?? fail blood.drive.HostRefusal { text: "bl_open has not run" }
+            let out = host.judge("exercise", [("exercise.blood", source.clone()), ("exercise_tests.blood", tests.clone())], limit_ms)
+            web = .Some(move host)
+            out
+        }
+    }
+}
+
+priv fn dispatch(handle: u64, call: Call) -> i32 {
+    std.hot.try_with_box_mut<Host, i32>(handle, |mut h: Host| {
+        provide { std.sys.MemFs, std.sys.Process.Test } {
+            std.sys.VolumeSwap.swap(mut h.volume)
+            let code = try { h.answer = perform(mut h.web, call)?; 0i32 } catch {
+                blood.drive.HostRefusal { text, .. } => { h.answer = text; REFUSED }
+                std.sys.IoError { kind, path } => { h.answer = "$path: ${kind.message()}"; REFUSED }
+            }
+            std.sys.VolumeSwap.swap(mut h.volume)
+            code
+        }
+    }) ?? BAD_HANDLE
+}
+
+@export("bl_new")
+pub fn new() -> u64 {
+    match std.hot.try_box_new<Host>(Host { volume: std.sys.MemoryVolume.new(), web: .None, answer: "" }) {
+        .Ok(id) => id
+        .Err(lost) => {
+            let Host { volume, .. } = move lost
+            std.sys.MemoryVolume.close(move volume)
+            0u64
+        }
+    }
+}
+
+/// Store one library file under `/std-store/`.
+@export("bl_put")
+pub fn put(handle: u64, path: [u8], bytes: [u8]) -> i32 { dispatch(handle, .Put { path: std.text.from_utf8_lossy(path), bytes: bytes.to_vec() }) }
+
+/// Open the library the stored manifest names. `domains` may be empty.
+@export("bl_open")
+pub fn open(handle: u64, domains: [u8]) -> i32 { dispatch(handle, .Open { domains: domains.to_vec() }) }
+
+/// Check and run one exercise; `bl_result` then holds the receipt JSON.
+@export("bl_test")
+pub fn test_exercise(handle: u64, source: [u8], tests: [u8], limit_ms: u64) -> i32 {
+    dispatch(handle, .Test { source: std.text.from_utf8_lossy(source), tests: std.text.from_utf8_lossy(tests), limit_ms })
+}
+
+/// Check every definition of one exercise, then run its tests; `bl_result` then holds the
+/// `{"ok", "diagnostics", "receipt"}` reply.
+@export("bl_judge")
+pub fn judge(handle: u64, source: [u8], tests: [u8], limit_ms: u64) -> i32 {
+    dispatch(handle, .Judge { source: std.text.from_utf8_lossy(source), tests: std.text.from_utf8_lossy(tests), limit_ms })
+}
+
+/// Copy the last answer into `out` when it fits, and return its length either way.
+@export("bl_result")
+pub fn result(handle: u64, mut out: [u8]) -> u64 {
+    std.hot.try_with_box_mut<Host, u64>(handle, |mut h: Host| {
+        let bytes = std.bytes.of_str(h.answer)
+        if bytes.len() <= out.len() { for i in 0..bytes.len() { out[i] = bytes[i] } }
+        bytes.len()
+    }) ?? 0
+}

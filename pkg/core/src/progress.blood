@@ -33,6 +33,8 @@ pub enum Outcome {
     /// The learner read or heard the explanation.
     Explained
     Solved { hinted: bool }
+    /// Someone told the learner how to fix the exercise, and it isn't solved yet.
+    Hinted
     /// The learner asked for the solution.
     GaveUp
 }
@@ -82,13 +84,14 @@ pub fn Progress.record(mut p: Progress, concept: str, exercise: str, reported: O
         .Solved { hinted: false } => next_level(before, if due { Evidence.Recalled } else { Evidence.SolvedAlone }),
         // Seeing the solution still counts as reading about it.
         .GaveUp => next_level(next_level(before, .Missed), .Read),
+        .Hinted => before,
     }
     let alone = outcome is .Solved { hinted: false }
     if alone || level != before { p.records[at].blood = blood.clone() }
     p.records[at].level = level
-    if outcome is .GaveUp | .Solved { hinted: true } { p.records[at].note_help(exercise, today) }
+    if outcome is .GaveUp | .Hinted | .Solved { hinted: true } { p.records[at].note_help(exercise, today) }
     match outcome {
-        .Explained => {}
+        .Explained | .Hinted => {}
         .GaveUp => {
             p.records[at].streak = 0
             p.records[at].due_day = 0

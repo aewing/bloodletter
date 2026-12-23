@@ -10,7 +10,7 @@ pub struct Reply {
 /// How an AI should teach. Clients show it to the model when they connect.
 pub const TUTOR_GUIDE: str = r#"Bloodletter helps you teach someone the Blood programming language. You explain and encourage. Bloodletter has the manual, checks code with the real compiler and remembers what the learner knows.
 
-Blood is new, so your own memory of it is probably wrong. Read the manual with `read_manual` before you explain anything, and believe the compiler over yourself.
+Blood is new, so your own memory of it is probably wrong. Read the manual with `read_manual` before you explain anything, try your own examples with `try_code` before you show them, and believe the compiler over yourself.
 
 How to teach:
 1. Call `list_concepts` first. It says what to do next: a review that is due, practice, or something new.
@@ -29,19 +29,26 @@ pub const TOOLS: str = r#"[
 {"name":"mark_explained","title":"Note that a concept was explained","description":"Notes that the learner has read or heard an explanation of a concept. Call it after you explained the concept, not before.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"}},"required":["concept"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
 {"name":"get_exercise","title":"Get an exercise","description":"An exercise for a concept: the task, the starting code and the tests. It never includes the solution. Picks one the learner hasn't solved, or the one solved longest ago.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"}},"required":["concept"],"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"submit_answer","title":"Check the learner's answer","description":"Compiles the learner's code, runs the exercise's tests and records the result when it passes. A wrong answer costs nothing, so the learner can try as often as they like. Send the learner's code exactly as they wrote it.","inputSchema":{"type":"object","properties":{"exercise":{"type":"string","description":"The exercise's id from get_exercise"},"code":{"type":"string","description":"The learner's whole file, including the namespace line"},"hinted":{"type":"boolean","description":"True if you or anyone else told the learner how to fix this exercise"}},"required":["exercise","code","hinted"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}},
+{"name":"mark_hinted","title":"Note a hint","description":"Notes that you told the learner how to fix an exercise they haven't solved yet, so that solving it today counts as solved with help. Call it right after you gave the fix away. A question, or help with reading the compiler's message, isn't a hint.","inputSchema":{"type":"object","properties":{"exercise":{"type":"string","description":"The exercise's id"}},"required":["exercise"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+{"name":"try_code","title":"Try some code","description":"Compiles code that isn't an answer, and runs the `test` blocks in it. Use it to check an example before you show it, or to find out what the compiler says. The code is one file that starts with `namespace exercise`, and can't use files, the network or C code.","inputSchema":{"type":"object","properties":{"code":{"type":"string","description":"The whole file, including the namespace line"}},"required":["code"],"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"show_solution","title":"Show the solution","description":"The solution of an exercise. Only call it when the learner asks to see it: it counts as giving up and can lower their level for the concept.","inputSchema":{"type":"object","properties":{"exercise":{"type":"string","description":"The exercise's id from get_exercise"}},"required":["exercise"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}},
 {"name":"propose_exercise","title":"Add a new exercise","description":"Checks an exercise you wrote and saves it if it is sound. The solution must pass the tests. The starting code must fail: with the compiler error you name, or, if you name none, by compiling and failing the tests. All code is in `namespace exercise` and can't use files, the network or C code. Keep it small, and teach one idea.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"},"title":{"type":"string"},"prompt":{"type":"string","description":"What the learner should do, without giving the answer away"},"starter":{"type":"string","description":"The code the learner starts from"},"error":{"type":"string","description":"The name of the compiler error the starting code must produce, such as use_after_move. Leave it out if the starting code compiles."},"solution":{"type":"string"},"tests":{"type":"string","description":"A file that starts with `namespace exercise` and holds `test` blocks, plus any code the learner must not change"}},"required":["concept","title","prompt","starter","solution","tests"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}}
 ]"#
+
+/// Whether a tool makes no sense next to the interface, which shows and checks exercises itself.
+pub fn is_alone_tool(name: str) -> bool { name == "get_exercise" || name == "submit_answer" || name == "show_solution" }
 
 /// Runs the tool `name`. `.None` when there is no such tool.
 pub fn call_tool(home: str, name: str, args: std.json.Value) -> Option<Reply> needs { Compiler, std.sys.Clock, std.sys.Fs } {
     try {
         .Some(match name {
-            "list_concepts" => list_concepts(home, text_at(args, "subject"))?,
+            "list_concepts" => list_concepts(home, bloodletter.core.text_at(args, "subject"))?,
             "read_manual" => Reply { text: Compiler.guide(required(args, "topic")?)? },
             "mark_explained" => mark_explained(home, required(args, "concept")?)?,
             "get_exercise" => get_exercise(home, required(args, "concept")?)?,
             "submit_answer" => submit_answer(home, args)?,
+            "mark_hinted" => mark_hinted(home, required(args, "exercise")?)?,
+            "try_code" => Reply { text: words_for(try_code(required(args, "code")?)?) },
             "show_solution" => show_solution(home, required(args, "exercise")?)?,
             "propose_exercise" => propose_exercise(home, args)?,
             _ => return .None,
@@ -167,6 +174,25 @@ priv fn submit_answer(home: str, args: std.json.Value) -> Reply needs { Compiler
     }
 }
 
+priv fn mark_hinted(home: str, id: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
+    let e = find_exercise(home, id)?
+    let _ = record_outcome(home, e.concept, e.id, .Hinted, today(), Compiler.version()?)?
+    Reply { text: "Noted. Solving `${e.id}` today counts as solved with help." }
+}
+
+/// Judges code that belongs to no exercise. It may hold its own tests.
+priv fn try_code(code: str) -> bloodletter.core.Verdict needs { Compiler } fails { Trouble } {
+    Compiler.judge(code, "namespace exercise\n\ntest \"it compiles\" {}\n")?
+}
+
+priv fn words_for(verdict: bloodletter.core.Verdict) -> str {
+    match verdict {
+        .Passed => "It compiles, and its tests pass."
+        .Refused { report, .. } => "It doesn't compile:\n\n$report"
+        .Failed { report } => "It compiles, but a test fails:\n\n$report"
+    }
+}
+
 priv fn show_solution(home: str, id: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
     let e = find_exercise(home, id)?
     let progress = record_outcome(home, e.concept, e.id, .GaveUp, today(), Compiler.version()?)?
@@ -181,7 +207,7 @@ priv fn propose_exercise(home: str, args: std.json.Value) -> Reply needs { Compi
         title: required(args, "title")?,
         prompt: required(args, "prompt")?,
         starter: required(args, "starter")?,
-        error: text_at(args, "error"),
+        error: bloodletter.core.text_at(args, "error"),
         solution: required(args, "solution")?,
         tests: required(args, "tests")?,
     }
@@ -239,7 +265,7 @@ pub fn find_concept(id: str) -> bloodletter.core.Concept fails { Trouble } {
 
 /// The text argument `key`, which can't be missing or empty.
 priv fn required(args: std.json.Value, key: str) -> str fails { Trouble } {
-    let text = text_at(args, key)
+    let text = bloodletter.core.text_at(args, key)
     if text.trim().is_empty() { fail Trouble { message: "`$key` is missing or isn't text." } }
     text
 }

@@ -8,7 +8,8 @@ const waiting = new Map();
 function send(name) {
 	clearTimeout(waiting.get(name));
 	waiting.delete(name);
-	ask('keep', { name, text: notes.get(name) }).catch(console.error);
+	// It must also arrive when the window is closing.
+	ask('keep', { name, text: notes.get(name) }, { keepalive: true }).catch(console.error);
 }
 
 addEventListener('pagehide', () => [...waiting.keys()].forEach(send));

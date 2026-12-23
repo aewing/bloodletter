@@ -3,7 +3,8 @@ namespace bloodletter.study
 /// Something the learner did, as the interface reports it.
 @derive(std.Json)
 pub struct Event {
-    /// `explained`, `solved`, `hinted` for solved after a hint, or `gave-up`.
+    /// `explained`, `solved`, `hinted` for solved after a hint, `hint` for a hint before
+    /// that, or `gave-up`.
     pub kind: str
     pub concept: str
     /// Empty for `explained`.
@@ -25,6 +26,7 @@ pub fn record(progress: bloodletter.core.Progress, event: Event, day: u32, blood
         "explained" => bloodletter.core.Outcome.Explained
         "solved" => bloodletter.core.Outcome.Solved { hinted: false }
         "hinted" => bloodletter.core.Outcome.Solved { hinted: true }
+        "hint" => bloodletter.core.Outcome.Hinted
         "gave-up" => bloodletter.core.Outcome.GaveUp
         _ => fail BadEvent { message: "There is no event `${event.kind}`." }
     }

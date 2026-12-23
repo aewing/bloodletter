@@ -3,8 +3,10 @@
 	import { learner } from './lib/learner.svelte.js';
 	import { link, route } from './lib/route.svelte.js';
 	import { theme } from './lib/theme.svelte.js';
+	import { tutor } from './lib/tutor/tutor.svelte.js';
 	import Learn from './parts/Learn.svelte';
 	import Manual from './parts/Manual.svelte';
+	import Tutor from './parts/Tutor.svelte';
 
 	$effect(() => {
 		document.documentElement.dataset.theme = theme.dark ? 'dark' : 'light';
@@ -20,6 +22,7 @@
 		<a href={link('learn')} aria-current={route.view === 'learn' ? 'page' : undefined}>Learn</a>
 		<a href={link('manual')} aria-current={route.view === 'manual' ? 'page' : undefined}>Manual</a>
 	</nav>
+	<button class="tutor" aria-pressed={tutor.shown} onclick={() => tutor.show(!tutor.shown)}>Tutor</button>
 	<span class="version">Blood {manual.version}</span>
 	<button class="theme" onclick={() => theme.toggle()} aria-label={theme.dark ? 'Use the light theme' : 'Use the dark theme'}>
 		<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor" /></svg>
@@ -31,10 +34,11 @@
 		<h1>Your progress can't be opened</h1>
 		<p>{learner.course.error} It hasn't been changed.</p>
 	</main>
-{:else if route.view === 'manual'}
-	<Manual />
 {:else}
-	<Learn />
+	<div class={['work', tutor.shown && 'tutoring']}>
+		<div class="view">{#if route.view === 'manual'}<Manual />{:else}<Learn />{/if}</div>
+		{#if tutor.shown}<Tutor />{/if}
+	</div>
 {/if}
 
 <style>
@@ -46,9 +50,20 @@
 	nav a { display: flex; align-items: center; color: var(--soft); text-decoration: none; font-weight: 550; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 	nav a:hover { color: var(--ink); }
 	nav a[aria-current] { color: var(--ink); border-bottom-color: var(--blood); }
+	.work { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+	.tutoring { grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 460px); }
+	/* The parts lay themselves out by the room the tutor leaves them. */
+	.view { container-type: inline-size; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+	.tutor { padding: 4px 13px; border: 1px solid var(--line); border-radius: 6px; font-weight: 550; }
+	.tutor:hover { border-color: var(--soft); }
+	.tutor[aria-pressed='true'] { background: var(--wash); border-color: transparent; }
 	.version { color: var(--soft); font-size: 13px; }
 	.theme { display: grid; place-items: center; width: 32px; height: 32px; color: var(--soft); }
 	.theme:hover { color: var(--ink); }
 	.trouble { padding: 60px 24px; max-width: 620px; margin: 0 auto; }
+	@media (max-width: 860px) {
+		.tutoring { grid-template-columns: minmax(0, 1fr); }
+		.tutoring .view { display: none; }
+	}
 	@media (max-width: 520px) { header { gap: 16px; padding: 0 12px; } .version { display: none; } }
 </style>

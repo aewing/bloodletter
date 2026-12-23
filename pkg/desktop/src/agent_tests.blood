@@ -21,12 +21,12 @@ test "carries lines to an agent and back, and notices when it ends" {
         let seen: Vec<str> = []
         let (echoed, ended, missing) = scope {
             let task = fork { attend(a, stop) }
-            assert give_order(a, .Start { program: "sh", args: ["-c", "read x; echo \"got $$x\"; echo two; read y"], path: "/usr/bin:/bin", dir: "/" })
+            start_agent(a, "sh", ["-c", "read x; echo \"got $$x\"; echo two; read y"], "/usr/bin:/bin", "/")
             assert give_order(a, .Say { line: "one" })
             let echoed = wait_for(a, mut since, mut seen, "two")
             assert give_order(a, .Say { line: "bye" })
             let ended = wait_for(a, mut since, mut seen, "It ended by itself.")
-            assert give_order(a, .Start { program: "sleep", args: ["60"], path: "/usr/bin:/bin", dir: "/" })
+            start_agent(a, "sleep", ["60"], "/usr/bin:/bin", "/")
             assert give_order(a, .Stop)
             let stopped = wait_for(a, mut since, mut seen, "")
             stop.store(true, .Release)

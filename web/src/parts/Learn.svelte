@@ -55,13 +55,14 @@
 	a[aria-current] { background: var(--wash); color: var(--ink); font-weight: 550; }
 	em { font: 600 12.5px var(--ui); color: var(--blood); }
 	a em { margin-left: auto; }
-	@media (max-width: 900px) {
-		.learn { display: block; overflow-y: auto; }
-		nav { border-right: 0; border-bottom: 1px solid var(--line); padding: 6px 10px; }
+	@container (max-width: 1150px) {
+		.learn { position: relative; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+		nav { overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 4px 10px; }
 		.where { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; font-weight: 550; }
 		.where::after { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 		.where[aria-expanded='true']::after { transform: translateY(2px) rotate(225deg); }
-		.list { display: none; padding: 6px 0 10px; }
-		.list.listed { display: block; }
+		.list { display: none; }
+		.list.listed { display: block; position: absolute; z-index: 5; inset: 100% auto auto 0; width: min(100%, 420px); max-height: 70vh; overflow-y: auto; padding: 8px 10px 12px; background: var(--bg); border: 1px solid var(--line); border-top: 0; }
+		nav { position: relative; }
 	}
 </style>

@@ -25,9 +25,12 @@ pub struct Server {
     priv legacy: bool = false
     /// Whether the client may send several messages on one line.
     priv batches: bool = false
+    /// Whether the learner has the interface open next to the AI. The interface then guides the AI, and
+    /// shows and checks the exercises.
+    priv beside: bool = false
 }
 
-pub fn Server.new(home: str) -> Server { Server { home: home.clone() } }
+pub fn Server.new(home: str, beside: bool = false) -> Server { Server { home: home.clone(), beside } }
 
 /// Answers one line of input. `.None` when it needs no answer. The answer ends in a newline.
 pub fn Server.answer(mut s: Server, line: [u8]) -> Option<std.bytes.Bytes> needs { Compiler, std.sys.Clock, std.sys.Fs } {
@@ -95,16 +98,16 @@ priv fn Server.result_of(mut s: Server, request: jsonrpc.Request) -> str needs {
     let modern = s.is_modern(request.method, params)?
     match request.method {
         "initialize" => {
-            let version = shared_version(text_at(params, "protocolVersion"))
+            let version = shared_version(bloodletter.core.text_at(params, "protocolVersion"))
             s.legacy = true
             s.batches = version == BATCHING
-            initialize_result(version)
+            initialize_result(version, s.beside)
         }
         "ping" if !modern => "{}",
-        "server/discover" if modern => discover_result(),
-        "tools/list" => list_result(modern),
+        "server/discover" if modern => discover_result(s.beside),
+        "tools/list" => list_result(modern, s.beside),
         "tools/call" => {
-            let name = text_at(params, "name")
+            let name = bloodletter.core.text_at(params, "name")
             let args = if params.get_view("arguments") is .Some(a) { a.to_owned() } else { std.json.Value.Null }
             let .Some(reply) = call_tool(s.home, name, args) else { fail jsonrpc.RpcError.invalid_params("Unknown tool: $name") }
             tool_result(modern, reply)
@@ -140,19 +143,19 @@ priv fn shared_version(asked: str) -> str {
     LEGACY[0].clone()
 }
 
-priv fn initialize_result(version: str) -> str {
+priv fn initialize_result(version: str, beside: bool) -> str {
     let w = std.json.Writer.new()
     w.object() { mut w =>
         w.field_str("protocolVersion", version)
         w.field_object("capabilities") { mut w => w.field_object("tools") { mut _w => } }
         w.field_object("serverInfo") { mut w => write_server_info(mut w) }
-        w.field_str("instructions", TUTOR_GUIDE)
+        if !beside { w.field_str("instructions", TUTOR_GUIDE) }
     }
     w.finish()
 }
 
 /// What this server offers, for clients that skip the handshake.
-priv fn discover_result() -> str {
+priv fn discover_result(beside: bool) -> str {
     let w = std.json.Writer.new()
     w.object() { mut w =>
         w.field_array("supportedVersions") { mut w =>
@@ -160,16 +163,21 @@ priv fn discover_result() -> str {
             for v in LEGACY { w.str(v) }
         }
         w.field_object("capabilities") { mut w => w.field_object("tools") { mut _w => } }
-        w.field_str("instructions", TUTOR_GUIDE)
+        if !beside { w.field_str("instructions", TUTOR_GUIDE) }
         write_modern_fields(true, mut w)
     }
     w.finish()
 }
 
-priv fn list_result(modern: bool) -> str {
+priv fn list_result(modern: bool, beside: bool) -> str {
     let w = std.json.Writer.new()
     w.object() { mut w =>
-        w.field("tools", tool_list())
+        w.field_array("tools") { mut w =>
+            let tools = tool_list()
+            for i in 0..tools.len() {
+                if tools.at_view(i) is .Some(tool) && !(beside && is_alone_tool(bloodletter.core.text_at(tool, "name"))) { w.value(tool) }
+            }
+        }
         if modern { write_modern_fields(true, mut w) }
     }
     w.finish()
@@ -208,5 +216,5 @@ priv fn write_server_info(mut w: std.json.Writer) {
     w.field_str("version", VERSION)
 }
 
-/// `TOOLS` as a value, which also puts it on one line when it is written.
+/// `TOOLS` as a value. Written again, each tool is on one line.
 pub fn tool_list() -> std.json.Value { std.json.Value.parse(TOOLS) ?? std.json.Value.Null }

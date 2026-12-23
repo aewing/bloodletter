@@ -1,0 +1,91 @@
+namespace bloodletter.core
+
+/// What the compiler made of some exercise code.
+@derive(Eq, Show)
+pub enum Verdict {
+    Passed
+    /// It doesn't compile. `errors` holds the names of the errors.
+    Refused { errors: Vec<str>, report: str }
+    /// It compiles, but a test fails or takes too long.
+    Failed { report: str }
+}
+
+/// Reads `blood --json check`. `.None` when the code compiles.
+pub fn verdict_of_check(json: str) -> Option<Verdict> {
+    let .Some(root) = parse(json) else { return .Some(Verdict.Failed { report: "Blood gave no result:\n$json" }) }
+    if root.get_view("ok") is .Some(ok) && (ok.as_bool() ?? false) { return .None }
+    let reports: Vec<str> = []
+    if root.get_view("diagnostics") is .Some(list) {
+        for i in 0..list.len() {
+            if list.at_view(i) is .Some(item) && item.as_str() is .Some(text) { reports.push(move text) }
+        }
+    }
+    if reports.is_empty() { reports.push(json.clone()) }
+    .Some(refused(reports))
+}
+
+/// Reads `blood --json test`. `.None` when it isn't a test report.
+pub fn verdict_of_test(json: str) -> Option<Verdict> {
+    let .Some(root) = parse(json) else { return .None }
+    let .Some(choices) = root.get_view("choices") else { return .None }
+    let refusals: Vec<str> = []
+    let failures: Vec<str> = []
+    for i in 0..choices.len() {
+        let .Some(choice) = choices.at_view(i) else { continue }
+        let name = text_at(choice, "name")
+        let refusal = text_at(choice, "refusal")
+        if !refusal.is_empty() { refusals.push(move refusal) }
+        if choice.get_view("observation") is .Some(seen) && text_at(seen, "stop") != "Complete" {
+            failures.push("$name: ${stop_words(text_at(seen, "detail"))}")
+        }
+    }
+    if !refusals.is_empty() { return .Some(refused(refusals)) }
+    if !failures.is_empty() { return .Some(Verdict.Failed { report: std.text.join(failures, "\n") }) }
+    let ok = if root.get_view("ok") is .Some(v) { v.as_bool() ?? false } else { false }
+    if ok && choices.len() > 0 { return .Some(Verdict.Passed) }
+    .Some(Verdict.Failed { report: "No test ran." })
+}
+
+/// Why a test stopped, for someone who doesn't know the engine. Failed assertions explain themselves.
+pub fn stop_words(detail: str) -> str {
+    match detail {
+        "integer_overflow" => return "integer_overflow. A number went outside the range of its type."
+        "bounds_check" => return "bounds_check. An index was past the end."
+        _ => {}
+    }
+    if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("timed out") { return "It ran for too long, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("(trap 10)") { return "It asked for more memory than its `@budget` allows." }
+    if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
+    detail.clone()
+}
+
+priv fn parse(json: str) -> Option<std.json.Value> {
+    try { .Some(std.json.Value.parse(json)?) } catch { std.json.Bad { .. } => .None }
+}
+
+/// The text in field `key`, or empty.
+pub fn text_at(v: std.json.Value, key: str) -> str {
+    if v.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
+}
+
+/// One mistake in the code often breaks the tests as well. Then only the reports about the code matter.
+priv fn refused(all: Vec<str>) -> Verdict {
+    let own: Vec<str> = [r.clone() for r in all if r.contains(" at exercise.blood:")]
+    let reports = if own.is_empty() { all.clone() } else { move own }
+    let errors: Vec<str> = []
+    for report in reports {
+        let name = error_name(report)
+        if !name.is_empty() && !errors.contains(name) { errors.push(move name) }
+    }
+    Verdict.Refused { errors, report: std.text.join(reports, "\n\n") }
+}
+
+/// The error's name in a report such as `[access] rejected use_after_move: ...`, or empty.
+pub fn error_name(report: str) -> str {
+    let marker = "rejected "
+    let from = (report.find(marker) ?? report.len()) + marker.len()
+    let to = from
+    while to < report.len() && (report.byte(to) == '_' || (report.byte(to) >= 'a' && report.byte(to) <= 'z')) { to += 1 }
+    if to > from { report[from..to].clone() } else { "" }
+}

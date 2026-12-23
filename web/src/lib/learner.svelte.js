@@ -1,5 +1,5 @@
 import manual from '../generated/manual.json';
-import * as checker from './checker.js';
+import { checker } from './checker.svelte.js';
 import { ask, desktop } from './desk.js';
 import { kept } from './kept.js';
 import * as study from './study.js';
@@ -21,18 +21,20 @@ class Learner {
 	course = $derived(this.#told ?? study.course(this.#saved, this.#day));
 	concepts = $derived((this.course.subjects ?? []).flatMap((subject) => subject.concepts));
 
-	/** Whether this copy of the interface can reach a compiler. */
-	canCheck = desktop || checker.available;
+	/** How much of the compiler is still on its way, in words. Empty once it can check. */
+	waiting = $derived(desktop || checker.ready ? '' : checker.arrived < 1 ? `Getting the compiler, ${Math.floor(checker.arrived * 100)}%` : 'Starting the compiler');
 
 	constructor() {
 		addEventListener('storage', (event) => {
 			if (event.key === KEY) this.#saved = event.newValue ?? '';
 		});
-		addEventListener('focus', async () => {
-			this.#day = today();
-			// An AI app may have added to the progress in the meantime.
-			if (desktop) this.#told = await ask('course');
-		});
+		addEventListener('focus', () => this.refresh());
+	}
+
+	/** Reads the progress again after someone else may have changed it. */
+	async refresh() {
+		this.#day = today();
+		if (desktop) this.#told = await ask('course');
 	}
 
 	concept(id) {
@@ -51,6 +53,11 @@ class Learner {
 		this.#saved = JSON.stringify(result.progress);
 		kept.set('progress', this.#saved);
 		return result.solution;
+	}
+
+	/** Gets the compiler ready for an exercise. On a connection that counts bytes, only a check does. */
+	prepare() {
+		if (!desktop && !navigator.connection?.saveData) checker.start();
 	}
 
 	/** Has the real compiler judge an answer, and notes a pass. */

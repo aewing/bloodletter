@@ -1,4 +1,4 @@
-namespace bloodletter.app
+namespace bloodletter.core
 
 test "code that compiles gives no verdict yet" {
     assert verdict_of_check("{\"ok\":true,\"diagnostics\":[]}") == .None
@@ -22,6 +22,7 @@ test "a mistake in the code hides what it broke in the tests" {
 
 test "says in plain words why runaway code was stopped" {
     assert stop_words("the VM stopped without a verdict (trap 7)").contains("never ends")
+    assert stop_words("case timed out after 5000 ms").contains("never ends")
     assert stop_words("VM byte cap spent (67108864)").contains("memory")
     assert stop_words("assertion_failed: 1 != 2") == "assertion_failed: 1 != 2"
 }
@@ -51,15 +52,4 @@ test "a test report passes only when every test ran and passed" {
 test "a report without an error name gives an empty name" {
     assert error_name("something else") == ""
     assert error_name("[load] rejected ") == ""
-}
-
-test "a program that can't be built isn't the learner's fault" {
-    let json = r#"{"ok":false,"choices":[{"name":"t","refusal":"[lower] rejected emit: could not start clang"}]}"#
-    let .Some(verdict) = verdict_of_test(json) else { assert false; return }
-    let message = try {
-        blame(move verdict)?
-        ""
-    } catch { Trouble { message } => message }
-    assert message.contains("Clang") && message.contains("could not start clang")
-    assert blame(Verdict.Passed)? == Verdict.Passed
 }

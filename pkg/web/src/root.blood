@@ -28,6 +28,23 @@ pub fn study_record(progress: [u8], event: [u8], day: u32, blood: [u8]) -> u64 {
     }
 }
 
+@derive(std.Json)
+struct Judged { state: str, errors: Vec<str>, report: str }
+
+/// What Blood's answers mean for the learner: `check` is what `blood --json check` prints, and `tests`
+/// what `blood --json test` does, or empty when the check already failed.
+@export("study_verdict")
+pub fn study_verdict(check: [u8], tests: [u8]) -> u64 {
+    let checked = bloodletter.core.verdict_of_check(std.text.from_utf8_lossy(check))
+    let found = if checked.is_some() { checked } else { bloodletter.core.verdict_of_test(std.text.from_utf8_lossy(tests)) }
+    let .Some(verdict) = found else { return problem("The compiler gave an answer that can't be read.") }
+    answer(std.json.encode(match verdict {
+        .Passed => Judged { state: "passed", errors: [], report: "" }
+        .Refused { errors, report } => Judged { state: "refused", errors: errors.clone(), report: report.clone() }
+        .Failed { report } => Judged { state: "failed", errors: [], report: report.clone() }
+    }))
+}
+
 /// `markdown` as HTML. HTML inside it is escaped.
 @export("study_html")
 pub fn study_html(markdown: [u8]) -> u64 {

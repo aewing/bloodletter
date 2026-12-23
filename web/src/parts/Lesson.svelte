@@ -3,6 +3,7 @@
 	import manual from '../generated/manual.json';
 	import { learner } from '../lib/learner.svelte.js';
 	import { link } from '../lib/route.svelte.js';
+	import { screen } from '../lib/screen.svelte.js';
 	import { html } from '../lib/study.js';
 	import Workbench from './Workbench.svelte';
 
@@ -21,6 +22,11 @@
 	const status = $derived(
 		{ Unseen: 'Not started', Read: 'Read, not solved yet', Helped: 'Solved with help', Alone: 'Solved alone', Kept: 'Remembered' }[concept.level]
 	);
+
+	$effect(() => {
+		screen.concept = concept;
+		return () => (screen.concept = undefined);
+	});
 
 	function explain(name) {
 		const error = manual.errors[name];
@@ -95,7 +101,7 @@
 	.pick { display: flex; gap: 18px; overflow-x: auto; padding: 0 20px; border-bottom: 1px solid var(--line); }
 	.pick button { padding: 11px 0 9px; color: var(--soft); white-space: nowrap; border-bottom: 2px solid transparent; }
 	.pick button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--blood); }
-	@media (max-width: 1180px) {
+	@container (max-width: 820px) {
 		article { display: block; overflow-y: auto; }
 		.page { overflow: visible; padding: 26px 20px; }
 		section { border-left: 0; border-top: 1px solid var(--line); height: 760px; }

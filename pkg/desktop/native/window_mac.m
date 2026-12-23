@@ -78,7 +78,10 @@ int bl_window_run(const char *url, size_t length) {
 		window.title = @"Bloodletter";
 		[window center];
 		window.frameAutosaveName = @"main";
-		WKWebView *view = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:[WKWebViewConfiguration new]];
+		// The app keeps everything itself, so the web view has nothing to store.
+		WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
+		configuration.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+		WKWebView *view = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:configuration];
 		view.navigationDelegate = owner;
 		view.UIDelegate = owner;
 		window.contentView = view;

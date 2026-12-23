@@ -1,6 +1,7 @@
 namespace bloodletter.app
 
 priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over standard input and output
+                                 (--beside when the interface is open next to it)
        bloodletter verify [ID].. check the built-in exercises with the compiler,
                                  or only those of a subject, concept or exercise
        bloodletter --version
@@ -20,7 +21,8 @@ pub fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std
     let command = if args.len() > 0 { args[0].clone() } else { "" }
     try {
         match command {
-            "mcp" if args.len() == 1 => serve()?,
+            "mcp" if args.len() == 1 => serve(false)?,
+            "mcp" if args.len() == 2 && args[1] == "--beside" => serve(true)?,
             "verify" => return verify([a.clone() for a in args[1..]])?,
             "--version" => std.sys.Stdio.write_out("bloodletter $VERSION\n")?,
             _ => {
@@ -46,8 +48,8 @@ pub fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std
 }
 
 /// Answers messages until the input ends.
-priv fn serve() needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.io.TooLong } {
-    let server = Server.new(home_dir()?)
+priv fn serve(beside: bool) needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.io.TooLong } {
+    let server = Server.new(home_dir()?, beside)
     let input = std.io.StdinLineReader.new(std.io.Options { max_line_bytes: MAX_LINE_BYTES })
     while input.next_line_bytes()? is .Some(line) {
         if line.is_empty() { continue }

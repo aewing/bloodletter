@@ -1,7 +1,9 @@
 <script>
 	import { kept } from '../lib/kept.js';
 	import { learner } from '../lib/learner.svelte.js';
+	import { screen } from '../lib/screen.svelte.js';
 	import { html } from '../lib/study.js';
+	import { tutor } from '../lib/tutor/tutor.svelte.js';
 	import Editor from './Editor.svelte';
 
 	let { concept, exercise, next } = $props();
@@ -23,8 +25,15 @@
 		kept.set(key, code === exercise.starter ? '' : code);
 	});
 
+	$effect(() => {
+		Object.assign(screen, { exercise, code, verdict });
+		return () => Object.assign(screen, { exercise: undefined, code: '', verdict: undefined });
+	});
+
+	$effect(() => learner.prepare());
+
 	async function submit() {
-		if (busy || !learner.canCheck) return;
+		if (busy) return;
 		busy = true;
 		verdict = undefined;
 		try {
@@ -80,7 +89,8 @@
 		{/if}
 		<div class="actions">
 			{#if verdict?.state === 'passed'}{@render next()}{/if}
-			<button class={['button', verdict?.state !== 'passed' && 'main']} onclick={submit} disabled={busy || !learner.canCheck}>{busy ? 'Checking…' : 'Check my code'}</button>
+			<button class={['button', verdict?.state !== 'passed' && 'main']} onclick={submit} disabled={busy}>{busy ? learner.waiting || 'Checking…' : 'Check my code'}</button>
+			{#if verdict && verdict.state !== 'passed'}<button class="button" onclick={() => tutor.ask('Help me read this error')}>Ask the tutor</button>{/if}
 			<button class="button" onclick={startOver} disabled={code === exercise.starter}>Start over</button>
 			{#if asking}
 				<span>Seeing it counts as needing help.</span>
@@ -106,7 +116,7 @@
 	.verdict { margin-bottom: 14px; }
 	.verdict strong { color: var(--blood); font-size: 16px; }
 	.verdict.passed strong { color: var(--good); }
-	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 	.actions span { color: var(--soft); }
 	.quiet { border-color: transparent; background: none; color: var(--soft); margin-left: auto; }

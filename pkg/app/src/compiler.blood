@@ -4,20 +4,10 @@ namespace bloodletter.app
 @derive(Eq, Show)
 pub struct Trouble { pub message: str }
 
-/// What the compiler made of some exercise code.
-@derive(Eq, Show)
-pub enum Verdict {
-    Passed
-    /// It doesn't compile. `errors` holds the names of the errors.
-    Refused { errors: Vec<str>, report: str }
-    /// It compiles, but a test fails or takes too long.
-    Failed { report: str }
-}
-
 /// The installed Blood toolchain.
 pub shareable service Compiler {
     /// Compiles `code` and runs `tests` against it.
-    fn judge(code: str, tests: str) -> Verdict fails { Trouble };
+    fn judge(code: str, tests: str) -> bloodletter.core.Verdict fails { Trouble };
     /// The text of one topic of the manual.
     fn guide(topic: str) -> str fails { Trouble };
     /// The version, such as `0.0.19`.
@@ -47,8 +37,9 @@ pub struct Toolchain {
     tmp: str
 }
 
-/// Finds Blood: `BLOODLETTER_BLOOD`, or the usual place, or whatever `blood` is on the PATH.
-pub fn Toolchain.find() -> Toolchain needs { std.sys.Env, std.sys.Fs } {
+/// Finds Blood: `BLOODLETTER_BLOOD`, the copy that came with this program, the usual place, or whatever
+/// `blood` is on the PATH.
+pub fn Toolchain.find() -> Toolchain needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let env: Vec<str> = []
     for name in ["HOME", "PATH", "BLOOD_HOME", "BLOOD_CC"] {
         if std.sys.Env.var(name) is .Some(value) { env.push("$name=$value") }
@@ -58,7 +49,7 @@ pub fn Toolchain.find() -> Toolchain needs { std.sys.Env, std.sys.Fs } {
 }
 
 pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.Process } {
-    fn judge(code: str, tests: str) -> Verdict fails { Trouble } {
+    fn judge(code: str, tests: str) -> bloodletter.core.Verdict fails { Trouble } {
         if code.len() > MAX_CODE_BYTES || tests.len() > MAX_CODE_BYTES {
             fail Trouble { message: "The code is too long. The limit is $MAX_CODE_BYTES bytes." }
         }
@@ -71,10 +62,10 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
             std.sys.write_text("$path/exercise_tests.blood", tests)?
             std.sys.Fs.make_dir_all("$path/tmp")?
             let checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
-            if verdict_of_check(checked.stdout) is .Some(v) { return blame(move v)? }
+            if bloodletter.core.verdict_of_check(checked.stdout) is .Some(v) { return v }
             // Blood's own engine runs the tests, so nobody needs a C compiler.
             let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], path, "$path/tmp")?
-            if verdict_of_test(tested.stdout) is .Some(v) { return blame(move v)? }
+            if bloodletter.core.verdict_of_test(tested.stdout) is .Some(v) { return v }
             fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
         } catch {
             std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
@@ -103,11 +94,11 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
 priv const ANYWHERE: str = "/"
 
 /// Runs `blood` in `dir` with only the environment it needs. It puts temporary files in `tmp`.
-priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Fs, std.sys.Process } fails { Trouble } {
+priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
     let env = tools.env.clone()
     env.push("TMPDIR=$tmp")
     let program = tools.program.clone()
-    let missing = "Can't run Blood at `$program`. Install it from https://github.com/anomalyco/blood, or set BLOODLETTER_BLOOD to its path."
+    let missing = "Can't run Blood at `$program`. Install Bloodletter again, or set BLOODLETTER_BLOOD to the path of a Blood compiler."
     let words: Vec<str> = ["-c", LIMITED.clone(), "sh", program]
     for arg in args { words.push(arg.clone()) }
     let output = try {
@@ -131,100 +122,22 @@ priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.s
     output
 }
 
-/// Passes `verdict` on, unless Blood failed to build the program. That is never the learner's fault.
-pub fn blame(move verdict: Verdict) -> Verdict fails { Trouble } {
-    if verdict is .Refused { errors, report } && errors.contains("emit") {
-        fail Trouble { message: "Blood accepted the code but couldn't build it, so the answer wasn't judged. On Linux, Blood needs Clang 16 or newer. On macOS it needs the Xcode Command Line Tools.\n\n$report" }
-    }
-    verdict
+/// `path` inside the folder this program was installed to, which holds `bin` with the program itself.
+pub fn installed(path: str) -> str needs { std.sys.Process } {
+    let program = std.sys.Process.self_path() ?? ""
+    let bin = std.path.parent(program) ?? "/"
+    "${std.path.parent(bin) ?? "/"}/$path"
 }
 
-priv fn blood_path() -> str needs { std.sys.Env, std.sys.Fs } {
+priv fn blood_path() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     if std.sys.Env.var_non_empty("BLOODLETTER_BLOOD") is .Some(path) { return path.clone() }
+    let own = installed("lib/bloodletter/blood")
+    if std.sys.Fs.exists(own) ?? false { return own }
     if std.sys.Env.var_non_empty("HOME") is .Some(home) {
         let usual = "$home/.blood/bin/blood"
         if std.sys.Fs.exists(usual) ?? false { return usual }
     }
     "blood"
-}
-
-/// Reads `blood --json check`. `.None` when the code compiles.
-pub fn verdict_of_check(json: str) -> Option<Verdict> {
-    let .Some(root) = parse(json) else { return .Some(Verdict.Failed { report: "Blood gave no result:\n$json" }) }
-    if root.get_view("ok") is .Some(ok) && (ok.as_bool() ?? false) { return .None }
-    let reports: Vec<str> = []
-    if root.get_view("diagnostics") is .Some(list) {
-        for i in 0..list.len() {
-            if list.at_view(i) is .Some(item) && item.as_str() is .Some(text) { reports.push(move text) }
-        }
-    }
-    if reports.is_empty() { reports.push(json.clone()) }
-    .Some(refused(reports))
-}
-
-/// Reads `blood --json test`. `.None` when it isn't a test report.
-pub fn verdict_of_test(json: str) -> Option<Verdict> {
-    let .Some(root) = parse(json) else { return .None }
-    let .Some(choices) = root.get_view("choices") else { return .None }
-    let refusals: Vec<str> = []
-    let failures: Vec<str> = []
-    for i in 0..choices.len() {
-        let .Some(choice) = choices.at_view(i) else { continue }
-        let name = text_at(choice, "name")
-        let refusal = text_at(choice, "refusal")
-        if !refusal.is_empty() { refusals.push(move refusal) }
-        if choice.get_view("observation") is .Some(seen) && text_at(seen, "stop") != "Complete" {
-            failures.push("$name: ${stop_words(text_at(seen, "detail"))}")
-        }
-    }
-    if !refusals.is_empty() { return .Some(refused(refusals)) }
-    if !failures.is_empty() { return .Some(Verdict.Failed { report: std.text.join(failures, "\n") }) }
-    let ok = if root.get_view("ok") is .Some(v) { v.as_bool() ?? false } else { false }
-    if ok && choices.len() > 0 { return .Some(Verdict.Passed) }
-    .Some(Verdict.Failed { report: "No test ran." })
-}
-
-/// Why a test stopped, for someone who doesn't know the engine. Failed assertions explain themselves.
-pub fn stop_words(detail: str) -> str {
-    match detail {
-        "integer_overflow" => return "integer_overflow. A number went outside the range of its type."
-        "bounds_check" => return "bounds_check. An index was past the end."
-        _ => {}
-    }
-    if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
-    if detail.contains("(trap 10)") { return "It asked for more memory than its `@budget` allows." }
-    if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
-    detail.clone()
-}
-
-priv fn parse(json: str) -> Option<std.json.Value> {
-    try { .Some(std.json.Value.parse(json)?) } catch { std.json.Bad { .. } => .None }
-}
-
-/// The text in field `key`, or empty.
-pub fn text_at(v: std.json.Value, key: str) -> str {
-    if v.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
-}
-
-/// One mistake in the code often breaks the tests as well. Then only the reports about the code matter.
-priv fn refused(all: Vec<str>) -> Verdict {
-    let own: Vec<str> = [r.clone() for r in all if r.contains(" at exercise.blood:")]
-    let reports = if own.is_empty() { all.clone() } else { move own }
-    let errors: Vec<str> = []
-    for report in reports {
-        let name = error_name(report)
-        if !name.is_empty() && !errors.contains(name) { errors.push(move name) }
-    }
-    Verdict.Refused { errors, report: std.text.join(reports, "\n\n") }
-}
-
-/// The error's name in a report such as `[access] rejected use_after_move: ...`, or empty.
-pub fn error_name(report: str) -> str {
-    let marker = "rejected "
-    let from = (report.find(marker) ?? report.len()) + marker.len()
-    let to = from
-    while to < report.len() && (report.byte(to) == '_' || (report.byte(to) >= 'a' && report.byte(to) <= 'z')) { to += 1 }
-    if to > from { report[from..to].clone() } else { "" }
 }
 
 /// A file problem in words.

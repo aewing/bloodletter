@@ -114,3 +114,16 @@ test "a record saved before help was tracked still loads" {
     let p = std.json.decode<Progress>(old)?
     assert p.level_of("move") == Level.Alone && !p.helped_today("move", "a", 0)
 }
+
+test "a hint changes nothing until the exercise is solved" {
+    let p = Progress.new()
+    p.record("move", "a", .Hinted, 100, BLOOD)
+    assert p.level_of("move") == Level.Unseen
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Helped
+    p.record("move", "b", .Solved { hinted: false }, 100, BLOOD)
+    p.record("move", "c", .Hinted, 101, BLOOD)
+    assert p.level_of("move") == Level.Alone && p.is_due("move", 101)
+    p.record("move", "c", .Solved { hinted: false }, 101, BLOOD)
+    assert !p.is_due("move", 101) && p.is_due("move", 102)
+}
