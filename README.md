@@ -19,7 +19,7 @@ You need Linux or macOS, Git and curl.
 ```bash
 git clone https://github.com/aewing/bloodletter
 cd bloodletter
-tools/setup.sh        # installs the Blood version this repo uses
+tools/setup.sh        # installs the Blood version and packages this repo uses
 mkdir -p ~/.local/bin
 ~/.blood/bin/blood build pkg/app -o ~/.local/bin/bloodletter
 ```

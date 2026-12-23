@@ -4,7 +4,7 @@ Read [DESIGN.md](DESIGN.md) first. Its rules come before convenience.
 
 ## Setup
 
-`tools/setup.sh` installs the Blood version this repo is pinned to. Then:
+`tools/setup.sh` installs the Blood version this repo is pinned to and fetches its packages. Then:
 
 ```bash
 export PATH="$HOME/.blood/bin:$PATH"
