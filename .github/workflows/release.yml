@@ -6,7 +6,7 @@ name: release
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/release.yml, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/native/window_linux.c]
+    paths: [.github/workflows/release.yml, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/mac/**, pkg/desktop/native/**]
 
 permissions:
   contents: read
@@ -83,6 +83,47 @@ jobs:
           timeout 60 xdotool search --sync --onlyvisible --name Bloodletter
           sleep 5
           pgrep -a WebKitWebProces
+
+  # This one isn't published, because macOS warns about an app that Apple hasn't seen.
+  mac:
+    needs: pages
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: tools/setup.sh
+      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: pages, path: web/dist }
+      - run: tools/package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac, path: out/*.dmg, if-no-files-found: error }
+
+  install-mac:
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: mac, path: out }
+      - run: |
+          hdiutil attach -quiet out/*.dmg
+          cp -R /Volumes/Bloodletter/Bloodletter.app /Applications/
+          hdiutil detach -quiet /Volumes/Bloodletter
+      - name: Every exercise
+        run: |
+          mkdir "$RUNNER_TEMP/home"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin /Applications/Bloodletter.app/Contents/MacOS/bloodletter verify
+      - name: The window opens
+        run: |
+          open /Applications/Bloodletter.app
+          sleep 15
+          pgrep -lf Bloodletter.app
+          screencapture -x window.png
+          codesign --verify --deep --strict /Applications/Bloodletter.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-window, path: window.png, if-no-files-found: error }
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
