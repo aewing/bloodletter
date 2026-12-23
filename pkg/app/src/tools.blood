@@ -14,12 +14,13 @@ Blood is new, so your own memory of it is probably wrong. Read the manual with `
 
 How to teach:
 1. Call `list_concepts` first. It says what to do next: a review that is due, practice, or something new.
-2. Teach one concept at a time. Explain it briefly in your own words with a small example from the manual, then call `mark_explained`.
-3. Call `get_exercise` and show the learner the task and the starting code. Let the learner write the answer.
-4. Send their code with `submit_answer`, exactly as they wrote it. If it fails, help them read the compiler's message. Ask a question or give a small hint before you say more.
-5. Set `hinted` to true if you told them how to fix this exercise. Be honest about it, because it decides when they see the concept again.
-6. Never write the answer for them. Only if they ask to see the solution, call `show_solution`.
-7. If they want more practice, or an example closer to their own work, write a new exercise with `propose_exercise`. It is checked before it is saved. If it is refused, fix it and try again."#
+2. If a review is due, go straight to step 4 and explain nothing first. A review shows what the learner still remembers.
+3. Teach one concept at a time. Explain it briefly in your own words with a small example from the manual, then call `mark_explained`.
+4. Call `get_exercise` and show the learner the task and the starting code. Let the learner write the answer.
+5. Send their code with `submit_answer`, exactly as they wrote it. If it fails, help them read the compiler's message. Ask a question or give a small hint before you say more.
+6. Set `hinted` to true if you told them how to fix this exercise, or explained its concept again during a review. Be honest about it, because it decides when they see the concept again.
+7. Never write the answer for them. Only if they ask to see the solution, call `show_solution`.
+8. If they want more practice, or an example closer to their own work, write a new exercise with `propose_exercise`. It is checked before it is saved. If it is refused, fix it and try again."#
 
 /// The tools, as MCP describes them. `call_tool` runs them.
 pub const TOOLS: str = r#"[
@@ -29,7 +30,7 @@ pub const TOOLS: str = r#"[
 {"name":"get_exercise","title":"Get an exercise","description":"An exercise for a concept: the task, the starting code and the tests. It never includes the solution. Picks one the learner hasn't solved, or the one solved longest ago.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"}},"required":["concept"],"additionalProperties":false},"annotations":{"readOnlyHint":true,"openWorldHint":false}},
 {"name":"submit_answer","title":"Check the learner's answer","description":"Compiles the learner's code, runs the exercise's tests and records the result when it passes. A wrong answer costs nothing, so the learner can try as often as they like. Send the learner's code exactly as they wrote it.","inputSchema":{"type":"object","properties":{"exercise":{"type":"string","description":"The exercise's id from get_exercise"},"code":{"type":"string","description":"The learner's whole file, including the namespace line"},"hinted":{"type":"boolean","description":"True if you or anyone else told the learner how to fix this exercise"}},"required":["exercise","code","hinted"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}},
 {"name":"show_solution","title":"Show the solution","description":"The solution of an exercise. Only call it when the learner asks to see it: it counts as giving up and can lower their level for the concept.","inputSchema":{"type":"object","properties":{"exercise":{"type":"string","description":"The exercise's id from get_exercise"}},"required":["exercise"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}},
-{"name":"propose_exercise","title":"Add a new exercise","description":"Checks an exercise you wrote and saves it if it is sound. The solution must pass the tests. The starting code must fail: with the compiler error you name, or, if you name none, by compiling and failing the tests. All code is in `namespace exercise` and can't use files, the network or C code. Keep it small, and teach one idea.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"},"title":{"type":"string"},"prompt":{"type":"string","description":"What the learner should do, without giving the answer away"},"starter":{"type":"string","description":"The code the learner starts from"},"error":{"type":"string","description":"The name of the compiler error the starting code must produce, such as use_after_move. Leave it out if the starting code compiles."},"solution":{"type":"string"},"tests":{"type":"string","description":"A file of `test` blocks, starting with `namespace exercise`"}},"required":["concept","title","prompt","starter","solution","tests"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}}
+{"name":"propose_exercise","title":"Add a new exercise","description":"Checks an exercise you wrote and saves it if it is sound. The solution must pass the tests. The starting code must fail: with the compiler error you name, or, if you name none, by compiling and failing the tests. All code is in `namespace exercise` and can't use files, the network or C code. Keep it small, and teach one idea.","inputSchema":{"type":"object","properties":{"concept":{"type":"string","description":"The concept's id from list_concepts"},"title":{"type":"string"},"prompt":{"type":"string","description":"What the learner should do, without giving the answer away"},"starter":{"type":"string","description":"The code the learner starts from"},"error":{"type":"string","description":"The name of the compiler error the starting code must produce, such as use_after_move. Leave it out if the starting code compiles."},"solution":{"type":"string"},"tests":{"type":"string","description":"A file that starts with `namespace exercise` and holds `test` blocks, plus any code the learner must not change"}},"required":["concept","title","prompt","starter","solution","tests"],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":false,"openWorldHint":false}}
 ]"#
 
 /// Runs the tool `name`. `.None` when there is no such tool.
@@ -58,8 +59,8 @@ priv fn list_concepts(home: str) -> Reply needs { Compiler, std.sys.Clock, std.s
     let text = "Subject: ownership. Blood $blood.\n"
     if bloodletter.core.next_step(concepts, progress, day) is .Some(step) {
         let why = match step.reason {
-            .Review => "a review is due",
-            .Practice => "solved with help so far, so try one alone",
+            .Review => "a review is due, so give an exercise without explaining first",
+            .Practice => "solved with help so far, so try another exercise alone",
             .Learn => "new, and everything it needs has been solved",
         }
         text.push("Next: `${step.concept}` ($why).\n")
@@ -85,24 +86,30 @@ priv fn mark_explained(home: str, id: str) -> Reply needs { Compiler, std.sys.Cl
     Reply { text: "Noted. `${concept.id}`: ${level_words(progress.level_of(concept.id))}." }
 }
 
-priv fn get_exercise(home: str, id: str) -> Reply needs { std.sys.Fs } fails { Trouble } {
+priv fn get_exercise(home: str, id: str) -> Reply needs { std.sys.Clock, std.sys.Fs } fails { Trouble } {
     let concept = find_concept(id)?
+    let day = today()
     let exercises = [e.clone() for e in all_exercises(home)? if e.concept == concept.id]
     let progress = load_progress(home)?
     let solved: Vec<str> = if progress.record_of(concept.id) is .Some(r) { r.solved.clone() } else { [] }
+    if exercises.is_empty() { fail Trouble { message: "`$id` has no exercises yet. Write one with `propose_exercise`." } }
     let picked: Option<u64> = .None
     for i in 0..exercises.len() {
-        if picked.is_none() && !solved.contains(exercises[i].id) { picked = .Some(i) }
+        let fresh = !solved.contains(exercises[i].id) && !progress.helped_today(concept.id, exercises[i].id, day)
+        if picked.is_none() && fresh { picked = .Some(i) }
     }
     // All solved: `solved` runs from the one solved longest ago to the latest.
     for done in solved {
         for i in 0..exercises.len() {
-            if picked.is_none() && exercises[i].id == done { picked = .Some(i) }
+            let again = exercises[i].id == done && !progress.helped_today(concept.id, done, day)
+            if picked.is_none() && again { picked = .Some(i) }
         }
     }
-    let .Some(at) = picked else { fail Trouble { message: "`$id` has no exercises yet. Write one with `propose_exercise`." } }
+    let .Some(at) = picked else {
+        return Reply { text: "The learner had help today with every exercise for `$id`, so solving one again now wouldn't show much. Write a new one with `propose_exercise`, or come back to it tomorrow." }
+    }
     let e = exercises[at]
-    let text = "Exercise `${e.id}`: ${e.title}\n\n${e.prompt}\n\nStarting code:\n\n${fenced(e.starter)}\n\nTests, which the learner may read but not change:\n\n${fenced(e.tests)}\n"
+    let text = "Exercise `${e.id}`: ${e.title}\n\n${e.prompt}\n\nStarting code:\n\n${fenced(e.starter)}\n\nThe rest of the program, which the learner may read but not change:\n\n${fenced(e.tests)}\n"
     if solved.contains(e.id) { text.push("\nThe learner has solved this one before.\n") }
     Reply { text }
 }
@@ -114,13 +121,17 @@ priv fn submit_answer(home: str, args: std.json.Value) -> Reply needs { Compiler
     let .Some(hinted) = given else {
         fail Trouble { message: "`hinted` must be true or false." }
     }
+    let blood = Compiler.version()?
     match Compiler.judge(code, exercise.tests)? {
         .Passed => {
             let day = today()
-            let progress = record_outcome(home, exercise.concept, exercise.id, .Solved { hinted }, day, Compiler.version()?)?
+            let progress = record_outcome(home, exercise.concept, exercise.id, .Solved { hinted }, day, blood)?
             let text = "Passed. `${exercise.concept}`: ${level_words(progress.level_of(exercise.concept))}"
             if progress.record_of(exercise.concept) is .Some(r) && r.due_day > 0 { text.push(", ${review_words(r.due_day, day)}") }
             text.push(".")
+            if !hinted && progress.helped_today(exercise.concept, exercise.id, day) {
+                text.push(" This counts as solved with help, because the learner had help with this exercise today. Another exercise, or this one on a later day, can count as solved alone.")
+            }
             Reply { text }
         }
         .Refused { errors, report } => {

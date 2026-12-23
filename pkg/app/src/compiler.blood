@@ -32,6 +32,11 @@ priv const EXERCISE_PACKAGE: str = "Package { name: \"exercise\", caps: [], test
 priv const TEST_SECONDS: str = "10"
 priv const RUN_LIMIT_NS: u64 = 60_000_000_000
 
+/// Starts a program that can't use much memory or run for long, and neither can what it starts.
+/// The kernel applies the limits to each process, so they hold even for one that outlives Blood.
+/// macOS ignores the memory limit.
+priv const LIMITED: str = "ulimit -d 524288; ulimit -t 30; exec \"$@\""
+
 pub layer Compiler.Live: Compiler needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     fn judge(code: str, tests: str) -> Verdict fails { Trouble } {
         if code.len() > MAX_CODE_BYTES || tests.len() > MAX_CODE_BYTES {
@@ -44,10 +49,11 @@ pub layer Compiler.Live: Compiler needs { std.sys.Env, std.sys.Fs, std.sys.Proce
             std.sys.write_text("$path/package.blood", EXERCISE_PACKAGE)?
             std.sys.write_text("$path/exercise.blood", code)?
             std.sys.write_text("$path/exercise_tests.blood", tests)?
-            let checked = run_blood(["--json", "check"], path)?
-            if verdict_of_check(checked.stdout) is .Some(v) { return v }
-            let tested = run_blood(["--json", "test", "--timeout", TEST_SECONDS], path)?
-            if verdict_of_test(tested.stdout) is .Some(v) { return v }
+            std.sys.Fs.make_dir_all("$path/tmp")?
+            let checked = run_blood(["--json", "check"], path, "$path/tmp")?
+            if verdict_of_check(checked.stdout) is .Some(v) { return blame(move v)? }
+            let tested = run_blood(["--json", "test", "--timeout", TEST_SECONDS], path, "$path/tmp")?
+            if verdict_of_test(tested.stdout) is .Some(v) { return blame(move v)? }
             fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
         } catch {
             std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
@@ -58,30 +64,39 @@ pub layer Compiler.Live: Compiler needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     fn guide(topic: str) -> str fails { Trouble } {
         // A topic is an argument to `blood`, so nothing that looks like a flag may pass.
         if !bloodletter.core.is_id(topic) { fail Trouble { message: "`$topic` isn't a topic of the manual. `list` shows the topics." } }
-        let out = run_blood(["guide", topic.clone()], "")?
+        let out = run_blood(["guide", topic.clone()], ANYWHERE, "")?
         if out.status is .Code(0) { return out.stdout.clone() }
         fail Trouble { message: "The manual has no topic `$topic`. `list` shows the topics." }
     }
 
     fn version() -> str fails { Trouble } {
-        let out = run_blood(["--version"], "")?
+        let out = run_blood(["--version"], ANYWHERE, "")?
         let words = out.stdout.split(" ")
         if words.len() < 2 { fail Trouble { message: "`blood --version` gave no version." } }
         words[1].trim()
     }
 }
 
-/// Runs `blood` in `dir` with only the environment it needs, so nothing private reaches it.
-priv fn run_blood(args: Vec<str>, dir: str) -> std.sys.Output needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Trouble } {
+/// A folder outside every project. Blood obeys the `workspace.blood` of the folder it runs in, and
+/// the AI app may have started us inside a project that asks for another version of Blood.
+priv const ANYWHERE: str = "/"
+
+/// Runs `blood` in `dir` with only the environment it needs, so nothing private reaches it. It puts
+/// temporary files in `tmp`, or in the usual place when that is empty.
+priv fn run_blood(args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Trouble } {
     let env: Vec<str> = []
-    for name in ["HOME", "PATH", "TMPDIR", "BLOOD_HOME", "BLOOD_CC"] {
+    for name in ["HOME", "PATH", "BLOOD_HOME", "BLOOD_CC"] {
         if std.sys.Env.var(name) is .Some(value) { env.push("$name=$value") }
     }
+    if !tmp.is_empty() { env.push("TMPDIR=$tmp") } else if std.sys.Env.var("TMPDIR") is .Some(value) { env.push("TMPDIR=$value") }
     let program = blood_path()
-    try {
+    let missing = "Can't run Blood at `$program`. Install it from https://github.com/anomalyco/blood, or set BLOODLETTER_BLOOD to its path."
+    let words: Vec<str> = ["-c", LIMITED.clone(), "sh", program]
+    for arg in args { words.push(arg.clone()) }
+    let output = try {
         std.sys.Process.run_status(std.sys.Command {
-            program: program.clone(),
-            args: args.clone(),
+            program: "/bin/sh",
+            args: move words,
             cwd: dir.clone(),
             env: .Some(move env),
             stdout: .Capture,
@@ -91,9 +106,20 @@ priv fn run_blood(args: Vec<str>, dir: str) -> std.sys.Output needs { std.sys.En
     } catch {
         std.sys.IoError { kind, .. } => fail match kind {
             .TimedOut => Trouble { message: "Blood took too long, so it was stopped." },
-            _ => Trouble { message: "Can't run Blood at `$program`. Install it from https://github.com/anomalyco/blood, or set BLOODLETTER_BLOOD to its path." },
+            _ => Trouble { message: missing },
         },
     }
+    // What `sh` answers when it can't find or start the program.
+    if output.status is .Code(126) | .Code(127) { fail Trouble { message: missing } }
+    output
+}
+
+/// Passes `verdict` on, unless Blood failed to build the program. That is never the learner's fault.
+pub fn blame(move verdict: Verdict) -> Verdict fails { Trouble } {
+    if verdict is .Refused { errors, report } && errors.contains("emit") {
+        fail Trouble { message: "Blood accepted the code but couldn't build it, so the answer wasn't judged. On Linux, Blood needs Clang 16 or newer. On macOS it needs the Xcode Command Line Tools.\n\n$report" }
+    }
+    verdict
 }
 
 /// `BLOODLETTER_BLOOD`, or the usual place, or whatever `blood` is on the PATH.

@@ -43,20 +43,20 @@ test "the team gets a copy and the caller keeps the name" {
             id: "mutate-1"
             concept: "mutate"
             title: "Keep score"
-            prompt: "`play_round` should add three points to the caller's score, but `add_point` may only read it. Let the change reach the caller. Two lines need a new word."
+            prompt: "`play_round` should add three points to the caller's score, but `Score.add_point` may only read it. Let the change reach the caller. Two lines need a new word."
             error: "cannot_mutate_immutable_borrow"
             starter: r#"namespace exercise
 
 pub struct Score { pub points: u64 }
 
 /// Adds one point to `score`.
-pub fn add_point(score: Score) {
+pub fn Score.add_point(score: Score) {
     score.points += 1
 }
 
 /// Plays a round worth three points.
 pub fn play_round(mut score: Score) {
-    for _ in 0..3u64 { add_point(score) }
+    for _ in 0..3u64 { Score.add_point(score) }
 }
 "#
             solution: r#"namespace exercise
@@ -64,13 +64,13 @@ pub fn play_round(mut score: Score) {
 pub struct Score { pub points: u64 }
 
 /// Adds one point to `score`.
-pub fn add_point(mut score: Score) {
+pub fn Score.add_point(mut score: Score) {
     score.points += 1
 }
 
 /// Plays a round worth three points.
 pub fn play_round(mut score: Score) {
-    for _ in 0..3u64 { add_point(mut score) }
+    for _ in 0..3u64 { Score.add_point(mut score) }
 }
 "#
             tests: r#"namespace exercise
@@ -79,6 +79,12 @@ test "a round changes the caller's score" {
     let score = Score { points: 10 }
     play_round(mut score)
     assert score.points == 13
+}
+
+test "a single point changes the caller's score too" {
+    let score = Score { points: 0 }
+    score.add_point()
+    assert score.points == 1
 }
 "#
         },
@@ -339,17 +345,6 @@ test "echoes each word once" {
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 
-/// A cloakroom ticket. Every ticket has to be handed back.
-pub linear struct Ticket { id: u64 }
-
-pub fn issue(id: u64) -> Ticket { Ticket { id } }
-
-/// Hands a ticket back and returns its number.
-pub fn hand_back(move ticket: Ticket) -> u64 {
-    let Ticket { id } = move ticket
-    id
-}
-
 /// Issues two tickets, hands them back, and returns the sum of their numbers.
 pub fn visit(first: u64, second: u64) -> u64 {
     let coat = issue(first)
@@ -359,6 +354,15 @@ pub fn visit(first: u64, second: u64) -> u64 {
 "#
             solution: r#"namespace exercise
 
+/// Issues two tickets, hands them back, and returns the sum of their numbers.
+pub fn visit(first: u64, second: u64) -> u64 {
+    let coat = issue(first)
+    let hat = issue(second)
+    hand_back(move coat) + hand_back(move hat)
+}
+"#
+            tests: r#"namespace exercise
+
 /// A cloakroom ticket. Every ticket has to be handed back.
 pub linear struct Ticket { id: u64 }
 
@@ -369,15 +373,6 @@ pub fn hand_back(move ticket: Ticket) -> u64 {
     let Ticket { id } = move ticket
     id
 }
-
-/// Issues two tickets, hands them back, and returns the sum of their numbers.
-pub fn visit(first: u64, second: u64) -> u64 {
-    let coat = issue(first)
-    let hat = issue(second)
-    hand_back(move coat) + hand_back(move hat)
-}
-"#
-            tests: r#"namespace exercise
 
 test "both tickets are handed back" {
     assert visit(3, 4) == 7

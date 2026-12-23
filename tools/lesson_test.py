@@ -27,6 +27,16 @@ pub fn join(mut team: Team, name: str) {
 
 BROKEN = FIXED.replace("name.clone()", "move name")
 WRONG = FIXED.replace("name.clone()", '"someone else"')
+GREEDY = """namespace exercise
+
+pub struct Team { pub names: Vec<str> }
+
+pub fn join(mut team: Team, name: str) {
+    team.names.push(name.clone())
+    let i: u64 = 0
+    while i < team.names.len() { team.names.push("${team.names[i]}!"); i += 1 }
+}
+"""
 ENDLESS = FIXED.replace("    team", "    while true {}\n    team", 1)
 READS_FILES = FIXED.replace(
     "    team", '    provide { std.sys.Host } { let _ = std.sys.Fs.read_text("/etc/hostname") ?? "" }\n    team', 1
@@ -34,10 +44,10 @@ READS_FILES = FIXED.replace(
 
 
 class Client:
-    def __init__(self, program, home):
-        env = {**os.environ, "BLOODLETTER_HOME": home}
+    def __init__(self, program, home, cwd=None, **env):
+        env = {**os.environ, "BLOODLETTER_HOME": home, **env}
         self.child = subprocess.Popen(
-            [program, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+            [program, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env, cwd=cwd
         )
         self.last_id = 0
 
@@ -101,6 +111,9 @@ def main():
         check("explains a failed test", "a test fails" in text, text)
         failed, text = submit(ENDLESS)
         check("stops an endless loop", "Not yet" in text and "timed out" in text, text)
+        if sys.platform == "linux":  # macOS has no memory limit to test
+            failed, text = submit(GREEDY)
+            check("stops an answer that eats memory", "Not yet" in text and "out_of_memory" in text, text)
         failed, text = submit(READS_FILES)
         check("refuses code that reads files", "Not yet" in text and "Fs" in text, text)
         failed, text = c.call("list_concepts")
@@ -132,6 +145,8 @@ def main():
         check("saves a sound exercise", not failed and "move-x1" in text, text)
         failed, text = c.call("show_solution", exercise="move-x1")
         check("shows a solution when asked", "let grams" in text, text)
+        failed, text = c.call("submit_answer", exercise="move-x1", code=new["solution"], hinted=False)
+        check("a copied solution counts as help", "Solved with help" in text, text)
 
         answer = c.ask("tools/call", {"name": "nope", "arguments": {}})
         check("names an unknown tool", answer["error"]["code"] == -32602, answer)
@@ -145,6 +160,21 @@ def main():
         answer = c.ask("tools/list", modern=False)["result"]
         check("older apps get the older form", len(answer["tools"]) == 7 and "resultType" not in answer, answer)
         c.close()
+
+        with tempfile.TemporaryDirectory() as project:
+            with open(os.path.join(project, "workspace.blood"), "w") as f:
+                f.write('Workspace {\n    members: ["pkg/*"]\n    toolchain: "9.9.9"\n}\n')
+            c = Client(program, home, cwd=project)
+            failed, text = c.call("list_concepts")
+            check("ignores the project it was started in", not failed and "Subject: ownership" in text, text)
+            c.close()
+
+        with tempfile.TemporaryDirectory() as empty:
+            c = Client(program, home, PATH=empty)
+            failed, text = c.call("submit_answer", exercise="borrow-1", code=FIXED, hinted=False)
+            built = text.startswith("Passed")  # macOS finds its compiler without PATH
+            check("doesn't blame the learner for a missing Clang", built or (failed and "Clang" in text), text)
+            c.close()
 
         path = os.path.join(home, "progress.json")
         with open(path, "w") as f:

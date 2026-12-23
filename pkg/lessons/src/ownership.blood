@@ -14,7 +14,7 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "mutate"
             name: "Changing a value through mut"
-            idea: "A `mut` parameter lets a function change the caller's value. The call says so too, as in `add_point(mut score)`, so a reader can see what may change."
+            idea: "A `mut` parameter lets a function change the caller's value. A plain call says so too, as in `Score.add_point(mut score)`. The method form, `score.add_point()`, leaves the word out."
             topic: "ownership"
             needs: ["borrow"]
             errors: ["cannot_mutate_immutable_borrow", "invalid_inout_argument"]
@@ -30,7 +30,7 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "clone"
             name: "Copying on purpose"
-            idea: "Blood never copies owned data behind your back. `.clone()` makes a second value that you own and can change, and the reader can see what it costs."
+            idea: "To copy an owned value you write `.clone()`, so a reader can see the cost. The copy is yours to change. There is one exception: a slice of text, such as `name[0..2]`, is copied when it is used as an owned `str`."
             topic: "ownership"
             needs: ["borrow", "mutate"]
             errors: ["cannot_mutate_immutable_borrow", "moved_read_param"]
@@ -41,7 +41,7 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
             idea: "`let first = names[0]` is a view: it looks into `names` without copying. While a view is still going to be used, nothing may change what it looks at."
             topic: "ownership"
             needs: ["mutate", "move"]
-            errors: ["live_view", "change_under_view"]
+            errors: ["live_view"]
         },
         bloodletter.core.Concept {
             id: "returning-views"

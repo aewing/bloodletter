@@ -49,7 +49,7 @@ A **pack** holds the concepts and exercises for one language or library, where i
 
 The Blood pack reads its manual from the installed toolchain: `blood guide TOPIC --json`, `share/skill/std.sig`, `share/skill/pkg.sig`, `share/skill/references/errors.md`, and for changes `share/migrations/UPGRADE.md` and `share/migrations/api-diff.txt`.
 
-**Running code.** Checking an exercise compiles and runs it on the learner's machine. Exercise packages get `caps: []`, `test_caps: []` and no `ffi`, so the compiler refuses code that asks for files, processes, the network or C. Every run has a time limit, a temporary folder of its own and only the environment variables that Blood needs. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
+**Running code.** Checking an exercise compiles and runs it on the learner's machine. Exercise packages get `caps: []`, `test_caps: []` and no `ffi`, so the compiler refuses code that asks for files, processes, the network or C. Every run has a time limit, a temporary folder of its own and only the environment variables that Blood needs. The kernel also limits the memory and processor time of each process, because a wrong answer can easily loop forever while filling memory, and because stopping Blood doesn't stop the tests it started. macOS has no memory limit of this kind. This limits accidents. It isn't a security sandbox, because Blood's ownership checker has known gaps.
 
 ## Levels
 
@@ -63,7 +63,9 @@ The Blood pack reads its manual from the installed toolchain: `blood guide TOPIC
 
 Asking for the solution is a miss, and moves `Alone` and `Kept` back to `Helped`. A wrong attempt is not a miss and is not recorded, so trying costs nothing. Reviews come after 1, 3, 9, 27 and then 81 days. Needing a hint in a review starts the gaps again.
 
-The learner's AI reports whether it gave a hint, so a level is only as honest as that report.
+An exercise solved on the same day as a hint or its solution counts as `Helped`, however it is reported, because copying isn't knowing. A review starts with the exercise, not with an explanation.
+
+The learner's AI reports whether it gave a hint, so a level is only as honest as that report. An exercise must not be solvable without the idea it teaches: code the learner shouldn't change belongs in the tests file, where they can't change it.
 
 ## First slice
 

@@ -14,7 +14,10 @@ You ask your own AI, such as Claude or Codex, to teach you something: "help me l
 
 ## Try it
 
-You need Linux or macOS, Git and curl.
+You need Git, curl and one of these:
+
+- **Linux** with Clang 16 or newer.
+- **macOS 15 or newer on Apple silicon** with the Xcode Command Line Tools. Nobody has tried Bloodletter on macOS yet.
 
 ```bash
 git clone https://github.com/aewing/bloodletter
@@ -44,7 +47,7 @@ Now start a new session and say "help me learn ownership in Blood".
 
 Your progress is in `~/.local/share/bloodletter`, or in the folder that `BLOODLETTER_HOME` names. It stays on your machine, except for what your AI app reads through the tools.
 
-Exercises are compiled and run on your machine. They can't use files, the network or C code, and they are stopped if they run too long. That limits accidents, but it isn't a security sandbox.
+Exercises are compiled and run on your machine. They can't use files, the network or C code, and they are stopped if they run too long. On Linux they are also stopped if they use too much memory. That limits accidents, but it isn't a security sandbox.
 
 ## What comes next
 

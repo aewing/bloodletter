@@ -54,6 +54,29 @@ test "giving up lowers the level and cancels the review" {
     assert p.level_of("views") == Level.Read
 }
 
+test "seeing the solution or a hint can't turn into solving alone the same day" {
+    let p = Progress.new()
+    p.record("move", "a", .GaveUp, 100, BLOOD)
+    p.record("move", "a", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Helped && !p.is_due("move", 9999)
+    p.record("views", "c", .Solved { hinted: true }, 100, BLOOD)
+    p.record("views", "c", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("views") == Level.Helped
+
+    p.record("move", "b", .Solved { hinted: false }, 100, BLOOD)
+    assert p.level_of("move") == Level.Alone
+    p.record("views", "c", .Solved { hinted: false }, 101, BLOOD)
+    assert p.level_of("views") == Level.Alone
+}
+
+test "passing a review notes the Blood version it was passed with" {
+    let p = Progress.new()
+    for day in [100u32, 101, 104] { p.record("move", "a", .Solved { hinted: false }, day, "0.0.18") }
+    p.record("move", "a", .Solved { hinted: false }, 113, BLOOD)
+    let .Some(r) = p.record_of("move") else { assert false; return }
+    assert r.level == Level.Kept && r.blood == BLOOD
+}
+
 test "solved exercises are listed once, latest last" {
     let p = Progress.new()
     for id in ["a", "b", "a"] { p.record("move", id, .Solved { hinted: true }, 100, BLOOD) }
@@ -76,7 +99,7 @@ test "reviews come before practice, and practice before new concepts" {
     assert step(concepts, p, 100) == "Reason.Learn borrow"
     p.record("borrow", "a", .Solved { hinted: true }, 100, BLOOD)
     assert step(concepts, p, 100) == "Reason.Practice borrow"
-    p.record("borrow", "a", .Solved { hinted: false }, 100, BLOOD)
+    p.record("borrow", "b", .Solved { hinted: false }, 100, BLOOD)
     assert step(concepts, p, 100) == "Reason.Learn move"
     assert step(concepts, p, 101) == "Reason.Review borrow"
 }

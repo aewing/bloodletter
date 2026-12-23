@@ -105,12 +105,31 @@ test "saved exercises get their own ids and are found again" {
     }
 }
 
+test "copying the solution counts as help" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        let s = Server.new("/home/learner")
+        assert use_tool(mut s, "show_solution", "{\"exercise\":\"move-1\"}")?.contains("let to")
+        assert use_tool(mut s, "submit_answer", "{\"exercise\":\"move-1\",\"code\":\"good\",\"hinted\":false}")?.contains("counts as solved with help")
+        assert load_progress("/home/learner")?.level_of("move") == bloodletter.core.Level.Helped
+        assert use_tool(mut s, "get_exercise", "{\"concept\":\"move\"}")?.contains("propose_exercise")
+    }
+}
+
+test "a newer file is named as one, whatever it holds" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        std.sys.Fs.make_dir_all("/home/learner")?
+        std.sys.write_text("/home/learner/progress.json", "{\"format\":2,\"people\":[]}")?
+        let s = Server.new("/home/learner")
+        assert use_tool(mut s, "list_concepts", "{}")?.contains("another version of Bloodletter")
+    }
+}
+
 test "a damaged or newer file is never overwritten" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         let path = "/home/learner/progress.json"
         std.sys.Fs.make_dir_all("/home/learner")?
         let s = Server.new("/home/learner")
-        for text in ["{ broken", "{\"format\":99,\"records\":[]}"] {
+        for text in ["{ broken", "{\"format\":99,\"people\":[]}"] {
             std.sys.write_text(path, text)?
             assert use_tool(mut s, "mark_explained", "{\"concept\":\"move\"}")?.starts_with("ERROR `$path`")
             assert std.sys.Fs.read_text(path)? == text

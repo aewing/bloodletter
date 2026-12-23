@@ -5,8 +5,9 @@ pub const VERSION: str = "0.1.0"
 /// The protocol version where every request names its own version, and there is no handshake.
 pub const MODERN: str = "2026-07-28"
 
-/// The versions that start with an `initialize` handshake, newest first.
-pub const LEGACY: [str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+/// The versions that start with an `initialize` handshake, newest first. `2025-03-26` is left out
+/// because it requires batches, which every other version forbids or does without.
+pub const LEGACY: [str; 3] = ["2025-11-25", "2025-06-18", "2024-11-05"]
 
 priv const META_VERSION: str = "io.modelcontextprotocol/protocolVersion"
 priv const META_CAPABILITIES: str = "io.modelcontextprotocol/clientCapabilities"
