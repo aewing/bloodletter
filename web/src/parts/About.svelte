@@ -27,7 +27,8 @@
 
 		<h2>How the course works</h2>
 		<p>
-			Each lesson explains one thing and has exercises. Blood's own compiler checks your code and runs the tests. Solving an exercise alone counts for more
+			Each lesson explains one thing and has exercises. Blood's own compiler checks your code and runs the tests. It
+			also runs every example in the lessons and checks the solution of every exercise before we publish them. Solving an exercise alone counts for more
 			than solving it with help, and lessons come back for review after 1, 3, 9, 27 and 81 days.
 		</p>
 		<p>The course needs no account. The tutor is optional: it uses an AI service or program that you choose and connect yourself.</p>
