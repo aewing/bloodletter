@@ -25,6 +25,8 @@ tools/checker.sh                # Blood's compiler for the website; minutes, but
 tools/package.sh                # the desktop app, in out/app and as a package
 ```
 
+`npm run test:live` in `web` tries the tutor with a real model: set `TUTOR_ADDRESS`, `TUTOR_MODEL` and, if needed, `TUTOR_KEY`. The `tutor` workflow does the same on GitHub.
+
 `BLOODLETTER_PAGES=web/dist` lets a freshly built `pkg/desktop` use the interface without packaging it, and `BLOODLETTER_HOME` keeps its progress apart from yours. WebAssembly builds need `clang` 21 or newer, with a `wasm-ld` at least as new. `BLOOD_CC` names another `clang`.
 
 ## Look before writing
