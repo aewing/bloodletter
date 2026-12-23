@@ -9,6 +9,7 @@
 
 	$effect(() => {
 		screen.topic = topic.id;
+		document.title = `Manual: ${topic.id} · Bloodletter`;
 		return () => (screen.topic = '');
 	});
 	const found = $derived.by(() => {

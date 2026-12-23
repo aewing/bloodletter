@@ -11,6 +11,8 @@
 
 	$effect(() => {
 		document.documentElement.dataset.theme = theme.dark ? 'dark' : 'light';
+		const colour = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+		for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = colour;
 	});
 </script>
 

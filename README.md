@@ -4,9 +4,9 @@ Learn to write [Blood](https://github.com/anomalyco/blood) with an AI tutor that
 
 Bloodletter is a website and a desktop app. Both have the same lessons, exercises, manual and tutor.
 
-> [!NOTE]
 **[Open the website](https://aewing.github.io/bloodletter/)**
 
+> [!NOTE]
 > This is an early version. The app isn't published yet.
 
 ## What you get

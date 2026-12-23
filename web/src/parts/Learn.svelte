@@ -12,6 +12,10 @@
 	const learned = (subject) => subject.concepts.filter((c) => c.level === 'Alone' || c.level === 'Kept').length;
 	const due = (subject) => subject.concepts.some((c) => learner.due(c.due_day) === 'Review due');
 
+	$effect(() => {
+		document.title = `${concept.name} · Bloodletter`;
+	});
+
 	/** On a narrow screen the list stays folded until asked for. */
 	let listed = $state(false);
 </script>
