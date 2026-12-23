@@ -8,6 +8,8 @@ pub struct Trouble { pub message: str }
 pub shareable service Compiler {
     /// Compiles `code` and runs `tests` against it.
     fn judge(code: str, tests: str) -> bloodletter.core.Verdict fails { Trouble };
+    /// Has Blood prepare its library, which it does once on every computer and which takes the longest.
+    fn prepare() fails { Trouble };
     /// The text of one topic of the manual.
     fn guide(topic: str) -> str fails { Trouble };
     /// The version, such as `0.0.19`.
@@ -27,6 +29,10 @@ priv const RUN_LIMIT_NS: u64 = 60_000_000_000
 /// macOS ignores the memory limit. 2 GB leaves room for Blood itself, which needs more memory the
 /// more processor cores there are.
 priv const LIMITED: str = "ulimit -d 2097152; ulimit -t 30; exec \"$@\""
+/// For preparing the library. That runs nobody's code, and needs about 30 seconds of processor time on a
+/// fast computer. Blood keeps nothing if it is stopped halfway, so a slow one would never get there.
+priv const PREPARING: str = "ulimit -d 2097152; exec \"$@\""
+priv const PREPARE_LIMIT_NS: u64 = 600_000_000_000
 
 /// Where Blood is and what it is told about this machine. It is read once, when the program starts.
 pub struct Toolchain {
@@ -62,6 +68,11 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
             std.sys.write_text("$path/exercise_tests.blood", tests)?
             std.sys.Fs.make_dir_all("$path/tmp")?
             let checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+            if checked.stdout.trim() == "" {
+                // It was stopped, either by this code or while it prepared its library.
+                prepare_library(tools)?
+                checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+            }
             if bloodletter.core.verdict_of_check(checked.stdout) is .Some(v) { return v }
             // Blood's own engine runs the tests, so nobody needs a C compiler.
             let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], path, "$path/tmp")?
@@ -72,6 +83,8 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
             Trouble { message } => fail Trouble { message },
         }
     }
+
+    fn prepare() fails { Trouble } { prepare_library(tools)? }
 
     fn guide(topic: str) -> str fails { Trouble } {
         // A topic is an argument to `blood`, so nothing that looks like a flag may pass.
@@ -89,17 +102,36 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
     }
 }
 
+priv fn prepare_library(tools: Toolchain) needs { std.sys.Fs, std.sys.Process } fails { Trouble } {
+    try {
+        let dir = std.r#test.TempDir.new_in(tools.tmp, "bloodletter")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = dir.path().clone()
+        std.sys.write_text("$path/package.blood", EXERCISE_PACKAGE)?
+        std.sys.write_text("$path/exercise.blood", "namespace exercise\n")?
+        std.sys.Fs.make_dir_all("$path/tmp")?
+        let _ = run_blood_within(tools, ["--json", "check"], path, "$path/tmp", PREPARING, PREPARE_LIMIT_NS)?
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
+    }
+}
+
 /// A folder outside every project. Blood obeys the `workspace.blood` of the folder it runs in, and
 /// the AI app may have started us inside a project that asks for another version of Blood.
 priv const ANYWHERE: str = "/"
 
 /// Runs `blood` in `dir` with only the environment it needs. It puts temporary files in `tmp`.
 priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
+    run_blood_within(tools, args, dir, tmp, LIMITED, RUN_LIMIT_NS)?
+}
+
+priv fn run_blood_within(tools: Toolchain, args: Vec<str>, dir: str, tmp: str, limits: str, limit_ns: u64) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
     let env = tools.env.clone()
     env.push("TMPDIR=$tmp")
     let program = tools.program.clone()
     let missing = "Can't run Blood at `$program`. Install Bloodletter again, or set BLOODLETTER_BLOOD to the path of a Blood compiler."
-    let words: Vec<str> = ["-c", LIMITED.clone(), "sh", program]
+    let words: Vec<str> = ["-c", limits.clone(), "sh", program]
     for arg in args { words.push(arg.clone()) }
     let output = try {
         std.sys.Process.run_status(std.sys.Command {
@@ -109,7 +141,7 @@ priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.s
             env: .Some(move env),
             stdout: .Capture,
             stderr: .Capture,
-            timeout_ns: RUN_LIMIT_NS,
+            timeout_ns: limit_ns,
         })?
     } catch {
         std.sys.IoError { kind, .. } => fail match kind {

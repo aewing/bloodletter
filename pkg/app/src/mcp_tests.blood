@@ -7,6 +7,7 @@ layer FakeCompiler: Compiler {
         if code.contains("bad") { return bloodletter.core.Verdict.Failed { report: "1 != 2" } }
         bloodletter.core.Verdict.Refused { errors: ["use_after_move"], report: "[access] rejected use_after_move: x" }
     }
+    fn prepare() {}
     fn guide(topic: str) -> str { "About $topic" }
     fn version() -> str { "0.0.19" }
 }

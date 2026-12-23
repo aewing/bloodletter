@@ -61,13 +61,10 @@ priv fn open() -> u8 needs { bloodletter.app.Compiler, Window, std.sys.Clock, st
     code
 }
 
-/// Checks something small while the learner reads. The very first check on a computer takes seconds,
-/// because Blood then prepares its library.
+/// Gets the compiler ready while the learner reads.
 priv fn warm_up() needs { bloodletter.app.Compiler } {
-    let _ = try { bloodletter.app.Compiler.judge("namespace exercise\n", "namespace exercise\n\ntest \"ready\" {}\n")? } catch {
-        // A real check says what is wrong.
-        bloodletter.app.Trouble { .. } => bloodletter.core.Verdict.Passed
-    }
+    // A real check says what is wrong.
+    bloodletter.app.Compiler.prepare() ?? ()
 }
 
 /// Answers the window until `stop` is set.
