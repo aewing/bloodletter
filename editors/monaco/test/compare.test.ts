@@ -109,7 +109,8 @@ const intended: { name: string; reason: string; examples: string[]; accepts(diff
     name: "`//` inside an interpolation is not a comment",
     reason: "Blood allows no comments there. Reading one hides the closing brace, so the lines below look like a string.",
     examples: ['"${a // b}"'],
-    accepts: ({ official, before }) => official === "comment" && /"[^"]*\$\{[^}]*/.test(before),
+    // The `//` must come before the brace that closes the interpolation.
+    accepts: ({ official, before, text }) => official === "comment" && /\$\{[^}"]*\/\//.test(before + text),
   },
 ];
 

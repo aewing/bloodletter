@@ -21,7 +21,7 @@ monaco.languages.setLanguageConfiguration(bloodLanguageId, bloodLanguageConfigur
 APP
 npm install --silent --ignore-scripts --no-audit --no-fund ./monaco-blood-*.tgz "monaco-editor@$1" typescript@7
 for mode in "nodenext nodenext" "esnext bundler"; do
-	npx --no-install tsc --noEmit --strict --skipLibCheck --target es2022 --lib es2022,dom \
+	npx --no-install tsc --noEmit --strict --target es2022 --lib es2022,dom \
 		--module "${mode% *}" --moduleResolution "${mode#* }" app.ts
 done
 echo "works with monaco-editor $1"
