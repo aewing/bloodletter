@@ -51,6 +51,10 @@
 			Bloodletter is open source under the MIT license. The <a href="https://github.com/aewing/bloodletter" target="_blank" rel="noreferrer">source code</a>
 			is on GitHub, where you can also <a href="https://github.com/aewing/bloodletter/issues" target="_blank" rel="noreferrer">report a problem</a>. It isn't
 			made by the makers of Blood.
+			{#if !desktop}
+				There is also an <a href="https://github.com/aewing/bloodletter/releases/latest" target="_blank" rel="noreferrer">app for Linux</a>. The
+				<a href="./licenses.txt" target="_blank">licenses</a> of the software that this site includes are in a list of their own.
+			{/if}
 		</p>
 		<p><a class="button main" href={link('learn')}>Go to the lessons</a></p>
 	</div>

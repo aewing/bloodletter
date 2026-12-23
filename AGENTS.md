@@ -32,6 +32,8 @@ The website's compiler is the npm package [`blood-web`](https://github.com/vibes
 
 `BLOODLETTER_PAGES=web/dist` lets a freshly built `pkg/desktop` use the interface without packaging it, and `BLOODLETTER_HOME` keeps its progress apart from yours. WebAssembly builds need `clang` 21 or newer, with a `wasm-ld` at least as new. `BLOOD_CC` names another `clang`.
 
+The `release` workflow builds the Linux packages, installs them on each system that we support and publishes them. Raise `VERSION` in `pkg/app/src/mcp.blood` first.
+
 ## Look before writing
 
 Blood is new, so don't write it from memory.

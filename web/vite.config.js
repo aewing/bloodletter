@@ -9,6 +9,19 @@ import * as runes from './src/generated/svelte-compiler.js';
 const packed = new URL('dist/', import.meta.resolve('blood-web/package.json'));
 const compilerSize = readdirSync(packed).filter((name) => name.endsWith('.zst')).reduce((sum, name) => sum + statSync(new URL(name, packed)).size, 0);
 
+/** Adds the notices for what these two packages contain themselves. */
+const notices = {
+	name: 'notices',
+	enforce: 'post',
+	generateBundle: {
+		order: 'post',
+		handler(_, bundle) {
+			const more = ['monaco-editor/ThirdPartyNotices.txt', 'blood-web/dist/LICENSES.txt'].map((name) => `\n\n## From ${name}\n\n${readFileSync(new URL(`node_modules/${name}`, import.meta.url), 'utf8')}`);
+			bundle['licenses.txt'].source += more.join('');
+		}
+	}
+};
+
 /** Writes the service worker that keeps this build on the visitor's device. */
 const offline = {
 	name: 'offline',
@@ -28,9 +41,10 @@ const offline = {
 
 export default defineConfig({
 	base: './',
-	plugins: [svelte({ compiler: { ...runes, preprocess }, compilerOptions: { runes: true } }), offline],
+	plugins: [svelte({ compiler: { ...runes, preprocess }, compilerOptions: { runes: true } }), notices, offline],
 	build: {
 		target: 'es2024',
+		license: { fileName: 'licenses.txt' },
 		chunkSizeWarningLimit: 6000,
 		// Vite would write the smallest of these into the script, and our security policy refuses to fetch that.
 		assetsInlineLimit: (name) => (name.endsWith('.zst') ? false : undefined)

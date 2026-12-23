@@ -28,7 +28,7 @@ async function tidy() {
 self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	if (request.method !== 'GET') return;
-	const url = request.mode === 'navigate' ? self.registration.scope : request.url;
+	const url = request.mode === 'navigate' && !known.has(request.url) ? self.registration.scope : request.url;
 	if (known.has(url)) event.respondWith(kept(url, request));
 	else if (url.startsWith(`${self.registration.scope}assets/`)) event.respondWith(earlier(request));
 });

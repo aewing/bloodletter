@@ -4,10 +4,12 @@ Learn to write [Blood](https://github.com/anomalyco/blood) with an AI tutor that
 
 Bloodletter is a website and a desktop app. Both have the same lessons, exercises, manual and tutor.
 
-**[Open the website](https://bloodletter.vibes.dev/)**
+**[Open the website](https://bloodletter.vibes.dev/)** or **[download the app for Linux](https://github.com/aewing/bloodletter/releases/latest)**
+
+The app is a `.deb` package for Ubuntu 22.04 and later. Other systems based on Debian may work, but we don't test them. Open it with a double-click to install it. There is no app for macOS or Windows yet.
 
 > [!NOTE]
-> This is an early version, and so is Blood: its makers call it early pre-alpha and advise against using it in production. There is no download of the desktop app yet.
+> This is an early version, and so is Blood: its makers call it early pre-alpha and advise against using it in production.
 
 ## What you get
 
@@ -41,4 +43,4 @@ The code editor is Monaco with [`monaco-blood`](https://github.com/aewing/monaco
 
 ## License
 
-[MIT](LICENSE). Blood is also under the MIT license, and the website and the app include its compiler.
+[MIT](LICENSE). Blood is also under the MIT license, and the website and the app include its compiler. [licenses.txt](https://bloodletter.vibes.dev/licenses.txt) has the licenses of everything else that they include.

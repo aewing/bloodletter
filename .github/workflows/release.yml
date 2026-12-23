@@ -1,0 +1,101 @@
+# Builds the desktop app for Linux and publishes it as a release. Started by hand, from `main`.
+# The version comes from pkg/app/src/mcp.blood. A version that is out already isn't replaced.
+# A pull request that changes how the app is packaged runs all of it except the last step.
+name: release
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/release.yml, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/native/window_linux.c]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - run: tools/setup.sh
+      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: tools/web-assets.sh
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: pages, path: web/dist, if-no-files-found: error }
+
+  package:
+    needs: pages
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: tools/setup.sh
+      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: pages, path: web/dist }
+      - run: tools/package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "package-${{ matrix.runner }}", path: out/*.deb, if-no-files-found: error }
+
+  # As a learner gets it: a computer without Blood or this repository.
+  install:
+    needs: package
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-22.04-arm, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: package-*, path: out, merge-multiple: true }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool "./out/$(ls out | grep "_$(dpkg --print-architecture).deb")"
+      - name: Every exercise
+        run: |
+          mkdir "$RUNNER_TEMP/home"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin bloodletter verify
+      - name: The window opens
+        run: |
+          export DISPLAY=:9
+          Xvfb "$DISPLAY" -screen 0 1400x900x24 &
+          sleep 2
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin DISPLAY="$DISPLAY" bloodletter &
+          timeout 60 xdotool search --sync --onlyvisible --name Bloodletter
+          sleep 5
+          pgrep -a WebKitWebProces
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: package-*, path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' pkg/app/src/mcp.blood)
+          gh release create "v$version" out/*.deb --target "$GITHUB_SHA" --title "Bloodletter $version" --notes-file .github/release.md

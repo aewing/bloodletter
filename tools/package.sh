@@ -33,7 +33,7 @@ rm -f "$app/lib/bloodletter/pages/assets/"*.zst "$app/lib/bloodletter/pages/offl
 cp pkg/desktop/linux/bloodletter.desktop "$app/share/applications/"
 cp web/public/icon.svg "$app/share/icons/hicolor/scalable/apps/bloodletter.svg"
 cp web/public/icon-512.png "$app/share/icons/hicolor/512x512/apps/bloodletter.png"
-cat LICENSE "$toolchain/LICENSE" "$toolchain/THIRD-PARTY-NOTICES.md" "$toolchain/UNICODE-LICENSE.txt" > "$app/share/doc/bloodletter/copyright"
+cat LICENSE "$toolchain/LICENSE" "$toolchain/THIRD-PARTY-NOTICES.md" "$toolchain/UNICODE-LICENSE.txt" web/dist/licenses.txt > "$app/share/doc/bloodletter/copyright"
 chmod -R u+w,a+rX "$app"
 
 # A .deb is an archive of two archives, so it needs no Debian tools.
