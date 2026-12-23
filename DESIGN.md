@@ -77,6 +77,6 @@ The tutor notes when it gives a fix away, so a level is only as honest as that n
 
 ## Next
 
-1. Lessons for Blood's libraries, each as a pack.
+1. Lessons for Blood's own packages, such as `http` and `sql`. The website's compiler has to bring them first.
 2. Following Blood releases: run every exercise against a new version, mark the concepts it changed, and offer them for review.
 3. Installers for macOS and Windows.

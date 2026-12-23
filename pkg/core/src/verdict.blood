@@ -10,6 +10,8 @@ pub enum Verdict {
     Failed { report: str }
 }
 
+priv const CANT_RUN: str = "This compiles, but exercises run in a small engine that can't run all of Blood, and something here is too much for it, such as `std.path.join` or a layer that holds text. In a real program it would work. Try another way here."
+
 /// Reads `blood --json check`. `.None` when the code compiles.
 pub fn verdict_of_check(json: str) -> Option<Verdict> {
     let .Some(root) = parse(json) else { return .Some(Verdict.Failed { report: "Blood gave no result:\n$json" }) }
@@ -34,7 +36,10 @@ pub fn verdict_of_test(json: str) -> Option<Verdict> {
         let .Some(choice) = choices.at_view(i) else { continue }
         let name = text_at(choice, "name")
         let refusal = text_at(choice, "refusal")
-        if !refusal.is_empty() { refusals.push(move refusal) }
+        // The code compiles, but Blood's own engine, which runs the exercises, can't run it.
+        if refusal == "host effects require native execution" {
+            if !failures.contains(CANT_RUN) { failures.push(CANT_RUN.clone()) }
+        } else if !refusal.is_empty() { refusals.push(move refusal) }
         if choice.get_view("observation") is .Some(seen) && text_at(seen, "stop") != "Complete" {
             failures.push("$name: ${stop_words(text_at(seen, "detail"))}")
         }
