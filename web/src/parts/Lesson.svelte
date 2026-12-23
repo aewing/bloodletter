@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import manual from '../generated/manual.json';
 	import { learner } from '../lib/learner.svelte.js';
 	import { link } from '../lib/route.svelte.js';
@@ -7,9 +8,12 @@
 
 	let { concept } = $props();
 
-	const first = $derived(concept.exercises.find((e) => !e.solved && !e.helped_today) ?? concept.exercises[0]);
-	let chosen = $state();
-	const exercise = $derived(concept.exercises.find((e) => e.id === chosen) ?? first);
+	const open = $derived(concept.exercises.filter((e) => !e.solved && !e.helped_today));
+	// The parent makes a new Lesson for each concept. Solving an exercise must not switch to another.
+	let chosen = $state(untrack(() => (open[0] ?? concept.exercises[0])?.id));
+	const exercise = $derived(concept.exercises.find((e) => e.id === chosen));
+	const another = $derived(open.find((e) => e.id !== chosen));
+	const following = $derived(learner.course.next === concept.id ? undefined : learner.concept(learner.course.next));
 	const needs = $derived(concept.needs.map((id) => learner.concept(id)).filter((c) => c && c.level !== 'Alone' && c.level !== 'Kept'));
 	const topic = $derived(manual.topics.find((t) => t.id === concept.topic));
 	const due = $derived(learner.due(concept.due_day));
@@ -24,9 +28,6 @@
 		return `${error.when[0].toUpperCase()}${error.when.slice(1)}. To fix it, ${error.fix}.`;
 	}
 
-	function choose(id) {
-		chosen = id;
-	}
 </script>
 
 <article>
@@ -58,11 +59,21 @@
 			{#if concept.exercises.length > 1}
 				<div class="pick" role="group" aria-label="Exercises">
 					{#each concept.exercises as e (e.id)}
-						<button aria-pressed={e.id === exercise.id} onclick={() => choose(e.id)}>{e.title}{#if e.solved}<span aria-label="solved"> ✓</span>{/if}</button>
+						<button aria-pressed={e.id === exercise.id} onclick={() => (chosen = e.id)}>{e.title}{#if e.solved}<span aria-label="solved"> ✓</span>{/if}</button>
 					{/each}
 				</div>
 			{/if}
-			{#key exercise.id}<Workbench {concept} {exercise} />{/key}
+			{#key exercise.id}
+				<Workbench {concept} {exercise}>
+					{#snippet next()}
+						{#if another}
+							<button class="button main" onclick={() => (chosen = another.id)}>Next: {another.title}</button>
+						{:else if following}
+							<a class="button main" href={link('learn', following.id)}>Next: {following.name}</a>
+						{/if}
+					{/snippet}
+				</Workbench>
+			{/key}
 		</section>
 	{/if}
 </article>

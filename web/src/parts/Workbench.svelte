@@ -4,7 +4,7 @@
 	import { html } from '../lib/study.js';
 	import Editor from './Editor.svelte';
 
-	let { concept, exercise } = $props();
+	let { concept, exercise, next } = $props();
 
 	// The parent makes a new Workbench for each exercise, so its first values are the right ones.
 	// svelte-ignore state_referenced_locally
@@ -79,7 +79,8 @@
 			</div>
 		{/if}
 		<div class="actions">
-			<button class="button main" onclick={submit} disabled={busy || !learner.canCheck}>{busy ? 'Checking…' : 'Check my code'}</button>
+			{#if verdict?.state === 'passed'}{@render next()}{/if}
+			<button class={['button', verdict?.state !== 'passed' && 'main']} onclick={submit} disabled={busy || !learner.canCheck}>{busy ? 'Checking…' : 'Check my code'}</button>
 			<button class="button" onclick={startOver} disabled={code === exercise.starter}>Start over</button>
 			{#if asking}
 				<span>Seeing it counts as needing help.</span>

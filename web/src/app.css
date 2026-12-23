@@ -17,7 +17,7 @@ body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); -webk
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: var(--blood); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--blood); outline-offset: 2px; border-radius: 3px; }
-.button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 550; white-space: nowrap; }
+.button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 550; white-space: nowrap; text-decoration: none; }
 .button:hover { border-color: var(--soft); }
 .button.main { background: var(--blood); border-color: var(--blood); color: var(--on-blood); }
 .button.main:hover { filter: brightness(1.08); }

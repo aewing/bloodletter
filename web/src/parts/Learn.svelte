@@ -4,7 +4,9 @@
 	import Drop from './Drop.svelte';
 	import Lesson from './Lesson.svelte';
 
-	const concept = $derived(learner.concept(route.id) ?? learner.concept(learner.course.next) ?? learner.concepts[0]);
+	// Where the learner starts when the address names no lesson. It stays put when they solve something.
+	const start = learner.course.next;
+	const concept = $derived(learner.concept(route.id) ?? learner.concept(start) ?? learner.concepts[0]);
 </script>
 
 <div class="learn">
