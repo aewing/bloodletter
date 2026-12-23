@@ -1,13 +1,19 @@
-# Tries the tutor's connection with a real model. Started by hand. The service has to be reachable from
-# GitHub, and is set in the repository's secrets TUTOR_ADDRESS and TUTOR_KEY.
+# Tries the tutor's connection with a real model, when that part changes or by hand. The service has to be
+# reachable from GitHub, and is set in the repository's secrets TUTOR_ADDRESS and TUTOR_KEY. GitHub gives
+# those to nobody's fork, so a pull request from one skips this.
 name: tutor
 
 on:
+  pull_request:
+    paths:
+      - web/src/lib/tutor/**
+      - web/test/live/**
+      - .github/workflows/tutor.yml
   workflow_dispatch:
     inputs:
       model:
         description: The model's name at the service
-        required: true
+        default: qwen4-35b-a3b
       like:
         description: Which interface the service has
         type: choice
@@ -17,8 +23,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   live:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,5 +44,5 @@ jobs:
         env:
           TUTOR_ADDRESS: ${{ secrets.TUTOR_ADDRESS }}
           TUTOR_KEY: ${{ secrets.TUTOR_KEY }}
-          TUTOR_MODEL: ${{ inputs.model }}
-          TUTOR_LIKE: ${{ inputs.like }}
+          TUTOR_MODEL: ${{ inputs.model || 'qwen4-35b-a3b' }}
+          TUTOR_LIKE: ${{ inputs.like || 'openai' }}
