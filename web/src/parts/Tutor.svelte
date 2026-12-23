@@ -10,7 +10,7 @@
 
 	const ideas = $derived([
 		screen.verdict && screen.verdict.state !== 'passed' && 'Help me read this error',
-		screen.topic ? 'Sum up this page' : 'Explain this lesson another way',
+		screen.page ? 'Sum up this page' : 'Explain this lesson another way',
 		screen.exercise && 'Give me a small hint',
 		'What should I learn next?'
 	].filter(Boolean));

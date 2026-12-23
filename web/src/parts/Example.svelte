@@ -1,14 +1,7 @@
 <script>
-	import { bloodLanguageId, monaco } from '../lib/monaco.js';
-	import { theme } from '../lib/theme.svelte.js';
+	import { colour } from '../lib/colour.js';
 
 	let { code } = $props();
-
-	/** Colours the text that is already there, so it can be read before the colours arrive. */
-	async function colour(node) {
-		monaco.editor.setTheme(theme.dark ? 'bloodletter-dark' : 'bloodletter-light');
-		await monaco.editor.colorizeElement(node, { mimeType: bloodLanguageId, tabSize: 4 });
-	}
 </script>
 
 {#key code}<pre {@attach (node) => void colour(node)}>{code.trim()}</pre>{/key}

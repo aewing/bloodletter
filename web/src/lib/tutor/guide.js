@@ -16,8 +16,9 @@ How to help:
 const fence = (code) => `\`\`\`blood\n${code.trim()}\n\`\`\``;
 
 /** What is on the screen, for the tutor. Empty when nothing is. */
-export function describe({ topic, concept, exercise, code, verdict }) {
-	if (topic) return `The manual, topic \`${topic}\`.`;
+export function describe({ page, concept, exercise, code, verdict }) {
+	if (page?.kind === 'guide') return `The manual, "${page.name}". read_manual has it as topic \`${page.id}\`.`;
+	if (page) return `The manual, "${page.name}":\n\n${page.text}`;
 	if (!concept) return '';
 	const parts = [`Lesson \`${concept.id}\`: ${concept.name}\n${concept.idea}\n\nIts example:\n${fence(concept.example)}`];
 	if (exercise) {

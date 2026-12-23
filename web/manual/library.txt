@@ -1,0 +1,430 @@
+=== text | Text | text, splitting
+Text has the type `str`. A plain text is written between double quotes. Inside it, `$name` inserts a variable and `${a + b}` inserts the result of an expression.
+
+Text is stored as UTF-8 bytes, so lengths and positions count bytes, not letters. These functions return a new text and leave the original as it is, except `push`.
+--- given
+let text = "tea, milk"
+--- text.len = std.text.len
+Returns the length in bytes.
+> assert text.len() == 9
+--- text.is_empty = std.text.is_empty
+Returns `true` if there is nothing in the text.
+> assert !text.is_empty()
+--- text.contains = std.text.contains
+Returns `true` if the text contains `needle`.
+> assert text.contains("milk")
+--- text.starts_with = std.text.starts_with
+Returns `true` if the text starts with `prefix`.
+> assert text.starts_with("tea")
+--- text.ends_with = std.text.ends_with
+Returns `true` if the text ends with `suffix`.
+> assert text.ends_with("milk")
+--- text.find = std.text.find
+Returns the position where `needle` first appears. Fails if it doesn't appear.
+> assert text.find("milk")? == 5
+--- text.push = std.text.push
+Adds another text at the end. This changes the text itself.
+> text.push("!")
+> assert text == "tea, milk!"
+--- text.trim = std.text.trim
+Removes the spaces and line breaks at both ends.
+> assert "  tea ".trim() == "tea"
+--- text.replace = std.text.replace
+Replaces every `from` with `to`.
+> assert text.replace("tea", "coffee") == "coffee, milk"
+--- text.repeat = std.text.repeat
+Returns the text `n` times in a row.
+> assert "ab".repeat(3) == "ababab"
+--- text.split = std.text.split
+Cuts the text at every `sep` and returns the pieces.
+> assert text.split(", ") == ["tea", "milk"]
+--- text.lines = std.text.lines
+Returns the lines of the text, without the line breaks.
+> assert "one\ntwo".lines() == ["one", "two"]
+--- std.text.join
+Combines a list into one text, with `sep` between the pieces.
+> let parts: Vec<str> = ["a", "b"]
+> assert std.text.join(parts, "-") == "a-b"
+--- text.strip_prefix = std.text.strip_prefix
+Returns the text without `prefix`. Fails if the text doesn't start with it.
+> assert text.strip_prefix("tea, ")? == "milk"
+--- text.byte = std.text.byte
+Returns the byte at position `i`. The program stops if there is no such position.
+> assert text.byte(0) == 't'
+
+=== lists | Lists | lists, list-building, closures, sorting, elements
+A `Vec<T>` is a list of values of one type that can grow. Write the type when you create one: `let list: Vec<u64> = [3, 1, 2]`. Without the type, `[3, 1, 2]` is an array, which has a fixed length.
+
+Positions start at 0. `list[i]` reads an item, and stops the program if there is no such position.
+--- given
+let list: Vec<u64> = [3, 1, 2]
+--- list.len = std.Vec.len
+Returns the number of items.
+> assert list.len() == 3
+--- list.is_empty = std.Vec.is_empty
+Returns `true` if there are no items.
+> assert !list.is_empty()
+--- list.push = std.Vec.push
+Adds an item at the end.
+> list.push(9)
+> assert list == [3, 1, 2, 9]
+--- list.pop = std.Vec.pop
+Removes the last item and returns it. Fails if the list is empty.
+> assert list.pop()? == 2
+> assert list == [3, 1]
+--- list.insert = std.Vec.insert
+Puts an item at position `i` and moves the later items up. Fails if `i` is past the end.
+> list.insert(0, 7)?
+> assert list == [7, 3, 1, 2]
+--- list.remove = std.Vec.remove
+Removes the item at position `i` and returns it. The later items move down. Fails if there is no such position.
+> assert list.remove(0)? == 3
+> assert list == [1, 2]
+--- list.clear = std.Vec.clear
+Removes all items.
+> list.clear()
+> assert list.is_empty()
+--- list.get_view = std.Vec.get_view
+Returns a view of the item at position `i`, or `.None` if there is no such position.
+> assert list.get_view(9) is .None
+--- list.get = std.Vec.get
+Returns a copy of the item at position `i`. Fails if there is no such position.
+> assert list.get(0)? == 3
+--- list.set = std.Vec.set
+Replaces the item at position `i`. Fails if there is no such position.
+> list.set(0, 8)?
+> assert list == [8, 1, 2]
+--- list.contains = std.Vec.contains
+Returns `true` if an item equals `x`.
+> assert list.contains(2)
+--- list.index_of = std.Vec.index_of
+Returns the position of the first item that equals `x`. Fails if there is none.
+> assert list.index_of(2)? == 2
+--- list.sort = std.Vec.sort
+Sorts the items from low to high.
+> list.sort()
+> assert list == [1, 2, 3]
+--- list.sort_by = std.Vec.sort_by
+Sorts the items with a closure that compares two of them.
+> list.sort_by { a, b => b.cmp(a) }
+> assert list == [3, 2, 1]
+--- list.reverse = std.Vec.reverse
+Reverses the order of the items.
+> list.reverse()
+> assert list == [2, 1, 3]
+--- list.any = std.Vec.any
+Returns `true` if the closure is true for at least one item.
+> assert list.any { n => n > 2 }
+--- list.all = std.Vec.all
+Returns `true` if the closure is true for every item.
+> assert list.all { n => n > 0 }
+--- list.find = std.Vec.find
+Returns a copy of the first item for which the closure is true, or `.None`.
+> assert list.find { n => n < 3 } == .Some(1)
+--- list.filter = std.Vec.filter
+Returns a new list with the items for which the closure is true.
+> let large = list.filter { n => n > 1 }
+> assert large == [3, 2]
+--- list.retain = std.Vec.retain
+Keeps only the items for which the closure is true. This changes the list itself.
+> list.retain { n => n > 1 }
+> assert list == [3, 2]
+--- list.append_cloned = std.Vec.append_cloned
+Adds a copy of every item of another list at the end.
+> let more: Vec<u64> = [4, 5]
+> list.append_cloned(more)
+> assert list == [3, 1, 2, 4, 5]
+--- list.slice = std.Vec.slice
+Returns a new list with the items from position `from` up to, but not including, `to`.
+> assert list.slice(1, 3) == [1, 2]
+--- list.truncate = std.Vec.truncate
+Keeps the first `len` items and removes the rest.
+> list.truncate(1)
+> assert list == [3]
+
+=== maps | Maps | maps
+A `Map<K, V>` stores values of type `V` by keys of type `K`. Each key appears once. The key type must support `==` and hashing, as `str` and the whole-number types do.
+--- given
+let ages: Map<str, u64> = Map.new()
+ages.insert("Ada", 36)
+--- Map.new = std.Map.new
+Creates an empty map. Write its type, as in the first line above.
+> let empty: Map<str, u64> = Map.new()
+> assert empty.is_empty()
+--- ages.insert = std.Map.insert
+Stores a value for a key. If the key is there already, the new value replaces the old one.
+> ages.insert("Bo", 9)
+> assert ages.len() == 2
+--- ages.lookup = std.Map.lookup
+Returns a copy of the value for a key, or `.None`.
+> assert ages.lookup("Ada") == .Some(36)
+> assert ages.lookup("Cam") is .None
+--- ages.get_view = std.Map.get_view
+Returns a view of the value for a key, or `.None`. Use it for large values, because it doesn't copy them.
+> assert ages.get_view("Ada") is .Some(_)
+--- ages.get = std.Map.get
+Returns a copy of the value for a key. Fails if the key isn't there.
+> assert ages.get("Ada")? == 36
+--- ages.contains = std.Map.contains
+Returns `true` if the key is in the map.
+> assert ages.contains("Ada")
+--- ages.remove = std.Map.remove
+Removes a key and returns its value, or `.None` if it wasn't there.
+> assert ages.remove("Ada") == .Some(36)
+> assert ages.is_empty()
+--- ages.len = std.Map.len
+Returns the number of keys.
+> assert ages.len() == 1
+--- ages.keys = std.Map.keys
+Returns a list with a copy of every key.
+> assert ages.keys() == ["Ada"]
+--- ages.values = std.Map.values
+Returns a list with a copy of every value.
+> assert ages.values() == [36]
+--- ages.for_each = std.Map.for_each
+Calls a closure with each key and its value.
+> let sum: u64 = 0
+> ages.for_each { _name, age => sum += age }
+> assert sum == 36
+
+=== sets | Sets | sets
+A `Set<T>` stores values without duplicates. The type must support `==` and hashing, as `str` and the whole-number types do.
+--- given
+let seen: Set<str> = Set.new()
+seen.insert("tea")
+--- Set.new = std.Set.new
+Creates an empty set. Write its type, as in the first line above.
+> let empty: Set<u64> = Set.new()
+> assert empty.is_empty()
+--- seen.insert = std.Set.insert
+Adds a value. Returns `true` if it is new, and `false` if it was there already.
+> assert seen.insert("milk")
+> assert !seen.insert("tea")
+--- seen.contains = std.Set.contains
+Returns `true` if the value is in the set.
+> assert seen.contains("tea")
+--- seen.remove = std.Set.remove
+Removes a value. Returns `true` if it was in the set.
+> assert seen.remove("tea")
+--- seen.len = std.Set.len
+Returns the number of values.
+> assert seen.len() == 1
+
+=== options | Options | options, fallbacks
+An `Option<T>` is either `.Some(value)` or `.None`. Functions return one when there may be no answer.
+
+Most code doesn't need the functions below. Use `x ?? fallback`, `if x is .Some(v)` or `let .Some(v) = x else { .. }`.
+--- given
+let seat: Option<u64> = .Some(4)
+--- seat.is_some = std.Option.is_some
+Returns `true` if there is a value.
+> assert seat.is_some()
+--- seat.is_none = std.Option.is_none
+Returns `true` if there is no value.
+> assert !seat.is_none()
+--- seat.unwrap_or = std.Option.unwrap_or
+Returns the value, or `fallback` if there is none. `??` does the same.
+> assert seat.unwrap_or(0) == 4
+--- seat.map = std.Option.map
+Changes the value with a closure, if there is one.
+> assert seat.map { move n => n * 2 } == .Some(8)
+
+=== numbers | Numbers | numbers, overflow, parsing
+The whole-number types are `u8`, `u16`, `u32` and `u64`, which can't be negative, and `i8`, `i16`, `i32` and `i64`, which can. `f32` and `f64` hold decimals.
+
+`n.to_u64()` converts a number to a `u64`, and the other types have the same kind of method. If a result doesn't fit in its type, the program stops with `integer_overflow`.
+--- std.num.parse_u64
+Converts a text to a `u64`. Fails if the text isn't a number, or if the number is too large. The other types have their own functions, such as `parse_i64`.
+> assert std.num.parse_u64("42")? == 42
+--- std.num.parse_f64
+Converts a text to an `f64`. Fails if the text isn't a number.
+> assert std.num.parse_f64("1.5")? == 1.5
+--- std.num.min
+Returns the smaller of two values.
+> assert std.num.min(3u64, 8u64) == 3
+--- std.num.max
+Returns the larger of two values.
+> assert std.num.max(3u64, 8u64) == 8
+--- std.num.clamp
+Returns `x`, or the nearest limit if `x` is outside `lo` and `hi`.
+> assert std.num.clamp(12u64, 0u64, 10u64) == 10
+
+=== bytes | Bytes | bytes-and-text, slices, reading-data
+`[u8]` is a view of a row of bytes, and `Vec<u8>` is a list of bytes that you own. `b"tea"` writes bytes as text.
+
+Use `std.bytes.Bytes` to build data piece by piece, and `std.bytes.Reader` to read it piece by piece. The reader returns `.None` if there aren't enough bytes left.
+--- given
+let data = b"\x01\x02tea"
+let reader = std.bytes.Reader.new(data)
+let buffer = std.bytes.Bytes.new()
+--- std.bytes.to_str
+Converts bytes to text. Fails if they aren't valid UTF-8.
+> assert std.bytes.to_str(b"tea")? == "tea"
+--- std.bytes.of_str
+Returns the bytes of a text.
+> assert std.bytes.of_str("tea").len() == 3
+--- reader.u8 = std.bytes.Reader.u8
+Reads one byte.
+> assert reader.u8() == .Some(1)
+--- reader.u16_be = std.bytes.Reader.u16_be
+Reads two bytes as one number, with the high byte first. `u16_le` reads the low byte first, and `u32_be` and `u32_le` read four bytes.
+> assert reader.u16_be() == .Some(258)
+--- reader.take = std.bytes.Reader.take
+Reads the next `n` bytes and returns a view of them.
+> assert reader.take(2) is .Some(_)
+--- reader.remaining = std.bytes.Reader.remaining
+Returns how many bytes are left.
+> assert reader.remaining() == 5
+--- buffer.push_byte = std.bytes.Bytes.push_byte
+Adds one byte at the end.
+> buffer.push_byte(65)
+> assert buffer.to_str()? == "A"
+--- buffer.push_str = std.bytes.Bytes.push_str
+Adds the bytes of a text at the end.
+> buffer.push_str("tea")
+> assert buffer.len() == 3
+--- buffer.to_str = std.bytes.Bytes.to_str
+Returns the contents as text. Fails if they aren't valid UTF-8.
+> assert buffer.to_str()? == ""
+
+=== files | Files and the system | files, needs, providing
+These functions use services, so a function that calls them has to list the service under `needs`. A program gets the real files, output and arguments by writing `provide { std.sys.Host } { .. }` in `main`.
+
+The examples use replacements that exist only in memory: `provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Test } { .. }`. Tests can do the same, and then never touch real files.
+--- native
+--- provide std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Test
+--- given
+std.sys.write_text("/list.txt", "tea")?
+--- std.sys.Fs.read_text
+Reads a file as text. Fails if the file can't be read or isn't valid text.
+> assert std.sys.Fs.read_text("/list.txt")? == "tea"
+--- std.sys.write_text
+Writes text to a file. Creates the file, or replaces what is in it.
+> std.sys.write_text("/list.txt", "milk")?
+> assert std.sys.Fs.read_text("/list.txt")? == "milk"
+--- std.sys.Fs.exists
+Returns `true` if there is a file or folder at the path.
+> assert std.sys.Fs.exists("/list.txt")?
+--- std.sys.Fs.list
+Returns the files and folders in a folder. Each one has a `name`.
+> let found = std.sys.Fs.list("/")?
+> assert found[0].name == "list.txt"
+--- std.sys.Fs.make_dir_all
+Creates a folder, and the folders above it if they are missing.
+> std.sys.Fs.make_dir_all("/notes/2028")?
+> assert std.sys.Fs.exists("/notes/2028")?
+--- std.sys.Stdio.write_out
+Writes text or bytes to standard output. Add `\n` to end the line.
+> std.sys.Stdio.write_out("Hello\n")?
+--- std.sys.Stdio.eprintln
+Writes a line to standard error, where programs report problems.
+> std.sys.Stdio.eprintln("The file is missing.")
+--- std.os.args
+Returns the arguments that the program was started with.
+> assert std.os.args().is_empty()
+--- std.sys.Env.var
+Returns the value of an environment variable, or `.None` if it isn't set.
+> assert std.sys.Env.var("HOME") is .None
+
+=== file-paths | File paths | paths
+These functions work on the text of a path. They don't look at real files.
+--- native
+--- given
+let path = "photos/2028/cat.png"
+--- std.path.join
+Combines a folder and a name into one path.
+> assert std.path.join("photos", "cat.png") == "photos/cat.png"
+--- std.path.file_name
+Returns the last part of a path. Fails if there is none.
+> assert std.path.file_name(path)? == "cat.png"
+--- std.path.parent
+Returns the path of the folder above. Fails if there is none.
+> assert std.path.parent(path)? == "photos/2028"
+--- std.path.extension
+Returns the part after the last dot of the file name. Fails if there is none.
+> assert std.path.extension(path)? == "png"
+--- std.path.normalize
+Works out every `..` and removes what isn't needed, such as double slashes.
+> assert std.path.normalize("photos/../notes") == "notes"
+
+=== time | Dates and durations | durations, dates
+A `Duration` is a length of time and a `Date` is a day in the calendar. All of these are in `std.time`.
+--- given
+let day = std.time.parse_date("2028-02-28")?
+--- std.time.seconds
+Creates a duration from a number of seconds.
+> assert std.time.seconds(2) > std.time.seconds(1)
+--- std.time.millis
+Creates a duration from a number of milliseconds. 1000 milliseconds are one second.
+> assert std.time.millis(1000) == std.time.seconds(1)
+--- std.time.parse_date
+Converts a text such as `2028-02-28` to a date. Fails if it isn't a valid date.
+> assert std.time.weekday(std.time.parse_date("2028-12-25")?) is .Mon
+--- std.time.format_date
+Converts a date to a text such as `2028-02-28`.
+> assert std.time.format_date(day) == "2028-02-28"
+--- std.time.add_days
+Returns the date `n` days later, or earlier if `n` is negative.
+> let next = std.time.add_days(day, 1)
+> assert std.time.format_date(next) == "2028-02-29"
+--- std.time.add_months
+Returns the date `n` months later, or earlier if `n` is negative.
+> let next = std.time.add_months(day, 1)
+> assert std.time.format_date(next) == "2028-03-28"
+--- std.time.weekday
+Returns the day of the week, from `.Mon` to `.Sun`.
+> assert std.time.weekday(day) is .Mon
+--- std.time.is_leap
+Returns `true` if the year is a leap year.
+> assert std.time.is_leap(2028)
+
+=== json | JSON | json, json-parts
+There are two ways to read JSON. If you know its shape, put `@derive(std.Json)` above a struct and decode the whole text into it. If you need only a few values, move to them with a cursor.
+
+Everything that reads JSON fails with `std.json.Bad` if the text isn't valid JSON or doesn't have the expected shape.
+--- given
+let start = std.json.Cursor.new(b"{\"name\":\"Rex\",\"ages\":[4]}")
+--- std.json.encode
+Returns a value as JSON. Its type needs `@derive(std.Json)`.
+> assert std.json.encode("tea") == "\"tea\""
+--- std.json.decode<T> = std.json.decode
+Creates a value of type `T` from JSON. Name the type in the call.
+> assert std.json.decode<u64>("42")? == 42
+--- std.json.Cursor.new
+Creates a cursor at the outermost value of a JSON document, which it takes as bytes.
+> let cursor = std.json.Cursor.new(b"true")
+> assert cursor.as_bool()?
+--- start.field = std.json.Cursor.field
+Moves to a field of an object. Fails if the field is missing.
+> assert start.field("name")?.as_str()? == "Rex"
+--- start.index = std.json.Cursor.index
+Moves to an item of an array.
+> assert start.field("ages")?.index(0)?.as_u64()? == 4
+--- start.as_str = std.json.Cursor.as_str
+Returns the value as text. `as_u64`, `as_i64`, `as_f64` and `as_bool` do the same for other types.
+> assert start.field("name")?.as_str()? == "Rex"
+--- start.u64_or = std.json.Cursor.u64_or
+Reads a number field, or returns `fallback` if the field is missing. `str_or` and `bool_or` do the same for other types.
+> assert start.u64_or("port", 80)? == 80
+
+=== tasks | Tasks | side-by-side, parallel-lists, scopes
+A task is work that runs at the same time as other work. A function that runs tasks lists `std.tasks.Tasks` under `needs`. A program provides `std.tasks.PoolTasks`, which uses several threads. A test can provide `std.tasks.Tasks.Deterministic`, which runs the tasks in the same order every time.
+--- std.tasks.par_map
+Calls a function on every item of a list, on several processor cores. Returns the results in the order of the items.
+> provide { std.tasks.Tasks.Deterministic } {
+>     let numbers: Vec<u64> = [1, 2]
+>     let doubled = std.tasks.par_map(numbers, { n => n * 2 })
+>     assert doubled == [2, 4]
+> }
+--- std.tasks.Task.join_ok
+Waits for a task that can't fail and returns its result.
+> provide { std.tasks.Tasks.Deterministic } {
+>     scope {
+>         let task = fork { 40u64 + 2 }
+>         assert std.tasks.Task.join_ok(move task) == 42
+>     }
+> }
+--- std.tasks.Task.join
+Waits for a task that can fail. Returns `.Ok(result)` or `.Err(failure)`.
+--- std.tasks.Task.cancel
+Asks a task to stop, and doesn't return its result.

@@ -1,8 +1,13 @@
-// Prints the manual of the pinned Blood version as JSON: its topics and its compiler errors.
-import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
+// Prints what the interface shows of the pinned Blood version as JSON: our pages about the standard
+// library from `web/manual/library.txt`, with the real signatures, and Blood's own guides. The guides are
+// written for AI agents and experienced developers. It stops if a function doesn't exist or an example fails.
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { readLibrary, readSignature, testsOf } from './library.mjs';
 
 const pinned = readFileSync(new URL('../workspace.blood', import.meta.url), 'utf8').match(/^ *toolchain: "(.+)"$/m)[1];
 const program = realpathSync(join(homedir(), `.blood/toolchains/v${pinned}/blood`));
@@ -14,12 +19,35 @@ const topics = blood('guide', 'list').split('\n').flatMap((line) => {
 	return found ? [{ id: found[1], about: found[2], text: JSON.parse(blood('guide', found[1], '--json')).text }] : [];
 });
 
-const table = readFileSync(join(dirname(program), 'share/skill/references/errors.md'), 'utf8');
-const errors = {};
-for (const line of table.split('\n')) {
-	const found = line.match(/^\| `([a-z0-9_]+)` \| (.+?) \| (.+?) \|$/);
-	if (found) errors[found[1]] = { when: found[2], fix: found[3] };
-}
-if (topics.length < 10 || Object.keys(errors).length < 50) throw Error('The manual is not in the form this script expects.');
+if (topics.length < 10) throw Error('The guides are not in the form this script expects.');
 
-process.stdout.write(JSON.stringify({ version, topics, errors }));
+const library = readLibrary(readFileSync(new URL('../web/manual/library.txt', import.meta.url), 'utf8'));
+const entries = library.flatMap((page) => page.entries);
+const project = fileURLToPath(new URL('..', import.meta.url));
+const signatures = execFileSync(program, ['show', ...entries.map((entry) => entry.symbol), '--sig'], { cwd: project, encoding: 'utf8' })
+	.split('\n').flatMap((line) => line.match(/^(?:\s*\d+ \| )?(?:pub )?(fn .+)$/)?.[1] ?? []);
+if (signatures.length !== entries.length) throw Error(`Blood knows ${signatures.length} of the ${entries.length} functions in library.txt.`);
+entries.forEach((entry, i) => Object.assign(entry, readSignature(entry, signatures[i])));
+
+// `BLOOD_CC` names the `clang` for WebAssembly, and it may not be able to link programs for this computer.
+const { BLOOD_CC, ...env } = process.env;
+
+/** Runs the examples of some pages, in a package of their own. */
+async function tryExamples(pages, ...options) {
+	const dir = mkdtempSync(join(tmpdir(), 'bloodletter-manual-'));
+	try {
+		writeFileSync(join(dir, 'package.blood'), 'Package { name: "library", caps: [], test_caps: [] }\n');
+		writeFileSync(join(dir, 'library.blood'), testsOf(pages));
+		await promisify(execFile)(program, ['test', ...options], { cwd: dir, env });
+	} catch (error) {
+		throw Error(`An example in library.txt is wrong:\n${error.stdout ?? ''}${error.stderr ?? error.message}`);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+}
+await Promise.all([
+	tryExamples(library.filter((page) => !page.native), '--engine', 'vm'),
+	tryExamples(library.filter((page) => page.native))
+]);
+
+process.stdout.write(JSON.stringify({ version, topics, library }));

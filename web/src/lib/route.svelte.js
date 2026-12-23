@@ -1,7 +1,7 @@
 // The page is in the address after `#`, so back, forward and links work with no server.
 const read = () => {
-	const [view = '', id = ''] = location.hash.replace(/^#\/?/, '').split('/');
-	return { view: view === 'manual' ? 'manual' : 'learn', id: decodeURIComponent(id) };
+	const [view = '', id = '', part = ''] = location.hash.replace(/^#\/?/, '').split('/');
+	return { view: view === 'manual' ? 'manual' : 'learn', id: decodeURIComponent(id), part: decodeURIComponent(part) };
 };
 
 let current = $state(read());
@@ -9,6 +9,8 @@ addEventListener('hashchange', () => (current = read()));
 
 export const route = {
 	get view() { return current.view; },
-	get id() { return current.id; }
+	get id() { return current.id; },
+	/** The place on the page. */
+	get part() { return current.part; }
 };
-export const link = (view, id = '') => `#/${view}${id && `/${encodeURIComponent(id)}`}`;
+export const link = (view, id = '', part = '') => `#/${[view, id, part].filter(Boolean).map(encodeURIComponent).join('/')}`;

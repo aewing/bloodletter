@@ -59,6 +59,7 @@ Write for someone who is new to programming, in a way that doesn't slow down som
 - Say literally what the code does. No metaphors, slogans, riddles, rhetorical questions or clever closing lines. Code doesn't promise, forget or keep secrets.
 - Use the same word for the same thing: a function returns a value, a call fails, the compiler rejects code.
 - Give each lesson one short example. It must not contain the answer to its exercises. `verify` runs it, but not the text, so check what the text claims with `blood show`.
+- `web/manual/library.txt` holds the manual's pages about the standard library. The same rules apply. `tools/manual.mjs` adds the signatures and runs the examples.
 - An exercise says what the function should do, with a sample result if it helps, then what is wrong now, then what to use.
 
 ## Changes

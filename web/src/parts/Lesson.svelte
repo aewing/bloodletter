@@ -1,8 +1,8 @@
 <script>
 	import { untrack } from 'svelte';
-	import manual from '../generated/manual.json';
 	import { errors } from '../lib/errors.js';
 	import { learner } from '../lib/learner.svelte.js';
+	import { further } from '../lib/pages.js';
 	import { link } from '../lib/route.svelte.js';
 	import { screen } from '../lib/screen.svelte.js';
 	import { html } from '../lib/study.js';
@@ -18,7 +18,7 @@
 	const another = $derived(open.find((e) => e.id !== chosen));
 	const following = $derived(learner.course.next === concept.id ? undefined : learner.concept(learner.course.next));
 	const needs = $derived(concept.needs.map((id) => learner.concept(id)).filter((c) => c && c.level !== 'Alone' && c.level !== 'Kept'));
-	const topic = $derived(manual.topics.find((t) => t.id === concept.topic));
+	const more = $derived(further(concept));
 	const due = $derived(learner.due(concept.due_day));
 
 	const status = $derived(
@@ -51,7 +51,7 @@
 				{/each}
 			</dl>
 		{/if}
-		{#if topic}<p class="more"><a href={link('manual', topic.id)}>Manual page: {topic.id}</a></p>{/if}
+		{#if more}<p class="more">In the manual: <a href={link('manual', more.id)}>{more.name}</a></p>{/if}
 		{#if concept.level === 'Unseen'}
 			<button class="button" onclick={() => learner.record('explained', concept.id)}>Mark as read</button>
 		{/if}
