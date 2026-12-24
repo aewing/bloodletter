@@ -1,6 +1,6 @@
 namespace bloodletter.app
 
-pub const VERSION: str = "0.1.1"
+pub const VERSION: str = "0.1.2"
 
 /// The protocol version where every request names its own version, and there is no handshake.
 pub const MODERN: str = "2026-07-28"
