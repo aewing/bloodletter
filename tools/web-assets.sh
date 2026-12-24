@@ -16,7 +16,9 @@ if [ -z "${BLOOD_RUNES:-}" ] && [ "$(git -C "$runes" rev-parse HEAD 2>/dev/null)
 	git -C "$runes" fetch -q --depth 1 https://github.com/aewing/blood-runes.git "$runes_commit"
 	git -C "$runes" checkout -q FETCH_HEAD
 fi
-[ -f "$runes/npm/dist/runes.wasm" ] || (cd "$runes" && sh tools/build-wasm.sh)
+# It is built with the Blood version it pins, which may be older than ours. Blood fetches that version.
+runes_blood=$(sed -n 's/^ *toolchain: "\(.*\)"$/\1/p' "$runes/workspace.blood")
+[ -f "$runes/npm/dist/runes.wasm" ] || (cd "$runes" && BLOOD_TOOLCHAIN=$runes_blood sh tools/build-wasm.sh)
 
 made=web/src/generated
 mkdir -p "$made"
