@@ -1,4 +1,4 @@
-The fonts in this folder come from https://blood-lang.org and are unchanged.
+The fonts in this folder come from https://blood-lang.org. The OpenMono files are compressed anew, because WebKit refuses them as they are there. The letters are unchanged.
 
 anton.woff2:
 Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
