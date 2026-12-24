@@ -74,7 +74,7 @@ The Blood pack takes its facts from the pinned toolchain: `blood guide TOPIC --j
 | Alone | Solved an exercise without a hint |
 | Kept | Solved one without a hint when a review was due |
 
-A lesson is finished when all its exercises are solved. Until then it counts as partly solved, and the course returns to it before it goes on to a new one. Exercises that an AI wrote don't count for this.
+A lesson is finished when all its exercises are solved. Until then it counts as partly solved, and the course returns to it before it goes on to a new one. Exercises that an AI wrote don't count for this. When the learner had help today with every exercise that is left, the course goes on without the lesson and returns to it the next day.
 
 Asking for the solution is a miss, and moves `Alone` and `Kept` back to `Helped`. A wrong attempt is not a miss and is not recorded, so trying costs nothing. Reviews come after 1, 3, 9, 27 and then 81 days. Needing a hint in a review starts the gaps again.
 

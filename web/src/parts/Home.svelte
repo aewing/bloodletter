@@ -5,7 +5,8 @@
 	import Example from './Example.svelte';
 
 	const first = $derived(learner.concepts[0]);
-	const next = $derived(learner.concept(learner.course.next) ?? first);
+	/** Nothing when all is learned and no review is due. */
+	const next = $derived(learner.concept(learner.course.next));
 	const exercises = $derived(learner.concepts.reduce((sum, concept) => sum + concept.exercises.length, 0));
 
 	$effect(() => {
@@ -27,7 +28,7 @@
 					</p>
 				</div>
 				<p class="go">
-					<a class="button main" href={link('learn', next.id)}>{learner.fresh ? 'Start the first lesson' : `Continue: ${next.name}`}</a>
+					<a class="button main" href={link('learn', next?.id)}>{learner.fresh ? 'Start the first lesson' : next ? `Continue: ${next.name}` : 'Go to the lessons'}</a>
 					<a class="button" href={link('about')}>About Blood</a>
 				</p>
 			</div>
