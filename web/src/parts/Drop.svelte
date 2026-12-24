@@ -1,8 +1,8 @@
 <script>
 	/** A drop that fills as a concept is learned. */
 	let { level } = $props();
-	const fills = { Unseen: 0, Read: 0.25, Helped: 0.55, Alone: 1, Kept: 1 };
-	const words = { Unseen: 'Not started', Read: 'Read', Helped: 'Solved with help', Alone: 'Solved alone', Kept: 'Remembered' };
+	const fills = { Unseen: 0, Read: 0.25, Helped: 0.55, Partly: 0.75, Alone: 1, Kept: 1 };
+	const words = { Unseen: 'Not started', Read: 'Read', Helped: 'Solved with help', Partly: 'Partly solved', Alone: 'Solved alone', Kept: 'Remembered' };
 	const id = $props.id();
 	const top = $derived(22 - 20.5 * fills[level]);
 </script>

@@ -43,7 +43,8 @@ export function openStudy(blood) {
 	}
 	/** What to say when `code` passes without what the exercise is about, or nothing. */
 	const sidestepped = (exercise, code) => call('study_sidestepped', exercise, code);
-	const html = (markdown) => call('study_html', markdown);
+	/** Browsers may break a line after a hyphen, even in `->`. Short code without spaces stays in one piece. */
+	const html = (markdown) => call('study_html', markdown).replace(/<code>(?=[^<\s]{1,24}<\/code>)/g, '<code class="whole">');
 
 	return { course, record, verdict, sidestepped, html };
 }

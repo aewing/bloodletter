@@ -9,7 +9,7 @@
 	const concept = $derived(learner.concept(route.id) ?? learner.concept(start) ?? learner.concepts[0]);
 	const here = $derived(learner.course.subjects.find((s) => s.concepts.some((c) => c.id === concept.id)));
 
-	const learned = (subject) => subject.concepts.filter((c) => c.level === 'Alone' || c.level === 'Kept').length;
+	const learned = (subject) => subject.concepts.filter((c) => (c.level === 'Alone' || c.level === 'Kept') && !c.left).length;
 	const due = (subject) => subject.concepts.some((c) => learner.due(c.due_day) === 'Review due');
 
 	$effect(() => {
@@ -31,7 +31,7 @@
 						{#each subject.concepts as c (c.id)}
 							<li>
 								<a href={link('learn', c.id)} aria-current={c.id === concept.id ? 'page' : undefined} onclick={() => (listed = false)}>
-									<Drop level={c.level} />
+									<Drop level={learner.partly(c) ? 'Partly' : c.level} />
 									<span>{c.name}</span>
 									{#if learner.due(c.due_day) === 'Review due'}<em>Review</em>{/if}
 								</a>

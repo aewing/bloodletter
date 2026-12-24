@@ -66,10 +66,11 @@ priv fn list_concepts(home: str, wanted: str) -> Reply needs { Compiler, std.sys
     let blood = Compiler.version()?
     let text = "Blood $blood.\n"
     let shown = wanted.clone()
-    if bloodletter.core.next_step(bloodletter.lessons.concepts(), progress, day) is .Some(step) {
+    if bloodletter.core.next_step(bloodletter.lessons.concepts(), bloodletter.lessons.exercises(), progress, day) is .Some(step) {
         let why = match step.reason {
             .Review => "a review is due, so give an exercise without explaining first",
             .Practice => "solved with help so far, so try another exercise alone",
+            .Finish => "solved alone, but one of its exercises is still unsolved",
             .Learn => "new, and everything it needs has been solved",
         }
         text.push("Next: `${step.concept}` ($why).\n")
