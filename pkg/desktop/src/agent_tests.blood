@@ -12,6 +12,16 @@ priv fn wait_for(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, run: u64, mut si
     false
 }
 
+/// Waits until `ready` holds for what the window and the agent's task share, for at most five seconds.
+/// It takes nothing from it.
+priv fn wait_until(a: std.sync.Shared<std.sync.Mutex<AgentTalk>>, ready: fn(AgentTalk) -> bool) -> bool needs { std.sys.Clock } {
+    for _ in 0..500 {
+        if a.with_mutex({ mut t => ready(t) }) { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    false
+}
+
 test "carries lines to an agent and back, and notices when it ends" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let a = new_agent_line()
@@ -52,12 +62,10 @@ test "what is left of an earlier agent can't reach the one that took its place" 
             assert !tell_agent(a, old, "wrong")
             assert tell_agent(a, new, "right")
             stop_agent(a, old)
-            // An old reader that keeps asking takes nothing.
-            for _ in 0..30 {
-                let news = agent_news(a, old, 99)
-                assert news.lines.is_empty() && !news.running
-                std.sys.Clock.sleep(std.time.millis(5))
-            }
+            // With a line waiting for the new reader, an old one that asks takes nothing.
+            assert wait_until(a, { t => !t.lines.is_empty() })
+            let news = agent_news(a, old, 99)
+            assert news.lines.is_empty() && !news.running
             let heard = wait_for(a, new, mut since, mut seen, "right")
             stop.store(true, .Release)
             std.tasks.Task.join_ok(move task)
@@ -81,7 +89,8 @@ test "an agent that never listens can still be stopped" {
             let long = "x"
             for _ in 0..19 { long = "$long$long" }
             assert tell_agent(a, run, long)
-            std.sys.Clock.sleep(std.time.millis(100))
+            // Once the task has taken the line, it is busy handing it over.
+            assert wait_until(a, { t => t.orders.is_empty() })
             stop_agent(a, run)
             let stopped = wait_for(a, run, mut since, mut seen, "")
             stop.store(true, .Release)
