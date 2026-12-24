@@ -133,17 +133,17 @@
 <style>
 	aside { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; border-left: 1px solid var(--line); background: var(--bg); }
 	header { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 18px; height: 46px; border-bottom: 1px solid var(--line); }
-	h2 { font: 600 18px/1 var(--read); margin: 0; }
+	h2 { font: 500 15px/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
 	header span { margin-left: auto; }
 	.who { overflow: hidden; text-overflow: ellipsis; color: var(--soft); white-space: nowrap; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 	.who:hover { color: var(--ink); }
-	select { min-width: 60px; max-width: 130px; flex: 0 1 auto; font: inherit; font-size: 13px; color: var(--soft); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; text-overflow: ellipsis; }
+	select { min-width: 60px; max-width: 130px; flex: 0 1 auto; font: inherit; font-size: 13px; color: var(--soft); background: var(--panel); border: 1px solid var(--line); padding: 2px 4px; text-overflow: ellipsis; }
 	.small { display: grid; flex: none; place-items: center; min-width: 28px; height: 28px; color: var(--soft); white-space: nowrap; }
 	.small:hover { color: var(--ink); }
 	.log { overflow-y: auto; padding: 18px 18px 8px; overflow-wrap: anywhere; }
 	.hello { margin: 0; color: var(--soft); }
-	.you { width: fit-content; max-width: 88%; margin: 18px 0 14px auto; padding: 8px 13px; border-radius: 10px 10px 2px 10px; background: var(--wash); white-space: pre-wrap; }
-	.answer .prose { font-size: 16.5px; line-height: 1.55; }
+	.you { width: fit-content; max-width: 88%; margin: 18px 0 14px auto; padding: 8px 13px; background: var(--wash); white-space: pre-wrap; }
+	.answer .prose { font-size: 14.5px; line-height: 1.55; }
 	.answer :global(pre) { padding: 11px 12px; }
 	.answer :global(pre code) { font-size: 12.5px; }
 	ul { list-style: none; margin: 0 0 10px; padding: 0; color: var(--soft); font-size: 13.5px; }
@@ -152,15 +152,15 @@
 	li.failed::before { background: var(--blood); }
 	.wait { margin: 6px 0 0; color: var(--soft); }
 	.trouble { margin: 8px 0; color: var(--blood); }
-	.ask { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-	.ask p { margin: 0 0 8px; font-weight: 550; }
-	.ask pre { margin: 0 0 12px; max-height: 160px; overflow: auto; font: 13px/1.5 var(--code); white-space: pre-wrap; }
+	.ask { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); }
+	.ask p { margin: 0 0 8px; font-weight: 500; }
+	.ask pre { margin: 0 0 12px; max-height: 160px; overflow: auto; font: 13px/1.5 var(--text); white-space: pre-wrap; }
 	.ask div { display: flex; flex-wrap: wrap; gap: 8px; }
 	.ask .button { white-space: normal; text-align: left; }
 	form { padding: 10px 14px 14px; }
 	.ideas { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
-	.ideas button { padding: 4px 11px; border: 1px solid var(--line); border-radius: 20px; color: var(--soft); font-size: 13.5px; text-align: left; }
+	.ideas button { padding: 4px 11px; border: 1px solid var(--line); color: var(--soft); font-size: 13.5px; text-align: left; }
 	.ideas button:hover { color: var(--ink); border-color: var(--soft); }
 	.field { display: flex; align-items: end; gap: 8px; }
-	textarea { flex: 1; min-width: 0; resize: none; max-height: 200px; field-sizing: content; padding: 8px 11px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+	textarea { flex: 1; min-width: 0; resize: none; max-height: 200px; field-sizing: content; padding: 8px 11px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); }
 </style>

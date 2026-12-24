@@ -87,21 +87,22 @@
 <style>
 	main { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); min-height: 0; }
 	.page { overflow-y: auto; padding: 34px 34px 50px; }
-	.new { margin: 0 0 24px; padding: 11px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--soft); }
+	.new { margin: 0 0 24px; padding: 11px 15px; border: 1px solid var(--line); background: var(--panel); color: var(--soft); }
 	.status { margin: 0 0 8px; color: var(--soft); font-size: 14px; }
-	h1 { font: 600 38px/1.08 var(--read); letter-spacing: -0.022em; margin: 0 0 16px; text-wrap: balance; }
-	h2 { font: 600 20px/1.3 var(--read); margin: 32px 0 10px; }
+	h1 { font: 500 31px/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 16px; text-wrap: balance; }
+	h2 { font: 500 16px/1.3 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 32px 0 10px; }
 	.needs { margin: 0 0 16px; color: var(--soft); }
 	dl { margin: 0; }
-	dt { font: 13.5px var(--code); color: var(--blood); overflow-wrap: anywhere; }
+	dt { font: 13.5px var(--text); color: var(--blood); overflow-wrap: anywhere; }
 	dd { margin: 3px 0 14px; }
-	dd.prose { font-size: 16px; }
+	dd.prose { font-size: 14.5px; }
 	.more { margin: 22px 0; }
 	section { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
 	section > :global(:only-child) { grid-row: 1 / -1; }
 	.pick { display: flex; gap: 18px; overflow-x: auto; padding: 0 20px; border-bottom: 1px solid var(--line); }
-	.pick button { padding: 11px 0 9px; color: var(--soft); white-space: nowrap; border-bottom: 2px solid transparent; }
-	.pick button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--blood); }
+	.pick button { padding: 11px 0 9px; color: var(--soft); white-space: nowrap; border-bottom: 3px solid transparent; }
+	.pick span { margin-left: 0.6ch; }
+	.pick button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--stamp); }
 	@container (max-width: 820px) {
 		main { display: block; overflow-y: auto; }
 		.page { overflow: visible; padding: 26px 20px; }

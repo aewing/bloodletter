@@ -124,38 +124,39 @@
 </div>
 
 <style>
-	.manual { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
+	.manual { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: 0; }
 	nav { overflow-y: auto; border-right: 1px solid var(--line); padding: 14px 10px 30px; }
-	input { width: 100%; padding: 8px 11px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-	nav h2 { margin: 20px 11px 5px; font: 600 13px/1.4 var(--ui); color: var(--soft); }
+	input { width: 100%; padding: 8px 11px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); }
+	nav h2 { margin: 20px 11px 5px; font: 600 13px/1.4 var(--text); color: var(--soft); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	ul ul { margin: 0 0 6px 11px; border-left: 1px solid var(--line); }
-	nav a { display: block; padding: 4px 11px; border-radius: 6px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+	nav a { display: block; padding: 4px 11px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 	nav a:hover { background: var(--sunk); }
 	nav a[aria-current] { background: var(--wash); }
-	nav a.code { font: 12.5px/1.6 var(--code); }
+	nav a.code { font: 12.5px/1.6 var(--text); }
 	nav .all { display: none; }
 	.none { padding: 10px; color: var(--soft); }
 	main:focus-visible { outline-offset: -2px; }
 	main { overflow-y: auto; padding: 42px 40px 90px; }
 	.page { max-width: 740px; margin: 0 auto; }
-	h1 { font: 600 38px/1.08 var(--read); letter-spacing: -0.022em; margin: 0 0 16px; }
-	main h2 { font: 600 24px/1.2 var(--read); margin: 40px 0 8px; }
+	h1 { font: 500 31px/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 16px; }
+	main h2 { font: 500 20px/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 40px 0 8px; }
 	section { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
 	section h2 { margin-top: 0; }
-	section .call { margin: 0 0 8px; }
-	.call code { font: 600 14.5px/1.5 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-	section .prose { font-size: 17px; }
+	/* Blood tells capitals and small letters apart. */
+	section .call { margin: 0 0 8px; letter-spacing: 0; text-transform: none; }
+	.call code { font: 600 14.5px/1.5 var(--text); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+	section .prose { font-size: 15px; }
 	.also { color: var(--soft); margin: 0 0 14px; }
-	.also code { font: 12.5px var(--code); }
+	.also code { font: 12.5px var(--text); }
 	.start { margin: 26px 0 8px; }
-	.note { margin: 0 0 28px; padding: 11px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--soft); }
+	.note { margin: 0 0 28px; padding: 11px 15px; border: 1px solid var(--line); background: var(--panel); color: var(--soft); }
 	.index { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 9px 20px; margin: 0; }
 	.index dt { font-weight: 600; }
 	.index dd { margin: 0; color: var(--soft); }
 	.index dd a { color: var(--ink); text-decoration: none; }
 	.index dd a:hover { color: var(--blood); text-decoration: underline; }
-	.index dd.code { font: 12.5px/1.75 var(--code); }
+	.index dd.code { font: 12.5px/1.75 var(--text); }
 	@container (max-width: 860px) {
 		.manual { display: block; overflow-y: auto; }
 		nav { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px; padding-bottom: 14px; }

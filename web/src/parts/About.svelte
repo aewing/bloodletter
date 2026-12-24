@@ -64,6 +64,5 @@
 	main { overflow-y: auto; padding: 42px 20px 90px; }
 	main:focus-visible { outline-offset: -2px; }
 	.prose { max-width: 680px; margin: 0 auto; }
-	h1 { letter-spacing: -0.022em; }
-	.button { font: 550 15px/1.5 var(--ui); }
+	.button { font-size: 14px; }
 </style>

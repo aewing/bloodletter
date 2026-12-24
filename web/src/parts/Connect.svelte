@@ -105,10 +105,10 @@
 
 <style>
 	.connect { overflow-y: auto; padding: 20px 18px 40px; }
-	h3 { font: 600 24px/1.2 var(--read); margin: 0 0 8px; }
-	h4 { font: 600 15px/1.3 var(--ui); margin: 26px 0 10px; }
+	h3 { font: 500 20px/1.2 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 8px; }
+	h4 { font: 600 15px/1.3 var(--text); margin: 26px 0 10px; }
 	p { margin: 0 0 12px; }
-	.choice { display: block; width: 100%; padding: 11px 14px; margin-bottom: 8px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+	.choice { display: block; width: 100%; padding: 11px 14px; margin-bottom: 8px; text-align: left; border: 1px solid var(--line); background: var(--panel); }
 	.choice:hover { border-color: var(--soft); }
 	.choice b { display: block; font-weight: 600; }
 	.choice span, .note { color: var(--soft); font-size: 13.5px; }
@@ -116,8 +116,8 @@
 	.services { display: flex; flex-wrap: wrap; gap: 8px; }
 	.services [aria-pressed='true'] { border-color: var(--blood); }
 	form { margin-top: 14px; }
-	label { display: block; margin-bottom: 12px; font-weight: 550; }
-	input, select { display: block; width: 100%; margin-top: 5px; padding: 8px 11px; font: inherit; font-weight: 400; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+	label { display: block; margin-bottom: 12px; font-weight: 500; }
+	input, select { display: block; width: 100%; margin-top: 5px; padding: 8px 11px; font: inherit; font-weight: 400; color: inherit; background: var(--panel); border: 1px solid var(--line); }
 	.trouble { color: var(--blood); }
 	.end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); }
 </style>

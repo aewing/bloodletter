@@ -9,14 +9,14 @@ import * as runes from './src/generated/svelte-compiler.js';
 const packed = new URL('dist/', import.meta.resolve('blood-web/package.json'));
 const compilerSize = readdirSync(packed).filter((name) => name.endsWith('.zst')).reduce((sum, name) => sum + statSync(new URL(name, packed)).size, 0);
 
-/** Adds the notices for what these two packages contain themselves. */
+/** Adds the notices for the fonts and for what two packages contain themselves. */
 const notices = {
 	name: 'notices',
 	enforce: 'post',
 	generateBundle: {
 		order: 'post',
 		handler(_, bundle) {
-			const more = ['monaco-editor/ThirdPartyNotices.txt', 'blood-web/dist/LICENSES.txt'].map((name) => `\n\n## From ${name}\n\n${readFileSync(new URL(`node_modules/${name}`, import.meta.url), 'utf8')}`);
+			const more = ['node_modules/monaco-editor/ThirdPartyNotices.txt', 'node_modules/blood-web/dist/LICENSES.txt', 'src/fonts/OFL.txt'].map((name) => `\n\n## From ${name.replace('node_modules/', '')}\n\n${readFileSync(new URL(name, import.meta.url), 'utf8')}`);
 			bundle['licenses.txt'].source += more.join('');
 		}
 	}

@@ -1,42 +1,52 @@
+/* The fonts, the black and the red are those of blood-lang.org. */
+@font-face { font-family: 'OpenMono'; src: url('./fonts/openmono-kinky-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'OpenMono'; src: url('./fonts/openmono-kinky-400i.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'OpenMono'; src: url('./fonts/openmono-brand-500.woff2') format('woff2'); font-weight: 500 599; font-style: normal; font-display: swap; }
+@font-face { font-family: 'OpenMono'; src: url('./fonts/openmono-brand-700.woff2') format('woff2'); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'OpenMono Condensed'; src: url('./fonts/openmono-cond-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Anton'; src: url('./fonts/anton.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 :root {
-	--read: 'Newsreader Variable', Georgia, serif;
-	--ui: 'Instrument Sans Variable', system-ui, sans-serif;
-	--code: 'JetBrains Mono Variable', ui-monospace, monospace;
-	color-scheme: light;
-	--bg: #f6f0e9; --panel: #fffcf8; --sunk: #efe7dd; --line: #e0d4c7;
-	--ink: #231817; --soft: #705d57; --blood: #b0151c; --on-blood: #fff7f2; --wash: #f3d9d3; --good: #3d6b35;
-}
-:root[data-theme='dark'] {
+	--text: OpenMono, ui-monospace, Menlo, Consolas, monospace;
+	--head: 'OpenMono Condensed', var(--text);
 	color-scheme: dark;
-	--bg: #130e0e; --panel: #1b1414; --sunk: #0e0a0a; --line: #332625;
-	--ink: #f2e8e1; --soft: #ab9790; --blood: #ef4a4a; --on-blood: #1a0808; --wash: #3a1a1a; --good: #93c47f;
+	/* `--blood` is for text and lines, `--stamp` for areas with text on them. */
+	--bg: #0a0a0a; --panel: #131211; --sunk: #1a1918; --line: #2c2b2a;
+	--ink: #f2f2f2; --soft: #a2a2a2; --blood: #ff4258; --stamp: #e8324c; --on-stamp: #0a0a0a; --wash: #35121b; --good: #93c47f;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+	--bg: #f4f3f1; --panel: #fcfbfa; --sunk: #eae8e5; --line: #d5d2ce;
+	--ink: #0a0a0a; --soft: #5c5a58; --blood: #bd1530; --stamp: #dc1f3a; --on-stamp: #fff; --wash: #f7d9de; --good: #326428;
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.6 var(--text); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: var(--blood); text-underline-offset: 2px; }
-:focus-visible { outline: 2px solid var(--blood); outline-offset: 2px; border-radius: 3px; }
-.button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 550; white-space: nowrap; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--blood); outline-offset: 2px; }
+.button { padding: 7px 14px; border: 1px solid var(--line); background: none; font-weight: 500; white-space: nowrap; text-decoration: none; }
 .button:hover { border-color: var(--soft); }
-.button.main { background: var(--blood); border-color: var(--blood); color: var(--on-blood); }
+/* A stamp: only its area gets rough edges, not the words on it. App.svelte has the filter. */
+.button.main { position: relative; z-index: 0; border-color: transparent; color: var(--on-stamp); font-weight: 700; text-transform: uppercase; }
+.button.main::before { content: ''; position: absolute; inset: -1px; z-index: -1; background: var(--stamp); filter: url(#rough); }
 .button.main:hover { filter: brightness(1.08); }
 .button:disabled { opacity: 0.55; cursor: default; filter: none; }
 
 /* Text that Blood made from Markdown. */
-.prose { font: 18px/1.62 var(--read); }
-.prose :is(h1, h2, h3) { font-family: var(--read); font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
-.prose h1 { font-size: 34px; margin: 0 0 18px; }
-.prose h2 { font-size: 24px; margin: 38px 0 10px; }
-.prose h3 { font-size: 20px; margin: 28px 0 8px; }
+.prose { font: 15.5px/1.7 var(--text); }
+.prose :is(h1, h2, h3) { font-family: var(--head); font-weight: 500; line-height: 1.25; letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
+.prose :is(h1, h2, h3) code { text-transform: none; }
+.prose h1 { font-size: 30px; margin: 0 0 18px; }
+.prose h2 { font-size: 21px; margin: 38px 0 10px; }
+.prose h3 { font-size: 18px; margin: 28px 0 8px; }
 .prose :is(p, ul, ol) { margin: 0 0 14px; }
 .prose :is(ul, ol) { padding-left: 22px; }
 .prose li { margin: 5px 0; }
 /* Ligatures would hide the characters a learner has to type. */
-.prose code { font: 0.82em/1.5 var(--code); font-variant-ligatures: none; background: var(--sunk); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
-.prose pre { background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; line-height: 1.5; }
-.prose pre code { background: none; padding: 0; font-size: 13.5px; overflow-wrap: normal; }
-.prose table { display: block; overflow-x: auto; border-collapse: collapse; font: 15px/1.5 var(--ui); margin: 0 0 18px; }
+.prose code { font: inherit; font-variant-ligatures: none; background: var(--sunk); padding: 1px 5px; overflow-wrap: anywhere; }
+.prose pre { background: var(--sunk); border: 1px solid var(--line); padding: 14px 16px; overflow-x: auto; margin: 0 0 18px; line-height: 1.5; }
+.prose pre code { background: none; padding: 0; font-size: 14px; overflow-wrap: normal; }
+.prose table { display: block; overflow-x: auto; border-collapse: collapse; font: 14px/1.6 var(--text); margin: 0 0 18px; }
 .prose :is(th, td) { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
-.prose blockquote { margin: 0 0 16px; padding: 2px 0 2px 16px; border-left: 3px solid var(--blood); color: var(--soft); }
+.prose blockquote { margin: 0 0 16px; padding: 2px 0 2px 16px; border-left: 3px solid var(--stamp); color: var(--soft); }
 @media (prefers-reduced-motion: no-preference) { button, a { transition: border-color 120ms, filter 120ms, color 120ms; } }

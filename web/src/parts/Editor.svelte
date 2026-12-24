@@ -10,7 +10,7 @@
 		const view = untrack(() => monaco.editor.create(node, {
 			value, readOnly: readonly, language: bloodLanguageId, ariaLabel: label,
 			automaticLayout: true, minimap: { enabled: false }, scrollBeyondLastLine: false, padding: { top: 14, bottom: 14 },
-			fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace", fontSize: 14, lineHeight: 22, fontLigatures: false,
+			fontFamily: "OpenMono, ui-monospace, Menlo, Consolas, monospace", fontSize: 14, lineHeight: 22, fontLigatures: false,
 			lineNumbersMinChars: 3, overviewRulerLanes: 0, renderLineHighlight: readonly ? 'none' : 'line', tabSize: 4, wordWrap: 'on',
 			scrollbar: { alwaysConsumeMouseWheel: false }
 		}));

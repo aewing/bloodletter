@@ -17,6 +17,14 @@
 	});
 </script>
 
+<!-- Gives the red stamps the rough edges of blood-lang.org. -->
+<svg class="ink" width="0" height="0" aria-hidden="true">
+	<filter id="rough" x="-5%" y="-20%" width="110%" height="140%">
+		<feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="19" />
+		<feDisplacementMap in="SourceGraphic" scale="3" xChannelSelector="R" yChannelSelector="G" />
+	</filter>
+</svg>
+
 <header>
 	<a class="mark" href={link('learn')} aria-label="Bloodletter">
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 1.500c4.200 6.200 7.500 9.900 7.500 14a7.500 7.500 0 0 1-15 0c0-4.100 3.300-7.800 7.500-14z" fill="currentColor" /></svg>
@@ -49,21 +57,21 @@
 
 <style>
 	:global(#app) { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+	.ink { position: absolute; }
 	header { display: flex; align-items: center; gap: 26px; padding: 0 18px; height: 50px; border-bottom: 1px solid var(--line); }
-	.mark { display: flex; align-items: center; gap: 7px; font: 600 21px/1 var(--read); letter-spacing: -0.015em; color: var(--ink); text-decoration: none; }
-	.mark svg { color: var(--blood); }
+	.mark { display: flex; align-items: center; gap: 7px; font: 400 23px/1 Anton, var(--head); text-transform: uppercase; color: var(--stamp); text-decoration: none; }
 	nav { display: flex; gap: 20px; margin-right: auto; height: 100%; }
-	nav a { display: flex; align-items: center; color: var(--soft); text-decoration: none; font-weight: 550; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
+	nav a { display: flex; align-items: center; color: var(--soft); text-decoration: none; text-transform: uppercase; border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
 	nav a:hover { color: var(--ink); }
-	nav a[aria-current] { color: var(--ink); border-bottom-color: var(--blood); }
+	nav a[aria-current] { color: var(--ink); border-bottom-color: var(--stamp); }
 	.work { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 	.tutoring { grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 460px); }
 	/* The parts lay themselves out by the room the tutor leaves them. */
 	.view { container-type: inline-size; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
-	.tutor { padding: 4px 13px; border: 1px solid var(--line); border-radius: 6px; font-weight: 550; }
+	.tutor { padding: 4px 13px; border: 1px solid var(--line); font-weight: 500; }
 	.tutor:hover { border-color: var(--soft); }
 	.tutor[aria-pressed='true'] { background: var(--wash); border-color: transparent; }
-	.update { padding: 4px 13px; border: 1px solid var(--blood); border-radius: 6px; font-weight: 550; }
+	.update { padding: 4px 13px; border: 1px solid var(--blood); font-weight: 500; }
 	.version { color: var(--soft); font-size: 13px; }
 	.theme { display: grid; place-items: center; width: 32px; height: 32px; color: var(--soft); }
 	.theme:hover { color: var(--ink); }

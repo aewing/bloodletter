@@ -107,17 +107,17 @@
 <style>
 	.bench { display: grid; grid-template: auto auto minmax(180px, 1fr) auto / minmax(0, 1fr); min-height: 0; height: 100%; }
 	.task { padding: 20px 22px 6px; }
-	h2 { font: 600 22px/1.25 var(--read); margin: 0 0 6px; }
-	.task .prose { font-size: 17px; line-height: 1.5; }
+	h2 { font: 500 18px/1.25 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 6px; }
+	.task .prose { font-size: 15px; line-height: 1.5; }
 	.files { display: flex; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--line); }
-	.files button { padding: 8px 0 7px; color: var(--soft); font-weight: 550; border-bottom: 2px solid transparent; }
-	.files button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--blood); }
+	.files button { padding: 8px 0 7px; color: var(--soft); text-transform: uppercase; border-bottom: 3px solid transparent; }
+	.files button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--stamp); }
 	.code { min-height: 0; }
 	.result { border-top: 1px solid var(--line); padding: 14px 22px; }
 	.verdict { margin-bottom: 14px; }
-	.verdict strong { color: var(--blood); font-size: 16px; }
+	.verdict strong { color: var(--blood); font-size: 14.5px; }
 	.verdict.passed strong { color: var(--good); }
-	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--text); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.loading { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
 	.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 	.actions span { color: var(--soft); }

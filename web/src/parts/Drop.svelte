@@ -17,8 +17,8 @@
 
 <style>
 	svg { flex: none; overflow: visible; }
-	.fill { fill: var(--blood); }
+	.fill { fill: var(--stamp); }
 	.edge { fill: none; stroke: var(--soft); stroke-width: 1.6; }
 	.edge.started { stroke: var(--blood); }
-	.tick { fill: none; stroke: var(--on-blood); stroke-width: 2.4; }
+	.tick { fill: none; stroke: var(--on-stamp); stroke-width: 2.4; }
 </style>
