@@ -71,6 +71,18 @@ pub fn Progress.has_open(p: Progress, concept: str, exercises: Vec<Exercise>, to
     exercises.any { e => e.concept == concept && !p.has_solved(concept, e.id) && !p.helped_today(concept, e.id, today) }
 }
 
+/// Whether the learner solved an exercise for `concept` alone, but not yet all of `exercises` for it.
+pub fn Progress.partly_solved(p: Progress, concept: str, exercises: Vec<Exercise>) -> bool {
+    p.level_of(concept) > Level.Helped && exercises.any { e => e.concept == concept && !p.has_solved(concept, e.id) }
+}
+
+/// Whether practice shows nothing before tomorrow, because the learner had help today and has no other
+/// exercise left.
+priv fn Progress.rests(p: Progress, concept: str, exercises: Vec<Exercise>, today: u32) -> bool {
+    let helped = if p.record_of(concept) is .Some(r) { r.helped_day == today && !r.helped.is_empty() } else { false }
+    helped && !p.has_open(concept, exercises, today)
+}
+
 /// Notes how work on `concept` ended, and plans the next review.
 ///
 /// An exercise solved right after a hint or its solution counts as solved with help, however it is
@@ -149,14 +161,15 @@ pub struct Step {
 }
 
 /// What to work on next: reviews that are due, then concepts solved only with help, then concepts with
-/// an unsolved exercise, then the first concept whose needs have all been solved. `.None` when
+/// an unsolved exercise, then the first concept whose needs have all been solved. A concept that the
+/// learner had help with today waits until tomorrow, unless it has another exercise. `.None` when
 /// everything is learned and nothing is due. `exercises` are the course's own.
 pub fn next_step(concepts: Vec<Concept>, exercises: Vec<Exercise>, p: Progress, today: u32) -> Option<Step> {
     for c in concepts {
         if p.is_due(c.id, today) { return .Some(Step { concept: c.id.clone(), reason: Reason.Review }) }
     }
     for c in concepts {
-        if p.level_of(c.id) == Level.Helped { return .Some(Step { concept: c.id.clone(), reason: Reason.Practice }) }
+        if p.level_of(c.id) == Level.Helped && !p.rests(c.id, exercises, today) { return .Some(Step { concept: c.id.clone(), reason: Reason.Practice }) }
     }
     for c in concepts {
         if p.level_of(c.id) > Level.Helped && p.has_open(c.id, exercises, today) {

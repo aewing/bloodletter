@@ -62,6 +62,17 @@ for (const engine of (process.env.BROWSERS ?? 'chromium,firefox,webkit').split('
 			await page.getByRole('link', { name: 'Bloodletter', exact: true }).click();
 			await page.getByRole('link', { name: 'Continue: Functions and return values' }).waitFor();
 
+			// Someone who looked at the solution can still go on to the next lesson.
+			await page.goto(`${home}#/learn/numbers`);
+			await page.getByRole('button', { name: 'Show the solution' }).click();
+			await page.getByRole('button', { name: 'Show it' }).click();
+			await page.getByRole('tab', { name: 'Your code' }).click();
+			await page.locator('.monaco-editor .view-line', { hasText: 'load + kilos' }).click();
+			await page.keyboard.press('End');
+			await page.keyboard.type('.to_u64()');
+			await page.getByRole('button', { name: 'Check my code' }).click();
+			await page.getByRole('link', { name: 'Next: Functions and return values' }).waitFor({ timeout: 30_000 });
+
 			// The service worker needs a moment to keep the page. Playwright can't take WebKit offline with it.
 			if (engine !== 'webkit') {
 				await page.evaluate(() => navigator.serviceWorker.ready);

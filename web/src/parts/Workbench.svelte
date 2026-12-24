@@ -21,7 +21,7 @@
 	let solution = $state('');
 	let asking = $state(false);
 
-	const old = $derived(verdict && code !== checked);
+	const old = $derived(!!verdict && code !== checked);
 	const shown = $derived({ code, tests: exercise.tests, solution }[tab]);
 
 	$effect(() => {
@@ -29,8 +29,8 @@
 	});
 
 	$effect(() => {
-		Object.assign(screen, { exercise, code, verdict });
-		return () => Object.assign(screen, { exercise: undefined, code: '', verdict: undefined });
+		Object.assign(screen, { exercise, code, verdict, old });
+		return () => Object.assign(screen, { exercise: undefined, code: '', verdict: undefined, old: false });
 	});
 
 	$effect(() => learner.prepare());

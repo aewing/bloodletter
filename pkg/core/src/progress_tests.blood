@@ -11,9 +11,7 @@ priv fn exercise(id: str, concept: str) -> Exercise {
 }
 
 /// `next_step` in words, such as `Reason.Learn borrow`.
-priv fn step(concepts: Vec<Concept>, p: Progress, today: u32) -> str { step_with(concepts, [], p, today) }
-
-priv fn step_with(concepts: Vec<Concept>, exercises: Vec<Exercise>, p: Progress, today: u32) -> str {
+priv fn step(concepts: Vec<Concept>, exercises: Vec<Exercise>, p: Progress, today: u32) -> str {
     if next_step(concepts, exercises, p, today) is .Some(s) { "${s.reason} ${s.concept}" } else { "nothing" }
 }
 
@@ -115,28 +113,40 @@ test "progress survives being saved and read" {
 
 test "reviews come before practice, and practice before new concepts" {
     let concepts: Vec<Concept> = [concept("borrow", []), concept("move", ["borrow"]), concept("views", ["move"])]
+    let exercises: Vec<Exercise> = [exercise("a", "borrow"), exercise("b", "borrow")]
     let p = Progress.new()
-    assert step(concepts, p, 100) == "Reason.Learn borrow"
+    assert step(concepts, exercises, p, 100) == "Reason.Learn borrow"
     p.record("borrow", "a", .Solved { hinted: true }, 100, BLOOD)
-    assert step(concepts, p, 100) == "Reason.Practice borrow"
+    assert step(concepts, exercises, p, 100) == "Reason.Practice borrow"
     p.record("borrow", "b", .Solved { hinted: false }, 100, BLOOD)
-    assert step(concepts, p, 100) == "Reason.Learn move"
-    assert step(concepts, p, 101) == "Reason.Review borrow"
+    assert step(concepts, exercises, p, 100) == "Reason.Learn move"
+    assert step(concepts, exercises, p, 101) == "Reason.Review borrow"
+}
+
+test "after help with every exercise, the course goes on and practice waits until tomorrow" {
+    let concepts: Vec<Concept> = [concept("borrow", []), concept("move", ["borrow"])]
+    let exercises: Vec<Exercise> = [exercise("a", "borrow"), exercise("b", "move")]
+    let p = Progress.new()
+    p.record("borrow", "a", .GaveUp, 100, BLOOD)
+    assert step(concepts, exercises, p, 100) == "Reason.Learn borrow"
+    p.record("borrow", "a", .Solved { hinted: false }, 100, BLOOD)
+    assert step(concepts, exercises, p, 100) == "Reason.Learn move"
+    assert step(concepts, exercises, p, 101) == "Reason.Practice borrow"
 }
 
 test "a concept with an unsolved exercise comes before new concepts" {
     let concepts: Vec<Concept> = [concept("borrow", []), concept("move", ["borrow"])]
     let exercises: Vec<Exercise> = [exercise("a", "borrow"), exercise("b", "borrow"), exercise("c", "move")]
     let p = Progress.new()
-    assert step_with(concepts, exercises, p, 100) == "Reason.Learn borrow"
+    assert step(concepts, exercises, p, 100) == "Reason.Learn borrow"
     p.record("borrow", "a", .Solved { hinted: false }, 100, BLOOD)
-    assert step_with(concepts, exercises, p, 100) == "Reason.Finish borrow"
+    assert step(concepts, exercises, p, 100) == "Reason.Finish borrow" && p.partly_solved("borrow", exercises)
     // Solving it again right after help shows little, so it waits until the next day.
     let helped = p.clone()
     helped.record("borrow", "b", .Hinted, 100, BLOOD)
-    assert step_with(concepts, exercises, helped, 100) == "Reason.Learn move"
+    assert step(concepts, exercises, helped, 100) == "Reason.Learn move"
     p.record("borrow", "b", .Solved { hinted: false }, 100, BLOOD)
-    assert step_with(concepts, exercises, p, 100) == "Reason.Learn move"
+    assert step(concepts, exercises, p, 100) == "Reason.Learn move" && !p.partly_solved("borrow", exercises)
 }
 
 test "ids are lowercase words joined by hyphens" {

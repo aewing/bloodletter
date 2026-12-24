@@ -11,8 +11,9 @@
 	import Manual from './parts/Manual.svelte';
 	import Tutor from './parts/Tutor.svelte';
 
-	/** The bare address explains the course to someone new, and takes a learner back to their lesson. */
-	const view = $derived(route.view || (learner.fresh ? 'home' : 'learn'));
+	/** The bare address explains the course to someone new, and takes a learner back to their lesson. Decided once, so that the page doesn't change while someone reads it. */
+	const start = learner.fresh ? 'home' : 'learn';
+	const view = $derived(route.view || start);
 
 	$effect(() => {
 		document.documentElement.dataset.theme = theme.dark ? 'dark' : 'light';
@@ -86,4 +87,5 @@
 	}
 	@media (max-width: 520px) { header { gap: 16px; padding: 0 12px; } .version { display: none; } }
 	@media (max-width: 440px) { .mark span { display: none; } }
+	@media (max-width: 380px) { header { gap: 9px; padding: 0 8px; } nav { gap: 12px; } .tutor { padding: 4px 9px; } }
 </style>

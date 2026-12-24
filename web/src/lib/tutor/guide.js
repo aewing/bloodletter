@@ -16,7 +16,7 @@ How to help:
 const fence = (code) => `\`\`\`blood\n${code.trim()}\n\`\`\``;
 
 /** What is on the screen, for the tutor. Empty when nothing is. */
-export function describe({ page, concept, exercise, code, verdict }) {
+export function describe({ page, concept, exercise, code, verdict, old }) {
 	if (page?.kind === 'guide') return `The manual, "${page.name}". read_manual has it as topic \`${page.id}\`.`;
 	if (page) return `The manual, "${page.name}":\n\n${page.text}`;
 	if (!concept) return '';
@@ -24,7 +24,8 @@ export function describe({ page, concept, exercise, code, verdict }) {
 	if (exercise) {
 		parts.push(`Exercise \`${exercise.id}\`: ${exercise.title}\n${exercise.prompt}`);
 		parts.push(`The learner's code:\n${fence(code)}`, `The tests, which they can't change:\n${fence(exercise.tests)}`);
-		if (verdict) parts.push(verdict.state === 'passed' ? 'Their last check passed.' : `Their last check didn't pass:\n${verdict.report}`);
+		const when = old ? 'Their last check was before they changed the code to what it is now. It' : 'Their last check';
+		if (verdict) parts.push(verdict.state === 'passed' ? `${when} passed.` : `${when} didn't pass:\n${verdict.report}`);
 	}
 	return parts.join('\n\n');
 }
