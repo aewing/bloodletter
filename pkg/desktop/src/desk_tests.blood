@@ -15,7 +15,7 @@ layer FakeCompiler: bloodletter.app.Compiler {
 
 priv fn body_text(r: http.Response) -> str fails { std.Malformed } {
     match r.body {
-        .Empty => ""
+        .Empty | .SizedEmpty(_) => ""
         .Text(text) => text.clone()
         .Bytes(bytes) => std.bytes.to_str(bytes)?
     }
