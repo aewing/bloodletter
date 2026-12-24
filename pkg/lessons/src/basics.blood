@@ -6,9 +6,13 @@ pub fn basics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "functions"
             name: "Functions and return values"
-            idea: r#"A function takes parameters and returns a value. You write the type of each parameter after its name, and the type of the result after `->`.
+            idea: r#"A function is a piece of code with a name. It takes values, called parameters, and returns a value. You write the type of each parameter after its name, and the type of the result after `->`. A type says what kind of value something is: `u64` is a whole number from 0 up.
 
-The last expression in the body is the return value, so you don't need `return` there. Blood has no semicolons."#
+An expression is code that has a value, such as `n * 2`. The last expression between `{` and `}` is the return value, so you don't need `return` there. Blood has no semicolons.
+
+`let` stores a value under a name, so that the lines after it can use the value.
+
+Each file starts with `namespace` and the name of the group that its code belongs to. `pub` lets other programs use a function. You don't have to change either one in the exercises."#
             example: r#"fn double(n: u64) -> u64 { n * 2 }
 
 test "doubles a number" {

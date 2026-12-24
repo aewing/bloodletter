@@ -78,6 +78,11 @@ class Learner {
 		return verdict;
 	}
 
+	/** Whether someone solved an exercise alone, but not yet all that the lesson has. */
+	partly(concept) {
+		return concept.left > 0 && (concept.level === 'Alone' || concept.level === 'Kept');
+	}
+
 	/** What a review date means today. */
 	due(day) {
 		if (!day) return '';
