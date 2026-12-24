@@ -25,6 +25,13 @@ for (const engine of (process.env.BROWSERS ?? 'chromium,firefox,webkit').split('
 
 			await page.goto(home);
 			await page.getByRole('heading', { level: 1, name: 'Functions and return values' }).waitFor();
+			// An engine that refuses a font file shows another font and says nothing.
+			const refused = await page.evaluate(async () => {
+				await Promise.allSettled([...document.fonts].map((font) => font.load()));
+				return [...document.fonts].filter((font) => font.status !== 'loaded').map((font) => `${font.family} ${font.weight} ${font.style}`);
+			});
+			assert.deepEqual(refused, []);
+
 			await page.getByRole('button', { name: 'Check my code' }).click();
 			await page.getByText("It doesn't compile yet").waitFor({ timeout: 90_000 });
 
