@@ -30,6 +30,8 @@ pub struct ConceptView {
     pub level: bloodletter.core.Level
     /// The day of the next review, or 0 when none is planned.
     pub due_day: u32
+    /// How many of the course's own exercises are unsolved. Those that an AI wrote don't count.
+    pub left: u64
     pub exercises: Vec<ExerciseView>
 }
 
@@ -48,7 +50,7 @@ pub struct ExerciseView {
 
 /// `extra` holds the exercises an AI wrote for this learner.
 pub fn course(progress: bloodletter.core.Progress, extra: Vec<bloodletter.core.Exercise>, day: u32) -> Course {
-    let (next, reason) = match bloodletter.core.next_step(bloodletter.lessons.concepts(), progress, day) {
+    let (next, reason) = match bloodletter.core.next_step(bloodletter.lessons.concepts(), bloodletter.lessons.exercises(), progress, day) {
         .Some(step) => (step.concept.clone(), reason_name(step.reason))
         .None => ("", "")
     }
@@ -56,23 +58,23 @@ pub fn course(progress: bloodletter.core.Progress, extra: Vec<bloodletter.core.E
     for s in bloodletter.lessons.subjects() {
         let exercises = s.exercises.clone()
         exercises.append_cloned(extra)
-        let shown: Vec<ConceptView> = [concept_view(c, exercises, progress, day) for c in s.concepts]
+        let shown: Vec<ConceptView> = [concept_view(c, s.exercises, exercises, progress, day) for c in s.concepts]
         subjects.push(Subject { id: s.id.clone(), name: s.name.clone(), about: s.about.clone(), concepts: move shown })
     }
     Course { subjects: move subjects, next: move next, reason: move reason, day }
 }
 
 priv fn concept_view(
-    c: bloodletter.core.Concept, exercises: Vec<bloodletter.core.Exercise>, progress: bloodletter.core.Progress, day: u32,
+    c: bloodletter.core.Concept, own: Vec<bloodletter.core.Exercise>, exercises: Vec<bloodletter.core.Exercise>,
+    progress: bloodletter.core.Progress, day: u32,
 ) -> ConceptView {
-    let solved: Vec<str> = if progress.record_of(c.id) is .Some(r) { r.solved.clone() } else { [] }
     let due_day = if progress.record_of(c.id) is .Some(r) { r.due_day } else { 0 }
     let shown: Vec<ExerciseView> = []
     for e in exercises {
         if e.concept != c.id { continue }
         shown.push(ExerciseView {
             id: e.id.clone(), title: e.title.clone(), prompt: e.prompt.clone(), starter: e.starter.clone(), tests: e.tests.clone()
-            solved: solved.contains(e.id)
+            solved: progress.has_solved(c.id, e.id)
             helped_today: progress.helped_today(c.id, e.id, day)
         })
     }
@@ -81,10 +83,11 @@ priv fn concept_view(
         needs: c.needs.clone(), errors: c.errors.clone()
         level: progress.level_of(c.id)
         due_day
+        left: own.count { e => e.concept == c.id && !progress.has_solved(c.id, e.id) }
         exercises: move shown
     }
 }
 
 priv fn reason_name(r: bloodletter.core.Reason) -> str {
-    match r { .Review => "review", .Practice => "practice", .Learn => "learn" }
+    match r { .Review => "review", .Practice => "practice", .Finish => "finish", .Learn => "learn" }
 }

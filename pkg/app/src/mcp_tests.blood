@@ -108,6 +108,18 @@ test "only a passing answer changes what is known" {
     }
 }
 
+test "a lesson counts as solved once all its exercises are" {
+    provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
+        let s = Server.new("/home/learner")
+        let _ = use_tool(mut s, "submit_answer", "{\"exercise\":\"functions-1\",\"code\":\"good\",\"hinted\":false}")?
+        let half = use_tool(mut s, "list_concepts", "{}")?
+        assert half.contains("Next: `functions`") && half.contains("Solved alone: 0 of") && half.contains("Solved alone, but not every exercise")
+        let _ = use_tool(mut s, "submit_answer", "{\"exercise\":\"functions-2\",\"code\":\"good\",\"hinted\":false}")?
+        let whole = use_tool(mut s, "list_concepts", "{\"subject\":\"basics\"}")?
+        assert whole.contains("Next: `numbers`") && whole.contains("Solved alone: 1 of") && !whole.contains("not every exercise")
+    }
+}
+
 test "saved exercises get their own ids and are found again" {
     provide { FakeCompiler, std.sys.MemFs, std.sys.Clock.Fixed } {
         let s = Server.new("/home/learner")

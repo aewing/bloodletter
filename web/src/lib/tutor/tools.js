@@ -23,7 +23,7 @@ const all = [
 		name: 'list_concepts',
 		description: 'Every lesson with what the learner knows of it, and which one is next.',
 		schema: object({}),
-		run: () => learner.course.subjects.map((s) => `${s.name}:\n${s.concepts.map((c) => `- ${c.id}: ${c.name} (${LEVELS[c.level]}${learner.due(c.due_day) ? `, ${learner.due(c.due_day).toLowerCase()}` : ''})`).join('\n')}`).join('\n\n') + `\n\nNext: ${learner.course.next || 'nothing, everything is learned'}`
+		run: () => learner.course.subjects.map((s) => `${s.name}:\n${s.concepts.map((c) => `- ${c.id}: ${c.name} (${LEVELS[c.level]}${learner.partly(c) ? ', but not every exercise' : ''}${learner.due(c.due_day) ? `, ${learner.due(c.due_day).toLowerCase()}` : ''})`).join('\n')}`).join('\n\n') + `\n\nNext: ${learner.course.next || 'nothing, everything is learned'}`
 	},
 	{
 		name: 'read_manual',

@@ -22,6 +22,22 @@ test "solving an exercise raises the level and plans a review" {
     assert view.exercises[0].solved
 }
 
+test "a lesson isn't finished until each of its own exercises is solved" {
+    let all = bloodletter.lessons.exercises()
+    let concept = all[0].concept.clone()
+    let own = [e.clone() for e in all if e.concept == concept]
+    assert own.len() > 1
+    let made = own[0].clone()
+    made.id = "made-for-you"
+    let progress = bloodletter.core.Progress.new()
+    for i in 0..own.len() {
+        progress = record(progress, event("solved", concept, own[i].id), DAY, "")?.progress
+        let after = course(progress, [made.clone()], DAY)
+        assert first_concept(after).left == own.len() - i - 1
+        assert (after.next == concept) == (i + 1 < own.len())
+    }
+}
+
 test "only giving up shows the solution, and then solving counts as helped" {
     let e = bloodletter.lessons.exercises()[0].clone()
     let gave_up = record(bloodletter.core.Progress.new(), event("gave-up", e.concept, e.id), DAY, "")?

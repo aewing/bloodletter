@@ -16,9 +16,12 @@
 	let tab = $state('code');
 	let busy = $state(false);
 	let verdict = $state.raw();
+	/** The code that `verdict` is about. */
+	let checked = $state.raw('');
 	let solution = $state('');
 	let asking = $state(false);
 
+	const old = $derived(!!verdict && code !== checked);
 	const shown = $derived({ code, tests: exercise.tests, solution }[tab]);
 
 	$effect(() => {
@@ -26,8 +29,8 @@
 	});
 
 	$effect(() => {
-		Object.assign(screen, { exercise, code, verdict });
-		return () => Object.assign(screen, { exercise: undefined, code: '', verdict: undefined });
+		Object.assign(screen, { exercise, code, verdict, old });
+		return () => Object.assign(screen, { exercise: undefined, code: '', verdict: undefined, old: false });
 	});
 
 	$effect(() => learner.prepare());
@@ -36,6 +39,7 @@
 		if (busy) return;
 		busy = true;
 		verdict = undefined;
+		checked = code;
 		try {
 			verdict = await learner.submit(concept.id, exercise, code);
 		} catch (error) {
@@ -82,8 +86,9 @@
 
 	<div class="result" aria-live="polite">
 		{#if verdict}
-			<div class="verdict {verdict.state}">
+			<div class={['verdict', verdict.state, old && 'old']}>
 				<strong>{heading[verdict.state]}</strong>
+				{#if old}<span>You have changed the code since this check.</span>{/if}
 				{#if verdict.state !== 'passed'}<pre>{verdict.report}</pre>{/if}
 			</div>
 		{/if}
@@ -94,9 +99,11 @@
 			{#if verdict && verdict.state !== 'passed'}<button class="button" onclick={() => tutor.ask('Help me read this error')}>Ask the tutor</button>{/if}
 			<button class="button" onclick={startOver} disabled={code === exercise.starter}>Start over</button>
 			{#if asking}
-				<span>If you look, this exercise counts as solved with help.</span>
-				<button class="button" onclick={giveUp}>Show it</button>
-				<button class="button" onclick={() => (asking = false)}>Keep trying</button>
+				<div class="asking">
+					<span>If you look, this exercise counts as solved with help.</span>
+					<button class="button" onclick={giveUp}>Show it</button>
+					<button class="button" onclick={() => (asking = false)}>Keep trying</button>
+				</div>
 			{:else if !solution}
 				<button class="button quiet" onclick={() => (asking = true)}>Show the solution</button>
 			{/if}
@@ -117,9 +124,13 @@
 	.verdict { margin-bottom: 14px; }
 	.verdict strong { color: var(--blood); font-size: 14.5px; }
 	.verdict.passed strong { color: var(--good); }
+	.verdict span { margin-left: 1ch; color: var(--soft); }
+	.old pre { color: var(--soft); }
 	pre { margin: 8px 0 0; max-height: 210px; overflow: auto; font: 13px/1.55 var(--text); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.loading { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
-	.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-	.actions span { color: var(--soft); }
+	/* Buttons that don't fit go above the others, so that the first one stays in its place. */
+	.actions { display: flex; flex-wrap: wrap-reverse; gap: 10px; align-items: center; }
+	.asking { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+	.asking span { color: var(--soft); }
 	.quiet { border-color: transparent; background: none; color: var(--soft); margin-left: auto; }
 </style>

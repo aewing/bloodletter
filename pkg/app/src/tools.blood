@@ -13,7 +13,7 @@ pub const TUTOR_GUIDE: str = r#"Bloodletter helps you teach someone the Blood pr
 Blood is new, so your own memory of it is probably wrong. Read the manual with `read_manual` before you explain anything, try your own examples with `try_code` before you show them, and believe the compiler over yourself.
 
 How to teach:
-1. Call `list_concepts` first. It says what to do next: a review that is due, practice, or something new.
+1. Call `list_concepts` first. It says what to do next: a review that is due, practice, an exercise that is left, or something new.
 2. If a review is due, go straight to step 4 and explain nothing first. A review shows what the learner still remembers.
 3. Teach one concept at a time. Explain it briefly with a small example from the manual. Use the standard term, such as "closure" or "slice", and say what it means. Say literally what code does, without metaphors, slogans or riddles. Then call `mark_explained`.
 4. Call `get_exercise` and show the learner the task and the starting code. Let the learner write the answer.
@@ -62,14 +62,16 @@ pub fn call_tool(home: str, name: str, args: std.json.Value) -> Option<Reply> ne
 priv fn list_concepts(home: str, wanted: str) -> Reply needs { Compiler, std.sys.Clock, std.sys.Fs } fails { Trouble } {
     let subjects = bloodletter.lessons.subjects()
     let progress = load_progress(home)?
+    let exercises = bloodletter.lessons.exercises()
     let day = today()
     let blood = Compiler.version()?
     let text = "Blood $blood.\n"
     let shown = wanted.clone()
-    if bloodletter.core.next_step(bloodletter.lessons.concepts(), progress, day) is .Some(step) {
+    if bloodletter.core.next_step(bloodletter.lessons.concepts(), exercises, progress, day) is .Some(step) {
         let why = match step.reason {
             .Review => "a review is due, so give an exercise without explaining first",
             .Practice => "solved with help so far, so try another exercise alone",
+            .Finish => "solved alone, but one of its exercises is still unsolved",
             .Learn => "new, and everything it needs has been solved",
         }
         text.push("Next: `${step.concept}` ($why).\n")
@@ -81,7 +83,7 @@ priv fn list_concepts(home: str, wanted: str) -> Reply needs { Compiler, std.sys
     }
     text.push("\nSubjects:\n")
     for s in subjects {
-        let solved = s.concepts.count { c => progress.level_of(c.id) is .Alone | .Kept }
+        let solved = s.concepts.count { c => progress.level_of(c.id) is .Alone | .Kept && !progress.partly_solved(c.id, exercises) }
         text.push("- `${s.id}`: ${s.name}. ${s.about} Solved alone: $solved of ${s.concepts.len()}.\n")
     }
     let found = shown.is_empty()
@@ -89,14 +91,17 @@ priv fn list_concepts(home: str, wanted: str) -> Reply needs { Compiler, std.sys
         if s.id != shown { continue }
         found = true
         text.push("\nConcepts of `${s.id}`:\n")
-        for c in s.concepts { text.push(concept_line(c, progress, day, blood)) }
+        for c in s.concepts { text.push(concept_line(c, exercises, progress, day, blood)) }
     }
     if !found { fail Trouble { message: "There is no subject `$shown`. `list_concepts` without one shows them all." } }
     Reply { text }
 }
 
-priv fn concept_line(c: bloodletter.core.Concept, progress: bloodletter.core.Progress, day: u32, blood: str) -> str {
+priv fn concept_line(
+    c: bloodletter.core.Concept, exercises: Vec<bloodletter.core.Exercise>, progress: bloodletter.core.Progress, day: u32, blood: str,
+) -> str {
     let text = "\n- `${c.id}`: ${c.name}. ${level_words(progress.level_of(c.id))}"
+    if progress.partly_solved(c.id, exercises) { text.push(", but not every exercise") }
     if progress.record_of(c.id) is .Some(r) {
         if r.due_day > 0 { text.push(", ${review_words(r.due_day, day)}") }
         if !r.blood.is_empty() && r.blood != blood { text.push(", learned with Blood ${r.blood}, so check it against the manual") }

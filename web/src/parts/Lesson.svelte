@@ -22,7 +22,7 @@
 	const due = $derived(learner.due(concept.due_day));
 
 	const status = $derived(
-		{ Unseen: 'Not started', Read: 'Read, not solved yet', Helped: 'Solved with help', Alone: 'Solved alone', Kept: 'Remembered' }[concept.level]
+		learner.partly(concept) ? 'Partly solved' : { Unseen: 'Not started', Read: 'Read, not solved yet', Helped: 'Solved with help', Alone: 'Solved alone', Kept: 'Remembered' }[concept.level]
 	);
 
 	$effect(() => {
@@ -34,7 +34,7 @@
 <main>
 	<div class="page">
 		{#if learner.fresh}
-			<p class="new">Blood is a new systems programming language. You can learn it here even if you have never programmed. <a href={link('about')}>About Blood and this course</a></p>
+			<p class="new">Blood is a new systems programming language, and this course starts with the basics. <a href={link('about')}>About Blood and this course</a></p>
 		{/if}
 		<p class="status">{status}{#if due}, {due.toLowerCase()}{/if}</p>
 		<h1>{concept.name}</h1>

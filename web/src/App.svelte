@@ -6,9 +6,14 @@
 	import { tutor } from './lib/tutor/tutor.svelte.js';
 	import { update } from './lib/update.svelte.js';
 	import About from './parts/About.svelte';
+	import Home from './parts/Home.svelte';
 	import Learn from './parts/Learn.svelte';
 	import Manual from './parts/Manual.svelte';
 	import Tutor from './parts/Tutor.svelte';
+
+	/** The bare address explains the course to someone new, and takes a learner back to their lesson. Decided once, so that the page doesn't change while someone reads it. */
+	const start = learner.fresh ? 'home' : 'learn';
+	const view = $derived(route.view || start);
 
 	$effect(() => {
 		document.documentElement.dataset.theme = theme.dark ? 'dark' : 'light';
@@ -26,14 +31,14 @@
 </svg>
 
 <header>
-	<a class="mark" href={link('learn')} aria-label="Bloodletter">
+	<a class="mark" href={link('home')} aria-label="Bloodletter" aria-current={view === 'home' ? 'page' : undefined}>
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 1.500c4.200 6.200 7.500 9.900 7.500 14a7.500 7.500 0 0 1-15 0c0-4.100 3.300-7.800 7.500-14z" fill="currentColor" /></svg>
 		<span>Bloodletter</span>
 	</a>
 	<nav aria-label="Main">
-		<a href={link('learn')} aria-current={route.view === 'learn' ? 'page' : undefined}>Learn</a>
-		<a href={link('manual')} aria-current={route.view === 'manual' ? 'page' : undefined}>Manual</a>
-		<a href={link('about')} aria-current={route.view === 'about' ? 'page' : undefined}>About</a>
+		<a href={link('learn')} aria-current={view === 'learn' ? 'page' : undefined}>Learn</a>
+		<a href={link('manual')} aria-current={view === 'manual' ? 'page' : undefined}>Manual</a>
+		<a href={link('about')} aria-current={view === 'about' ? 'page' : undefined}>About</a>
 	</nav>
 	{#if update.ready}<button class="update" onclick={() => update.take()}>Update</button>{/if}
 	<button class="tutor" aria-pressed={tutor.shown} onclick={() => tutor.show(!tutor.shown)}>Tutor</button>
@@ -50,7 +55,7 @@
 	</main>
 {:else}
 	<div class={['work', tutor.shown && 'tutoring']}>
-		<div class="view">{#if route.view === 'manual'}<Manual />{:else if route.view === 'about'}<About />{:else}<Learn />{/if}</div>
+		<div class="view">{#if view === 'home'}<Home />{:else if view === 'manual'}<Manual />{:else if view === 'about'}<About />{:else}<Learn />{/if}</div>
 		{#if tutor.shown}<Tutor />{/if}
 	</div>
 {/if}
@@ -82,4 +87,5 @@
 	}
 	@media (max-width: 520px) { header { gap: 16px; padding: 0 12px; } .version { display: none; } }
 	@media (max-width: 440px) { .mark span { display: none; } }
+	@media (max-width: 380px) { header { gap: 9px; padding: 0 8px; } nav { gap: 12px; } .tutor { padding: 4px 9px; } }
 </style>
