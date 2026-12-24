@@ -1,9 +1,11 @@
-# Builds the desktop app for Linux and publishes it as a release. Started by hand, from `main`.
-# The version comes from pkg/app/src/mcp.blood. A version that is out already isn't replaced.
+# Builds the desktop app for Linux and publishes it as a release, whenever `main` has a version
+# that isn't out yet. The version comes from pkg/app/src/mcp.blood.
 # A pull request that changes how the app is packaged runs all of it except the last step.
 name: release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   pull_request:
     paths: [.github/workflows/release.yml, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/mac/**, pkg/desktop/native/**]
@@ -16,7 +18,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' pkg/app/src/mcp.blood)
+          [ -n "$version" ]
+          out=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if echo "$out" | grep -qxF "v$version"; then echo "$version is out already"; else echo "new=$version" >> "$GITHUB_OUTPUT"; fi
+
   pages:
+    needs: version
+    if: github.event_name == 'pull_request' || needs.version.outputs.new
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -126,8 +147,8 @@ jobs:
         with: { name: mac-window, path: window.png, if-no-files-found: error }
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: install
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [version, install]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -139,6 +160,6 @@ jobs:
         with: { pattern: package-*, path: out, merge-multiple: true }
       - env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.new }}
         run: |
-          version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' pkg/app/src/mcp.blood)
-          gh release create "v$version" out/*.deb --target "$GITHUB_SHA" --title "Bloodletter $version" --notes-file .github/release.md
+          gh release create "v$VERSION" out/*.deb --target "$GITHUB_SHA" --title "Bloodletter $VERSION" --notes-file .github/release.md
