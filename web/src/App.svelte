@@ -64,7 +64,7 @@
 	:global(#app) { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 	.ink { position: absolute; }
 	header { display: flex; align-items: center; gap: 26px; padding: 0 18px; height: 50px; border-bottom: 1px solid var(--line); }
-	.mark { display: flex; align-items: center; gap: 7px; font: 400 23px/1 Anton, var(--head); text-transform: uppercase; color: var(--stamp); text-decoration: none; }
+	.mark { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; margin: 0 -4px; font: 400 23px/1 Anton, var(--head); text-transform: uppercase; color: var(--stamp); text-decoration: none; }
 	nav { display: flex; gap: 20px; margin-right: auto; height: 100%; }
 	nav a { display: flex; align-items: center; color: var(--soft); text-decoration: none; text-transform: uppercase; border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
 	nav a:hover { color: var(--ink); }
@@ -85,7 +85,13 @@
 		.tutoring { grid-template-columns: minmax(0, 1fr); }
 		.tutoring .view { display: none; }
 	}
-	@media (max-width: 520px) { header { gap: 16px; padding: 0 12px; } .version { display: none; } }
+	@media (max-width: 520px) {
+		header { flex-wrap: wrap; gap: 0 16px; padding: 0 12px; height: auto; }
+		nav { height: 49px; }
+		.version { display: none; }
+		/* There is no room for it beside the others. */
+		.update { order: 1; width: 100%; margin-bottom: 8px; }
+	}
 	@media (max-width: 440px) { .mark span { display: none; } }
-	@media (max-width: 380px) { header { gap: 9px; padding: 0 8px; } nav { gap: 12px; } .tutor { padding: 4px 9px; } }
+	@media (max-width: 380px) { header { gap: 0 9px; padding: 0 8px; } nav { gap: 12px; } .tutor { padding: 4px 9px; } }
 </style>

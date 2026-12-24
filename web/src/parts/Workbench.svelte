@@ -113,6 +113,8 @@
 
 <style>
 	.bench { display: grid; grid-template: auto auto minmax(180px, 1fr) auto / minmax(0, 1fr); min-height: 0; height: 100%; }
+	/* The keyboard button and a finger need room beside the code. */
+	@media (pointer: coarse) { .bench { grid-template-rows: auto auto minmax(260px, 1fr) auto; } }
 	.task { padding: 20px 22px 6px; }
 	h2 { font: 500 18px/1.25 var(--head); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 6px; }
 	.task .prose { font-size: 15px; line-height: 1.5; }

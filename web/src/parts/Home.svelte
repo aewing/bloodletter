@@ -77,6 +77,7 @@
 	ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 	li { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 	li span { color: var(--soft); }
+	@media (pointer: coarse) { li a { display: block; margin: -9px 0; padding: 9px 0; } }
 	.early { margin: 32px 0 0; color: var(--soft); }
 	@container (max-width: 860px) {
 		main { padding: 32px 20px 60px; }

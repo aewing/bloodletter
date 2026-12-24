@@ -50,4 +50,11 @@ a { color: var(--blood); text-underline-offset: 2px; }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; font: 14px/1.6 var(--text); margin: 0 0 18px; }
 .prose :is(th, td) { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
 .prose blockquote { margin: 0 0 16px; padding: 2px 0 2px 16px; border-left: 3px solid var(--stamp); color: var(--soft); }
+/* Safari on phones zooms in on a field with smaller letters. Monaco's field is hidden, and the code itself keeps its size. */
+@media (pointer: coarse) { input, textarea, .monaco-editor .inputarea { font-size: 16px !important; } }
+
+/* Monaco's button that opens the keyboard on iPhones and iPads. It lies on the code, so it is small, and gone while someone types. */
+.monaco-editor .iPadShowKeyboard { width: 44px !important; min-width: 0 !important; height: 32px !important; margin: 0 !important; background-size: 28px !important; opacity: 0.8; }
+.monaco-editor.focused .iPadShowKeyboard { display: none; }
+
 @media (prefers-reduced-motion: no-preference) { button, a { transition: border-color 120ms, filter 120ms, color 120ms; } }

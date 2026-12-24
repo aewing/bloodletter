@@ -167,4 +167,6 @@
 		.index { display: block; }
 		.index dt { margin-top: 12px; }
 	}
+	/* Room for a finger between the rows of links. */
+	@media (pointer: coarse) { dd { line-height: 2.2; } }
 </style>

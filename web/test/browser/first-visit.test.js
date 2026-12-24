@@ -88,4 +88,41 @@ for (const engine of (process.env.BROWSERS ?? 'chromium,firefox,webkit').split('
 	});
 }
 
+// Playwright's Firefox can't be a phone.
+for (const [engine, device] of [['chromium', 'Pixel 7'], ['webkit', 'iPhone SE']]) {
+	if (!(process.env.BROWSERS ?? engine).split(',').includes(engine)) continue;
+	test(`a first visit on a phone in ${engine}`, { timeout: 180_000 }, async () => {
+		const browser = await playwright[engine].launch();
+		try {
+			const page = await (await browser.newContext(playwright.devices[device])).newPage();
+			const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the phone');
+
+			await page.goto(home);
+			await page.getByRole('link', { name: 'Start the first lesson' }).tap();
+			await page.getByRole('button', { name: 'Check my code' }).tap();
+			await page.getByText("It doesn't compile yet").waitFor({ timeout: 90_000 });
+			await fits();
+			// Safari zooms in on a field with smaller letters.
+			const small = await page.evaluate(() => [...document.querySelectorAll('input, textarea')].filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16).length);
+			assert.equal(small, 0);
+			// Monaco shows this button on iPhones only.
+			const button = page.locator('.iPadShowKeyboard');
+			if (await button.count()) {
+				const [top, code] = [(await button.boundingBox()).y, await page.locator('.monaco-editor .view-line', { hasText: '}' }).last().boundingBox()];
+				assert.ok(code.y + code.height <= top, 'the keyboard button lies on the code');
+			}
+
+			await page.locator('.monaco-editor .view-line', { hasText: 'let total' }).tap();
+			await page.keyboard.press('End');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('total');
+			await page.getByRole('button', { name: 'Check my code' }).tap();
+			await page.getByText('Passed', { exact: true }).waitFor({ timeout: 30_000 });
+			await fits();
+		} finally {
+			await browser.close();
+		}
+	});
+}
+
 test.after(() => server.close());

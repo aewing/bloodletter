@@ -5,11 +5,14 @@
 
 	let { value = $bindable(''), readonly = false, label, onsubmit } = $props();
 
+	/** Room below the last line, so that the keyboard button of iPhones and iPads needn't lie on it. */
+	const bottom = matchMedia('(pointer: coarse)').matches ? 48 : 14;
+
 	/** Attached once. Without `untrack`, every key typed would make a new editor and lose the cursor. */
 	function editor(node) {
 		const view = untrack(() => monaco.editor.create(node, {
 			value, readOnly: readonly, language: bloodLanguageId, ariaLabel: label,
-			automaticLayout: true, minimap: { enabled: false }, scrollBeyondLastLine: false, padding: { top: 14, bottom: 14 },
+			automaticLayout: true, minimap: { enabled: false }, scrollBeyondLastLine: false, padding: { top: 14, bottom },
 			fontFamily: "OpenMono, ui-monospace, Menlo, Consolas, monospace", fontSize: 14, lineHeight: 22, fontLigatures: false,
 			lineNumbersMinChars: 3, overviewRulerLanes: 0, renderLineHighlight: readonly ? 'none' : 'line', tabSize: 4, wordWrap: 'on',
 			scrollbar: { alwaysConsumeMouseWheel: false }
