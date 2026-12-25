@@ -8,7 +8,7 @@ pub fn basics() -> Vec<bloodletter.core.Concept> {
             name: "Functions and return values"
             idea: r#"`double` below is a function: a piece of code with a name. It takes a number and returns twice that number. The test calls it with 4 and checks that the result is 8.
 
-`n` is a parameter, the name for the number that `double` is given. After it comes its type, the kind of value it is: `u64` means a whole number from 0 up. The type after `->` is that of the result.
+`n` is a parameter, the name for the number that `double` is given. The type after it says what kind of value that is: `u64` means a whole number from 0 up. The type after `->` is that of the result.
 
 A function returns the value of its last expression. An expression is code that has a value, such as `n * 2`. `return` is only needed to leave a function early. Semicolons are optional.
 
@@ -35,15 +35,9 @@ test "doubles a number" {
 - `i64`: whole numbers that can be negative
 - `f64`: decimals, always with a point, such as `5.0`
 
-The digits are the size in bits, and there are sizes in between, such as `u32`. A plain `5` gets the type that the code around it expects, and `5u64` is always a `u64`.
+The digits say how many bits (zeros and ones) the number is stored in. There are sizes in between, such as `u32`. A plain `5` gets the type that the code around it expects, and `5u64` is always a `u64`.
 
-Blood never converts a number unless you tell it to. Without `.to_u64()`, the example gives this error:
-
-```
-expected `u8`, found `u64`: convert it with `.to_u8()`
-```
-
-That advice is wrong here, because the 1000 in the test doesn't fit in a `u8`. Convert the smaller type to the larger one."#
+Blood never converts a number unless you tell it to. If you leave out `.to_u64()` in the example, the compiler, which checks and translates your code, reports `expected u8, found u64: convert it with .to_u8()`. That advice is wrong here, because the 1000 in the test doesn't fit in a `u8`. Convert the smaller type to the larger one."#
             example: r#"fn total(small: u8, big: u64) -> u64 {
     small.to_u64() + big
 }
@@ -65,7 +59,7 @@ test "adds two number types" {
 
 In Blood, `if` is an expression: its value is that of the branch that ran. You can store it, as the example does with `cost`, or return it. Both branches must have the same type. (Blood has no `? :`.)
 
-`else if` adds a third case. You can leave out `else` if nothing should happen otherwise."#
+`else if` adds a third case. If nothing should happen otherwise, you can leave out `else`, but then the `if` has no value."#
             example: r#"fn shipping(weight: u64) -> u64 {
     let cost = if weight > 10 { 9 } else { 4 }
     cost
@@ -85,9 +79,9 @@ test "heavy parcels cost more" {
             name: "Integer overflow"
             idea: r#"A `u8` can't be larger than 255. If you add 200 and 100 and both are a `u8`, the program stops with the error `integer_overflow`. The same happens if you subtract 5 from 3 and both are a `u64`, because that type has no negative numbers.
 
-To avoid it, compare the numbers before you calculate, as the example does, or convert them to a larger type first.
+To avoid it, compare the numbers before you calculate, as the example does. If the result is too large for the type, you can also convert the numbers to a larger one first.
 
-If you convert the result back, make sure that it fits, because a conversion never stops the program. With `to_u8()`, 256 becomes 0 and 300 becomes 44, because after 255 the count starts again at 0."#
+When you convert back, make sure that the result fits, because a conversion never stops the program. With `to_u8()`, 256 becomes 0 and 300 becomes 44, because after 255 the count starts again at 0."#
             example: r#"fn distance(from: u64, to: u64) -> u64 {
     if from > to { from - to } else { to - from }
 }
@@ -106,8 +100,8 @@ test "is the same in both directions" {
             name: "Loops and ranges"
             idea: r#"A loop runs the same code several times. The example folds a sheet of paper, which doubles the number of layers each time.
 
-- `for i in 0..3` runs the code between `{` and `}` three times, and `i` is 0, 1 and 2. The range leaves out the 3.
-- `for i in 0..=3` includes it.
+- `for i in 0..n` runs the code between `{` and `}` once for each number from 0 up to, but not including, `n`. If `n` is 3, `i` is 0, 1 and 2.
+- `for i in 0..=n` includes `n`.
 - `for price in prices` goes through a list, such as `[3, 9, 4]`. Each time, `price` is another item.
 - `while` repeats as long as a condition is true.
 - `break` ends a loop early.
@@ -162,7 +156,7 @@ pub fn basics_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "functions-1"
             concept: "functions"
             title: "Minutes to seconds"
-            prompt: "`seconds(90)` should return 5400, the number of seconds in 90 minutes. The calculation is right, but the last line is a `let`, which has no value, so the compiler rejects the code. Make the calculation itself the last line."
+            prompt: "`seconds(90)` should return 5400, the number of seconds in 90 minutes. The calculation is right, but the last line is a `let`, which has no value. Make the calculation itself the last line."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -251,7 +245,7 @@ test "adds the person to the load" {
             id: "choices-1"
             concept: "choices"
             title: "Ticket price"
-            prompt: "Children under 12 get in for free, and everyone else pays 8. For children, the code has the text `free` where it should have a number, so it doesn't compile. A free ticket costs 0."
+            prompt: "Children under 12 get in for free, and everyone else pays 8. For children, the code has the text `free` where it should have a number, and the compiler rejects that. A free ticket costs 0."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -396,7 +390,7 @@ test "counts every row" {
             id: "loops-2"
             concept: "loops"
             title: "Highest score"
-            prompt: "`best` should return the highest number in `scores`, for example 9 for `[3, 9, 4]`. It always returns 0, which is only right if the list is empty. Go through the list. Whenever a score is higher than `top`, store it in `top`."
+            prompt: "`best` should return the highest number in `scores`, for example 9 for `[3, 9, 4]`. So far it always returns 0. Go through the list. Whenever a score is higher than `top`, store it in `top`."
             starter: r#"namespace exercise
 
 /// The highest of `scores`, or 0 when there are none.
@@ -456,7 +450,7 @@ test "shows the name and the next age" {
             id: "text-2"
             concept: "text"
             title: "Progress bar"
-            prompt: "Write `bar`, which draws a progress bar out of text. `bar(2, 5)` returns `[==...]`: 5 characters between the brackets, and 2 of them are done. The first bracket is already in `line`. Add the rest with `push`."
+            prompt: "Write `bar`, which draws a progress bar out of text. `bar(2, 5)` returns `[==...]`: 5 characters between the brackets. The first 2 are done, so they are `=`, and the others are dots. The first bracket is already in `line`. Add the rest with `push`."
             starter: r#"namespace exercise
 
 /// A bar such as `[==...]`: `done` marks out of `width`.
