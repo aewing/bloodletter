@@ -93,9 +93,9 @@ test "checks the variant" {
 
 `.Circle(r)` fits every circle, and gives its number the name `r`. If the data has a name in the enum, use that name in braces: `.Sent { day }`.
 
-One line can cover several variants, as in `.Square(_) | .Empty => 0`. `_` fits anything, so `_ => 0` as the last line covers all the variants that are left.
+One line can cover several variants: `.Circle(_) | .Square(_) => 1`. `_` fits anything, so `_ => 0` as the last line covers all the variants that are left.
 
-A `match` has to cover every variant. If one is missing, the compiler reports `non_exhaustive_match: no arm matches Empty`. (An arm is a line of the `match`.) So if you add a variant to an enum later, the compiler shows you each `match` that needs a new line. It doesn't show you those with a `_` line, because they still cover everything."#
+A `match` has to cover every variant. Without `.Empty => 0` in the example, the compiler reports `non_exhaustive_match: no arm matches Empty`. (An arm is a line of the `match`.) So if you add a variant to an enum later, the compiler shows you each `match` that needs a new line. It doesn't show you those with a `_` line, because they still cover everything."#
             example: r#"enum Shape { Circle(u64), Square(u64), Empty }
 
 fn width(s: Shape) -> u64 {
@@ -118,13 +118,13 @@ test "the width of each shape" {
         bloodletter.core.Concept {
             id: "options"
             name: "Optional values"
-            idea: r#"An `Option<u64>` is either `.Some(4)`, with a number in it, or `.None`. Blood uses `Option` wherever a value can be missing. It has no `null`. In the example, `seat` is an `Option`, because not every visitor has a seat number.
+            idea: r#"A value that can be missing has the type `Option`. An `Option<u64>` is either `.Some(n)`, with a number in it, or `.None`. Blood has no `null`. In the example, `seat` is an `Option`, because not every visitor has a seat number.
 
-You can't use an `Option<u64>` as a number. The compiler reports: expected `u64`, found `std.Option<u64>`. You have to say what happens if there is no value:
+You can't calculate with an `Option<u64>`, because it could be `.None`. There are three ways to get the number out:
 
 - `seat ?? 0` is the number, or 0 if there is none.
 - `if seat is .Some(n) { .. }` runs only if there is a number, and calls it `n`.
-- `let .Some(n) = seat else { .. }` is for leaving early. The code after `else` runs if there is no number, and has to leave the function or the loop, for example with `return`. After this line, you can use `n`."#
+- `let .Some(n) = seat else { .. }` runs the code after `else` if there is no number. That code has to leave the function or the loop, for example with `return`. After this line, `n` is the number."#
             example: r#"fn seat_text(seat: Option<u64>) -> str {
     let .Some(n) = seat else {
         return "standing"

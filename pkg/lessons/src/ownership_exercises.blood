@@ -43,7 +43,7 @@ test "the team gets a copy and the caller keeps the name" {
             id: "mutate-1"
             concept: "mutate"
             title: "Add points to a score"
-            prompt: "A round is worth 3 points, so `play_round` should turn a score of 10 into 13. It calls `Score.add_point`, which isn't allowed to change the score, because its parameter has no `mut`. Add it there and at the call."
+            prompt: "A round is worth 3 points, so `play_round` should turn a score of 10 into 13. It calls `Score.add_point`, which isn't allowed to change the score, because its parameter has no `mut`. Add it there. In `Score.add_point(score)`, the score is between the parentheses, so the call needs `mut` too."
             error: "cannot_mutate_immutable_borrow"
             starter: r#"namespace exercise
 
@@ -92,7 +92,7 @@ test "a single point changes the caller's score too" {
             id: "move-1"
             concept: "move"
             title: "Read before you move"
-            prompt: "Write down the name before the letter is gone: `post_and_name` should post a letter and return who it is for. It moves the letter first, and reads `letter.to` when it no longer has the letter. Read the name first, and keep it in a variable."
+            prompt: "Write down the name before the letter is gone: `post_and_name` should post a letter and return who it is for. It posts the letter first, and reads `letter.to` when it no longer has the letter. Copy the name into a variable before you post the letter."
             error: "use_after_move"
             starter: r#"namespace exercise
 

@@ -6,11 +6,9 @@ pub fn bytes() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "bytes-and-text"
             name: "Converting between bytes and text"
-            idea: r#"A file or a network gives you bytes, which are numbers from 0 to 255. Their type is `[u8]`. In code, `b"tea"` stands for the bytes of the text `tea`.
+            idea: r#"Files and networks deliver bytes, which are numbers from 0 to 255. Their type is `[u8]`. In code, `b"tea"` stands for the bytes of the text `tea`.
 
-A `str` consists of bytes too, in an encoding called UTF-8: 116 is a `t`, for example, and an `é` is two bytes. Not every series of bytes is valid UTF-8, so `std.bytes.to_str(data)` can fail.
-
-The other direction always works. `std.bytes.of_str(text)` returns the bytes of a text."#
+A `str` consists of bytes too, in an encoding called UTF-8: 116 is a `t`, for example, and an `é` is two bytes. Not every series of bytes is valid UTF-8, so `std.bytes.to_str(data)` can fail. The other direction, `std.bytes.of_str(text)`, always works."#
             example: r#"test "bytes to text" {
     assert std.bytes.to_str(b"tea")? == "tea"
     assert std.bytes.of_str("tea").len() == 3
@@ -46,10 +44,10 @@ test "adds the middle two" {
         bloodletter.core.Concept {
             id: "reading-data"
             name: "Reading binary data"
-            idea: r#"`std.bytes.Reader` reads numbers from bytes, one after another. It keeps track of the position, so each call continues where the last one ended.
+            idea: r#"`std.bytes.Reader` reads numbers from bytes, one after another, and keeps track of the position.
 
 - `r.u8()` reads one byte.
-- `r.u16_be()` reads two bytes as one number. The first byte counts 256 times, so the bytes 1 and 0 are 1 × 256 + 0 = 256. This order is called big-endian.
+- `r.u16_be()` reads two bytes as one number. The first byte counts 256 times, so the bytes 1 and 0 are 256. This order is called big-endian.
 
 Each call returns an `Option`, which is `.None` if there aren't enough bytes left."#
             example: r#"fn first_number(data: [u8]) -> u64 {
@@ -108,7 +106,7 @@ test "shows text and survives anything else" {
             id: "slices-1"
             concept: "slices"
             title: "Size of the contents"
-            prompt: "In a packet, there are 2 bytes before the contents and 1 byte after them. `size_of_contents` passes the whole packet to `count`, but it should only pass the contents. Use a slice. Where it ends depends on `packet.len()`. If a packet has fewer than 3 bytes, something is wrong with it. Return 0 then."
+            prompt: "In a packet, there are 2 bytes before the contents and 1 byte after them. `size_of_contents` should count the bytes of the contents that aren't 0, but it passes the whole packet to `count`. Pass only the contents, with a slice. Where it ends depends on `packet.len()`. If a packet has fewer than 3 bytes, something is wrong with it. Return 0 then."
             starter: r#"namespace exercise
 
 /// How many bytes of `data` aren't zero.

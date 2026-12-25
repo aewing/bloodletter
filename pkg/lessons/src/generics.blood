@@ -6,11 +6,11 @@ pub fn generics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "generic-functions"
             name: "Generic functions"
-            idea: r#"A generic function works with more than one type. `count` in the example counts the items of any list.
+            idea: r#"A generic function works with more than one type. `<T>` after the name declares `T`, which stands for a type, and you can use it wherever you would write a type. `count` in the example counts the items of any list.
 
-`<T>` after the name declares `T`, which stands for a type. You can use it wherever you would write a type. The compiler works out what `T` is at each call: in the first it is `u64`, and in the second `str`.
+The compiler works out what `T` is at each call. In the first call it is `u64`, and in the second `str`.
 
-Inside the function, you can only do things that work for every type, such as storing or returning a `T`. Comparing two of them doesn't work for every type, so `==` isn't possible. The next lesson explains how to allow it."#
+Inside the function, you can only do things that work for every type, such as storing or returning a `T`. `==` isn't possible, because some types can't be compared. The next lesson explains how to allow it."#
             example: r#"fn count<T>(xs: Vec<T>) -> u64 { xs.len() }
 
 test "counts any list" {
@@ -54,9 +54,9 @@ test "compares numbers and text" {
             name: "Traits"
             idea: r#"A trait is a list of functions that a type can have. The trait `Area` in the example has one function, `area`. `Self` stands for the type that has it.
 
-`impl Area for Square` contains the code of `area` for a `Square`. Another type, such as a circle, would get its own `impl` with another calculation.
+`impl Area for Square` contains the code of `area` for a `Square`. A circle would get its own `impl`, with another calculation.
 
-`paint` accepts every type that has the trait, because of the bound `<T: Area>`, so it can call `thing.area()`. If you call `paint` with another type, the compiler reports `trait_impl` and names the `impl` that is missing."#
+`paint` has the bound `<T: Area>`, so it accepts every type that has the trait, and can call `thing.area()`. For other types, the compiler reports `trait_impl` and names the `impl` that is missing."#
             example: r#"trait Area { fn area(s: Self) -> u64 }
 
 struct Square { side: u64 }

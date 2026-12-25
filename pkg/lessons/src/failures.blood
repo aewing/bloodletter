@@ -6,11 +6,9 @@ pub fn failures() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "failing"
             name: "Functions that can fail"
-            idea: r#"A function that can fail lists its failures after the return type: `fails { TooLong }`. `fail TooLong { by: 3 }` ends the function at once, without a result.
+            idea: r#"A function that can fail lists its failures after the return type: `fails { TooLong }`. A failure is a type of your own, usually a struct with details about the problem. Here, `by` is how much too long the name is.
 
-A failure is a type of your own, usually a struct with details about the problem. Here, `by` is how much too long the name is.
-
-If a function doesn't list a failure, the compiler reports `unhandled_failure`. So you can always see at the top of a function what can go wrong.
+`fail TooLong { by: 3 }` ends the function at once, without a result. If the failure isn't listed, the compiler reports `unhandled_failure`. So you can always see at the top of a function what can go wrong.
 
 The test needs the `?` because `username` can fail. The next lesson explains it."#
             example: r#"struct TooLong { by: u64 }
@@ -36,9 +34,7 @@ test "accepts a short name" {
             name: "Passing failures on with ?"
             idea: r#"If you call a function that can fail, you have to do something about the failure. The simplest thing is to pass it on, with `?` after the call.
 
-In the example, `first` fails if the list is empty. `first(xs)?` then ends `double_first` as well, with the same failure. If `first` doesn't fail, `first(xs)?` is its result.
-
-Now `double_first` can fail too, so it also needs `fails { Empty }`.
+In the example, `first(xs)?` is the result of `first`. But if `first` fails, `double_first` ends too, with the same failure. That's why `double_first` also needs `fails { Empty }`.
 
 If you forget the `?` or the `fails`, the error is `unhandled_failure`. Its message says which of the two is missing.
 
@@ -123,9 +119,9 @@ test "both outcomes" {
         bloodletter.core.Concept {
             id: "cleanup"
             name: "Cleaning up with defer"
-            idea: r#"`defer` runs code at the end of a block, no matter how the block ends: after its last line, with `return`, or because a call with `?` failed. In the example, `defer lamp.on = false` switches the lamp off in all these cases.
+            idea: r#"`defer` runs code at the end of a block, no matter how the block ends: after its last line, with `return`, or with a failure. In the example, the lamp is switched off even if `read` returns early.
 
-Write the `defer` directly after the step that it belongs to. For example, close a file with a `defer` right after you open it. If the block ends before it gets to the `defer`, that code doesn't run.
+Write the `defer` directly after the step that it belongs to, such as opening a file. If the block ends before it gets to the `defer`, that code doesn't run.
 
 If there are several, the last one runs first. `errdefer` only runs if the block ends with a failure."#
             example: r#"struct Lamp { on: bool }

@@ -168,7 +168,7 @@ test "keeps the order" {
             id: "scopes-1"
             concept: "scopes"
             title: "Join a task"
-            prompt: "While a task bakes a cake, `party` counts the snacks. But it never joins the task, so the compiler rejects the code. Join it, and add the slices of the cake to the snacks."
+            prompt: "`party` should return how many things there are to eat: the snacks and the slices of a cake. A task bakes the cake, but `party` never joins it, so the compiler rejects the code. Join the task, and add its result to the snacks."
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 
