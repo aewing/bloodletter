@@ -10,7 +10,7 @@ pub fn generics() -> Vec<bloodletter.core.Concept> {
 
 The compiler works out what `T` is at each call. In the first call it is `u64`, and in the second `str`.
 
-Inside the function, you can only do things that work for every type, such as storing or returning a `T`. `==` isn't possible, because some types can't be compared. The next lesson explains how to allow it."#
+Inside the function, you can only do things that work for every type, such as storing or returning a `T`. (For both, its parameter needs `move`, as with any other type.) `==` isn't possible, because some types can't be compared. The next lesson explains how to allow it."#
             example: r#"fn count<T>(xs: Vec<T>) -> u64 { xs.len() }
 
 test "counts any list" {

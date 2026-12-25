@@ -6,7 +6,7 @@ pub fn collections() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "lists"
             name: "Lists"
-            idea: r#"`Vec<str>` is a list of texts, and `Vec<u64>` is a list of numbers. Write the type when you create one: `let queue: Vec<str> = ["Ada"]`. Without it you get an array, which has a fixed length.
+            idea: r#"`Vec<str>` is a list of texts, and `Vec<u64>` is a list of numbers. Write the type when you create one with `let`: `let queue: Vec<str> = ["Ada"]`. Without the type you get an array, which has a fixed length.
 
 `queue.push("Bo")` adds an item at the end, and `queue.len()` is the number of items. Positions start at 0, so `queue[1]` is the second item.
 

@@ -101,7 +101,7 @@ pub fn services_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "needs-1"
             concept: "needs"
             title: "Declare a service"
-            prompt: "`greeting` says good morning before 12 o'clock. To find out the time, it uses the service `Clock`, but it doesn't list it. Add this after the return type."
+            prompt: "`greeting` says good morning before 12 o'clock. To find out the time, it uses the service `Clock`, but doesn't list that it needs `Clock`. Add the list after the return type."
             error: "service_wiring"
             starter: r#"namespace exercise
 

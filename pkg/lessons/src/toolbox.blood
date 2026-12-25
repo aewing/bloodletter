@@ -8,7 +8,7 @@ pub fn toolbox() -> Vec<bloodletter.core.Concept> {
             name: "Converting text to numbers"
             idea: r#"`std.num.parse_u64(text)` converts a text such as `"12"` to a number. Other types have their own functions, such as `parse_i64` and `parse_f64`.
 
-For whole numbers, it can fail in two ways: `std.Malformed` if the text isn't a number, and `std.Overflow` if the number doesn't fit in the type. A function that passes the failures on with `?` has to list both, with a comma between them. With `??`, as for `"cold"` in the example, it doesn't list any.
+A conversion to a whole number can fail in two ways: `std.Malformed` if the text isn't a number, and `std.Overflow` if the number doesn't fit in the type. A function that passes the failures on with `?` has to list both, with a comma between them. With `??`, as for `"cold"` in the example, it doesn't list any.
 
 Even a space at the end is `std.Malformed`. If there may be one, call `text.trim()` first."#
             example: r#"test "converts text to numbers" {

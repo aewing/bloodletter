@@ -153,7 +153,7 @@ pub fn failures_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "failing-1"
             concept: "failing"
             title: "Declare a failure"
-            prompt: "A suitcase can weigh up to 23 kilos. `pack` adds an item to it, and fails with `TooHeavy` if that is too much. The compiler rejects this, because the function doesn't list the failure. Add it after the return type."
+            prompt: "A suitcase can weigh up to 23 kilos. `pack` adds an item to it, and fails with `TooHeavy` if that is too much. The compiler rejects the code, because `pack` doesn't list the failure. List it after the return type."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
