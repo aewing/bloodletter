@@ -20,7 +20,7 @@ export const errors = {
 	privacy_violation: 'The code creates a struct that has a `priv` field, or takes one apart in a pattern. Only the struct\'s own namespace can do that. Call a function that creates the struct, such as `Tank.new`, or, in the same package, read the field with a dot.',
 	region_escape_return: 'The code returns a view of memory that is freed at the end of the block. Return a copy.',
 	sealed_field_write: 'The code changes a `priv` field of a type from another namespace. Call a method of the type that makes the change.',
-	second_class_closure: 'A closure is stored in a variable or a field. Write it directly in the call instead.',
+	second_class_closure: 'The code stores or returns a closure that it got as a parameter. Call it directly instead. Or write the type of the parameter with `fn`, as in `f: fn(u64) -> u64`. Callers can then only pass closures that don\'t use variables from the code around them.',
 	service_wiring: 'A function uses a service that it doesn\'t list, or `main` lists a service for which Blood has no layer. Add the service to `needs`, or provide a layer for it. If the message is about a capability, the real layer isn\'t allowed here. Exercises never allow it.',
 	trait_impl: 'A type doesn\'t implement a trait that is needed here. Add `@derive`, an `impl` or, in a generic function, a bound such as `<T: Eq>`.',
 	type_mismatch: 'A value has a different type from the one that is expected here. Convert it, or change one of the two types.',
