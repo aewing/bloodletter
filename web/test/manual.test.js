@@ -28,10 +28,9 @@ test('every function in the manual has a description, an example and its signatu
 
 test('the page about editors says something in every part and links safely', () => {
 	const { intro, parts } = readPage(readFileSync(new URL('../manual/editors.md', import.meta.url), 'utf8'));
-	assert.ok(intro);
 	assert.ok(parts.length > 5);
 	assert.equal(new Set(parts.map((part) => part.id)).size, parts.length);
-	for (const { id, words } of parts) {
+	for (const { id, words } of [{ id: 'intro', words: intro }, ...parts]) {
 		assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
 		assert.ok(words, id);
 		// The desktop app opens only these in the browser.
