@@ -6,11 +6,11 @@ pub fn bytes() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "bytes-and-text"
             name: "Converting between bytes and text"
-            idea: r#"What you read from a file or a network is a series of bytes, numbers from 0 to 255. Their type is `[u8]`. In code, you can write `b"tea"` for the bytes of the text `tea`.
+            idea: r#"A file or a network gives you bytes, which are numbers from 0 to 255. Their type is `[u8]`. In code, `b"tea"` stands for the bytes of the text `tea`.
 
-A `str` consists of bytes too, in an encoding called UTF-8. In UTF-8, 116 is a `t`, for example, and an `é` is two bytes. But 255 is never used, so not all bytes are valid text. That's why `std.bytes.to_str(data)` can fail, and you need `?` or `??` after it.
+A `str` consists of bytes too, in an encoding called UTF-8: 116 is a `t`, for example, and an `é` is two bytes. Not every series of bytes is valid UTF-8, so `std.bytes.to_str(data)` can fail.
 
-The other direction can't fail. `std.bytes.of_str(text)` returns the bytes of a text."#
+The other direction always works. `std.bytes.of_str(text)` returns the bytes of a text."#
             example: r#"test "bytes to text" {
     assert std.bytes.to_str(b"tea")? == "tea"
     assert std.bytes.of_str("tea").len() == 3
@@ -23,11 +23,9 @@ The other direction can't fail. `std.bytes.of_str(text)` returns the bytes of a 
         bloodletter.core.Concept {
             id: "slices"
             name: "Slices"
-            idea: r#"A slice is a view of a part of a list. In the example, `data[1..3]` contains the items at the positions 1 and 2. Nothing is copied.
+            idea: r#"A slice is a view of a part of a list, so nothing is copied. `data[1..3]` contains the items at the positions 1 and 2. You can leave out one end: `data[1..]` contains everything from position 1, and `data[..2]` the first two items.
 
-You can leave out one of the numbers. `data[1..]` goes from position 1 to the end, and `data[..2]` contains the first two items.
-
-A parameter of the type `[u8]` accepts a list of bytes or a slice of one, so you can use `sum` for both.
+A parameter of the type `[u8]`, as in the example, accepts a whole list of bytes or a slice of one.
 
 If a slice goes past the end of the list, the program stops with `bounds_check`. If you aren't sure, compare with `data.len()` first."#
             example: r#"fn sum(data: [u8]) -> u64 {
@@ -48,14 +46,12 @@ test "adds the middle two" {
         bloodletter.core.Concept {
             id: "reading-data"
             name: "Reading binary data"
-            idea: r#"Many file formats store numbers in more than one byte. In the example, the bytes 1 and 0 are one number: 1 × 256 + 0 = 256. The byte for the 256s comes first, which is called big-endian.
-
-`std.bytes.Reader` reads such data from beginning to end. It keeps track of the position, so each call continues where the last one ended:
+            idea: r#"`std.bytes.Reader` reads numbers from bytes, one after another. It keeps track of the position, so each call continues where the last one ended.
 
 - `r.u8()` reads one byte.
-- `r.u16_be()` reads two bytes as one big-endian number.
+- `r.u16_be()` reads two bytes as one number. The first byte counts 256 times, so the bytes 1 and 0 are 1 × 256 + 0 = 256. This order is called big-endian.
 
-The result is an `Option`. It is `.None` if there aren't enough bytes left."#
+Each call returns an `Option`, which is `.None` if there aren't enough bytes left."#
             example: r#"fn first_number(data: [u8]) -> u64 {
     let r = std.bytes.Reader.new(data)
     let .Some(n) = r.u16_be() else {
@@ -112,7 +108,7 @@ test "shows text and survives anything else" {
             id: "slices-1"
             concept: "slices"
             title: "Size of the contents"
-            prompt: "In a packet, there are 2 bytes before the contents and 1 byte after them. `size_of_contents` passes the whole packet to `count`, but it should only pass the contents. Use a slice. If a packet has fewer than 3 bytes, something is wrong with it. Return 0 then."
+            prompt: "In a packet, there are 2 bytes before the contents and 1 byte after them. `size_of_contents` passes the whole packet to `count`, but it should only pass the contents. Use a slice. Where it ends depends on `packet.len()`. If a packet has fewer than 3 bytes, something is wrong with it. Return 0 then."
             starter: r#"namespace exercise
 
 /// How many bytes of `data` aren't zero.

@@ -6,15 +6,11 @@ pub fn collections() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "lists"
             name: "Lists"
-            idea: r#"`Vec<str>` is a list of texts. In general, `Vec<T>` is a list with items of the type `T`.
+            idea: r#"`Vec<str>` is a list of texts, and `Vec<u64>` is a list of numbers. A list can grow: `queue.push("Bo")` adds an item at the end. `queue.len()` is the number of items.
 
-Write the type when you create one, as in the first line of the example. Without it you get an array. An array has a fixed length, so you can't add to it.
+Write the type when you create one, as in `let queue: Vec<str> = ["Ada"]`. Without it you get an array, which has a fixed length.
 
-- `queue.push("Bo")` adds an item at the end.
-- `queue.len()` is the number of items.
-- `queue[1]` is the second item, because positions start at 0.
-
-If there is no item at a position, `queue[5]` stops the program with `bounds_check: index 5 out of bounds for len 2`. If you aren't sure that it exists, use `queue.get_view(5)`. It returns an `Option`, which is `.None` in this case."#
+`queue[1]` is the second item, because positions start at 0. If there is no such item, the program stops: `bounds_check: index 5 out of bounds for len 2`. If you aren't sure, use `queue.get_view(5)`. It returns an `Option`, which is `.None` in this case."#
             example: r#"test "reads a list safely" {
     let queue: Vec<str> = ["Ada"]
     queue.push("Bo")
@@ -29,9 +25,9 @@ If there is no item at a position, `queue[5]` stops the program with `bounds_che
         bloodletter.core.Concept {
             id: "list-building"
             name: "List comprehensions"
-            idea: r#"`[n * 2 for n in numbers]` creates a new list. It goes through `numbers`, calculates `n * 2` for each item, and puts the results in the list. This is called a list comprehension. You could also write a loop with `push`, but this is shorter.
+            idea: r#"A list comprehension creates a new list from another one. `[n * 2 for n in numbers]` goes through `numbers` and calculates `n * 2` for each item.
 
-With an `if` at the end, you only get the items for which the condition is true. In the example, `large` has the numbers above 3.
+With an `if` at the end, it only uses the items for which the condition is true. In the example, `large` contains the numbers above 3.
 
 `numbers` itself doesn't change."#
             example: r#"test "doubles and filters" {
@@ -49,11 +45,11 @@ With an `if` at the end, you only get the items for which the condition is true.
         bloodletter.core.Concept {
             id: "closures"
             name: "Closures"
-            idea: r#"A closure is a small function without a name. You write it directly in a call, as in `words.any { w => w.len() > limit }`. `w` is its parameter, and the code after `=>` is its result. It can also use variables from the code around it, here `limit`.
+            idea: r#"A closure is a small function without a name that you write directly in a call. In `words.any { w => w.len() > limit }`, `w` is its parameter, and the code after `=>` is its result. It can also use variables from the code around it, here `limit`.
 
-`any` calls the closure for one item after another, and returns `true` if the result is `true` for at least one. `all` returns `true` if it is `true` for every item.
+`any` returns `true` if the result is `true` for at least one item. `all` returns `true` if it is `true` for every item.
 
-Your own functions can take closures too. A parameter `f: u64 -> u64` is a function that takes a `u64` and returns one, and you call it with `f(3)`.
+Your own functions can take closures too. A parameter `f: u64 -> u64` is a function that takes a `u64` and returns one. In a call, the closure comes after the parentheses: `twice(4) { x => x + 3 }`.
 
 You can't store a closure in a variable. `let f = { w => w + 1 }` doesn't compile."#
             example: r#"test "looks for a long word" {
@@ -69,7 +65,7 @@ You can't store a closure in a variable. `let f = { w => w + 1 }` doesn't compil
         bloodletter.core.Concept {
             id: "sorting"
             name: "Sorting"
-            idea: r#"`ages.sort()` sorts numbers from low to high, and texts by the alphabet, with capital letters before small ones. It changes the list itself and returns nothing.
+            idea: r#"`ages.sort()` sorts numbers from low to high, and texts by the alphabet, with all capital letters before the small ones. It changes the list itself and returns nothing.
 
 For another order there is `sort_by`. It takes a closure with two items, `a` and `b`, that says which one comes first:
 
@@ -92,9 +88,9 @@ If the items are structs, compare a field, such as `a.age.cmp(b.age)`."#
         bloodletter.core.Concept {
             id: "maps"
             name: "Maps"
-            idea: r#"A map stores values that you find again by a key. In the example, the keys are the names of drinks and the values are prices, so the type is `Map<str, u64>`. `Map.new()` creates an empty map.
+            idea: r#"A map stores values under keys. In a `Map<str, u64>`, each key is a text and each value is a number. `Map.new()` creates an empty map.
 
-- `prices.insert("tea", 3)` stores a price. If there already is one for `"tea"`, the new one replaces it.
+- `prices.insert("tea", 3)` stores the value 3 under the key `"tea"`. If there already is a value, it is replaced.
 - `prices.lookup("tea")` returns a copy of the value. It is an `Option`, because the key may not be in the map.
 - `prices.get_view("tea")` returns a view instead of a copy. Use it if the values are large."#
             example: r#"test "stores and finds a price" {
@@ -119,7 +115,7 @@ If there is nothing between two commas, that piece is an empty text. `"a,,b".spl
 
 `std.text.join(parts, " &")` goes the other way. It makes one text from a list, and puts ` &` between the pieces.
 
-All of these return new text. The original doesn't change."#
+The original text never changes."#
             example: r#"test "splits, trims and joins" {
     let parts = "Ada, Bo".split(",")
     assert parts.len() == 2
@@ -142,7 +138,7 @@ pub fn collections_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "lists-1"
             concept: "lists"
             title: "Find a seat"
-            prompt: "`sitting_at` returns the name of the guest on a seat. If the seat doesn't exist, the program stops, but it should return `nobody`. `guests.get_view(seat)` returns the name as an `Option` with a view in it. `to_owned()` turns the view into a text that you can return."
+            prompt: "`sitting_at` returns the name of the guest on a seat. At the moment, the program stops if there is no such seat. It should return `nobody` instead. `guests.get_view(seat)` returns an `Option` with a view of the name. If there is one, turn it into a text with `to_owned()`."
             starter: r#"namespace exercise
 
 /// Who sits at `seat`, or `nobody`.
@@ -355,7 +351,7 @@ test "things that aren't there are out of stock" {
             id: "maps-2"
             concept: "maps"
             title: "Count votes"
-            prompt: "Three votes for `Ada`, `Bo` and `Ada` again should give a map with 2 for `Ada` and 1 for `Bo`. Write `count`. For each vote, look up the number so far, add 1 and insert the result. If a name isn't in the map yet, start at 0. The map needs its own copy of the name."
+            prompt: "The votes `Ada`, `Bo`, `Ada` should give a map with 2 for `Ada` and 1 for `Bo`. Write `count`. For each vote, look up the number so far, add 1 and insert the result. If a name isn't in the map yet, start at 0. The map needs its own copy of the name."
             starter: r#"namespace exercise
 
 /// The number of votes for each name.
@@ -390,7 +386,7 @@ test "counts every vote" {
             id: "splitting-1"
             concept: "splitting"
             title: "Clean up tags"
-            prompt: r#"Someone typed `" tea ,, green"` in a field for tags. `tidy` should turn that into `"tea, green"`. Split the text at the commas, trim each tag, leave out the empty ones, and join the rest with `, `."#
+            prompt: r#"Someone typed `" tea ,, green"` in a field for tags. `tidy` should turn that into `"tea, green"`, without the extra spaces and the empty tag. Split the text, collect the tags that you want to keep in a list, and join them with `, `."#
             starter: r#"namespace exercise
 
 /// The tags in `text`, neatly separated.

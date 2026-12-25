@@ -35,10 +35,10 @@ test "a line of an order" {
 
 `Line.new` belongs to `Line` too, but creates one instead of taking one. You call it as `Line.new(4)`. `new` is the usual name for such a function.
 
-A method can only change its value if the first parameter has `mut` in front of it:
+A method can change the value before the dot if its first parameter is marked `mut`:
 
 ```
-fn Line.add_one(mut l: Line) { l.qty += 1 }
+fn Line.clear(mut l: Line) { l.qty = 0 }
 ```
 
 There is no `->` here, because this method returns nothing.
@@ -66,13 +66,11 @@ test "a method call" {
         bloodletter.core.Concept {
             id: "enums"
             name: "Enums"
-            idea: r#"A parcel is either waiting or sent. For something like this there are enums. An enum is a type that lists all possible variants, and a value is always exactly one of them.
+            idea: r#"An enum is a type that lists all its possible variants, and a value is always exactly one of them. A `Parcel` in the example is either `Waiting` or `Sent`. A variant can have data of its own, such as the `day` in `Sent`.
 
-A variant can have data of its own. `Sent` has the day on which the parcel was sent. `Waiting` has none.
+The full name of a variant is `Parcel.Waiting`. Where the compiler expects a `Parcel` anyway, as in the test, `.Waiting` is enough.
 
-The full name of a variant is `Parcel.Waiting`. If only a `Parcel` fits in that place, `.Waiting` is enough, as in the test.
-
-`p is .Waiting` checks which variant `p` is. The result is a `bool`."#
+`p is .Waiting` is `true` if `p` is that variant, and `false` if it is another."#
             example: r#"enum Parcel { Waiting, Sent { day: u64 } }
 
 fn is_waiting(p: Parcel) -> bool {
@@ -91,13 +89,13 @@ test "checks the variant" {
         bloodletter.core.Concept {
             id: "match"
             name: "Matching on enums"
-            idea: r#"`match` compares a value with several patterns, from top to bottom, and runs the code after the first `=>` that fits. Like `if`, it has a value.
+            idea: r#"`match` compares a value with patterns, from top to bottom. The first pattern that fits decides which code runs. Like `if`, a `match` has a value.
 
 `.Circle(r)` fits every circle, and gives its number the name `r`. If the data has a name in the enum, use that name in braces: `.Sent { day }`.
 
-One line can cover several variants, as in `.Square(_) | .Empty => 0`. `_` fits anything. As the last line, `_ => 0` covers all the variants that are left.
+One line can cover several variants, as in `.Square(_) | .Empty => 0`. `_` fits anything, so `_ => 0` as the last line covers all the variants that are left.
 
-A `match` has to cover every variant. If one is missing, the code doesn't compile: `non_exhaustive_match: no arm matches Empty`. (An arm is a line of the `match`.) If you add a variant to an enum later, you get this error for each `match` without it. A line with `_` prevents that, so use it with care."#
+A `match` has to cover every variant. If one is missing, the compiler reports `non_exhaustive_match: no arm matches Empty`. (An arm is a line of the `match`.) So if you add a variant to an enum later, the compiler shows you each `match` that needs a new line. It doesn't show you those with a `_` line, because they still cover everything."#
             example: r#"enum Shape { Circle(u64), Square(u64), Empty }
 
 fn width(s: Shape) -> u64 {
@@ -120,13 +118,13 @@ test "the width of each shape" {
         bloodletter.core.Concept {
             id: "options"
             name: "Optional values"
-            idea: r#"Not every visitor has a seat number. `seat` in the example is an `Option<u64>`: it is either `.Some(4)`, with a number in it, or `.None`. Blood uses `Option` wherever a value can be missing. It has no `null`.
+            idea: r#"An `Option<u64>` is either `.Some(4)`, with a number in it, or `.None`. Blood uses `Option` wherever a value can be missing. It has no `null`. In the example, `seat` is an `Option`, because not every visitor has a seat number.
 
-You can't use an `Option<u64>` as a number. The compiler reports: expected `u64`, found `std.Option<u64>`. First say what should happen if there is no value:
+You can't use an `Option<u64>` as a number. The compiler reports: expected `u64`, found `std.Option<u64>`. You have to say what happens if there is no value:
 
 - `seat ?? 0` is the number, or 0 if there is none.
-- `if seat is .Some(n) { .. }` runs the code only if there is a number, and calls it `n`.
-- `let .Some(n) = seat else { .. }` is for leaving early. The code after `else` runs if there is no number, and has to end with `return` or something similar. After that line, you can use `n`."#
+- `if seat is .Some(n) { .. }` runs only if there is a number, and calls it `n`.
+- `let .Some(n) = seat else { .. }` is for leaving early. The code after `else` runs if there is no number, and has to leave the function or the loop, for example with `return`. After this line, you can use `n`."#
             example: r#"fn seat_text(seat: Option<u64>) -> str {
     let .Some(n) = seat else {
         return "standing"
@@ -146,15 +144,15 @@ test "with and without a seat" {
         bloodletter.core.Concept {
             id: "derive"
             name: "Derived traits"
-            idea: r#"You can't compare two values of a new type with `==`, or insert one in a text with `$`. The compiler reports `trait_impl`, because the functions for that are missing. (A trait is a set of functions that a type can have.)
+            idea: r#"You can't compare two values of a new type with `==`, and you can't insert a value of it in a text. The compiler reports `trait_impl`, because the functions for that are missing. (A trait is a set of functions that a type can have.)
 
 `@derive` above the type adds them:
 
-- `Eq` compares two values with `==`. They are equal if all their fields are equal.
-- `Show` turns a value into text, as in the example.
-- `Copy` copies the value whenever you assign it or pass it to a function. This is for small types without text or lists. The subject "Ownership" explains what happens to other types.
+- `Eq` is for `==`. Two values are equal if all their fields are equal.
+- `Show` is for inserting a value in a text, as in the example.
+- `Copy` copies a value whenever you assign it or pass it on. Without `Copy`, the value can be moved instead, which the subject "Ownership" explains. A type that contains text or a list can't have `Copy`.
 
-If you need more than one, separate them with commas: `@derive(Eq, Show)`."#
+If you need more than one, write `@derive(Eq, Show)`."#
             example: r#"@derive(Show)
 struct Point { x: i64, y: i64 }
 
@@ -170,11 +168,11 @@ test "shows a point" {
         bloodletter.core.Concept {
             id: "limits"
             name: "Refinement types"
-            idea: r#"A refinement type is a type with a condition. A `Percent` in the example is a `u64` that is at most 100. A function that takes a `Percent` doesn't have to check this again.
+            idea: r#"A refinement type is a type with a condition. A `Percent` in the example is a `u64` that is at most 100, so a function that takes a `Percent` doesn't have to check that.
 
-You can use a plain number as a `Percent` if the compiler can prove that it meets the condition. That works for `80`, and for `n` inside `if n <= 100 { .. }`. For `130`, or for an `n` that could be any number, the code doesn't compile.
+You can use a plain number as a `Percent` only if the compiler can prove that the condition is true. It can do that for `80`, and for `n` inside `if n <= 100 { .. }`. It rejects `130`, and also an `n` that could be any number.
 
-If you have such an `n`, call `Percent.check(n)`. It returns an `Option`: `.Some` with the `Percent` in it, or `.None` if the number is too high."#
+`Percent.check(n)` works for every number. It returns an `Option`: `.Some` with the `Percent` in it, or `.None` if the number is too high."#
             example: r#"type Percent = u64 where self <= 100
 
 fn is_valid(n: u64) -> bool {
@@ -200,7 +198,7 @@ pub fn data_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "structs-1"
             concept: "structs"
             title: "Create a coffee"
-            prompt: "A `Coffee` has a number of `shots` and a number of `sugars`. `order` creates one without setting `shots`, so the compiler rejects it. Use the number that `order` is given. `sugars` has a default of 0, so you can leave it out."
+            prompt: "A `Coffee` has a number of `shots` and a number of `sugars`. `order` creates one without setting `shots`, so the compiler rejects it. Set it to the number that `order` is given. `sugars` has a default of 0, so you can leave it out."
             error: "missing_struct_field"
             starter: r#"namespace exercise
 
@@ -406,7 +404,7 @@ test "says something about every parcel" {
             id: "match-2"
             concept: "match"
             title: "Small calculator"
-            prompt: "`run` gets the number on the display of a calculator and the key that somebody pressed. It should return the new number. `Add` and `Times` add or multiply by their own number, `Negate` turns 20 into -20, and `Clear` returns 0. Write it with a `match`."
+            prompt: "`run` gets the number on the display of a calculator and the key that somebody pressed. It should return the new number. `Add` adds its number, `Times` multiplies by its number, `Negate` turns 20 into -20, and `Clear` returns 0. Write it with a `match`."
             starter: r#"namespace exercise
 
 pub enum Key { Add(i64), Times(i64), Negate, Clear }
@@ -445,7 +443,7 @@ test "each key does its job" {
             id: "options-1"
             concept: "options"
             title: "Sale price"
-            prompt: "Some products have a sale price. `to_pay` should return it if there is one, and otherwise the normal `price`. `sale_price` is an `Option<u64>`, so you can't return it as it is. Add the normal price as a fallback with `??`."
+            prompt: "Some products have a sale price. `to_pay` should return it if there is one, and otherwise the normal `price`. `sale_price` is an `Option<u64>`, so you can't return it as it is."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -477,7 +475,7 @@ test "the sale price counts, if there is one" {
             id: "options-2"
             concept: "options"
             title: "First value above a limit"
-            prompt: "For `[18, 25, 31, 34]` and a limit of 30, `first_above` should return 31, the first temperature above the limit. If there isn't one, it returns `.None`. Write it with a loop. You can use `return` inside a loop too."
+            prompt: "For `[18, 25, 31, 34]` and a limit of 30, `first_above` should return `.Some(31)`, because 31 is the first temperature above the limit. If there isn't one, it returns `.None`. Write it with a loop. `return` also works inside a loop."
             starter: r#"namespace exercise
 
 /// The first of `degrees` that is above `limit`.

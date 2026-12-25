@@ -6,11 +6,11 @@ pub fn generics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "generic-functions"
             name: "Generic functions"
-            idea: r#"`count` in the example works for a list of numbers, a list of texts, or any other list. Such a function is called generic.
+            idea: r#"A generic function works with more than one type. `count` in the example counts the items of any list.
 
-`<T>` after the name makes it generic. `T` is a name for a type that is decided at each call: in the first call it is `u64`, and in the second `str`. You don't have to say so, because the compiler can see it from the list. In the function, you write `T` wherever you would write that type.
+`<T>` after the name declares `T`, which stands for a type. You can use it wherever you would write a type. The compiler works out what `T` is at each call: in the first it is `u64`, and in the second `str`.
 
-You can only do things with a `T` that work for every type, such as passing it on or returning it. Comparing two of them doesn't work for every type. The next lesson explains how to do that."#
+Inside the function, you can only do things that work for every type, such as storing or returning a `T`. Comparing two of them doesn't work for every type, so `==` isn't possible. The next lesson explains how to allow it."#
             example: r#"fn count<T>(xs: Vec<T>) -> u64 { xs.len() }
 
 test "counts any list" {
@@ -27,7 +27,7 @@ test "counts any list" {
         bloodletter.core.Concept {
             id: "bounds"
             name: "Trait bounds"
-            idea: r#"Not all types have an order, so a function for any type `T` can't use `<`. The compiler reports `trait_impl`: no impl of the required trait for `T`.
+            idea: r#"Not all types have an order, so a function for any type `T` can't use `<`. The compiler reports `trait_impl`.
 
 With `<T: Ord>`, as in the example, the function only accepts types that have an order, and can use `<`. This is called a bound. Numbers and texts have an order. For your own type, add `@derive(Eq, Ord)`.
 
@@ -52,13 +52,11 @@ test "compares numbers and text" {
         bloodletter.core.Concept {
             id: "traits"
             name: "Traits"
-            idea: r#"A trait is a list of functions that different types can have. The trait `Area` in the example has one function, `area`. `Self` is the type that gets the function.
+            idea: r#"A trait is a list of functions that a type can have. The trait `Area` in the example has one function, `area`. `Self` stands for the type that has it.
 
-`impl Area for Square` contains the code of `area` for a `Square`. For a circle you would write another `impl`, with another calculation.
+`impl Area for Square` contains the code of `area` for a `Square`. Another type, such as a circle, would get its own `impl` with another calculation.
 
-`paint` accepts every type that has the trait, because of the bound `<T: Area>`. It can call `thing.area()` without knowing whether the thing is a square or something else.
-
-If you call `paint` with a type that doesn't have the trait, the compiler reports `trait_impl`, and says which `impl` is missing."#
+`paint` accepts every type that has the trait, because of the bound `<T: Area>`, so it can call `thing.area()`. If you call `paint` with another type, the compiler reports `trait_impl` and names the `impl` that is missing."#
             example: r#"trait Area { fn area(s: Self) -> u64 }
 
 struct Square { side: u64 }
@@ -127,7 +125,7 @@ test "picks numbers, text and lists" {
             id: "bounds-1"
             concept: "bounds"
             title: "Count matching items"
-            prompt: "How often is a value in a list? `times` counts that, and compares with `==`. But `T` could be a type that has no `==`, so the compiler rejects it. Add the right bound."
+            prompt: "`times` counts how often a value is in a list. It compares with `==`, but `T` could be a type that has no `==`, so the compiler rejects it. Add the right bound."
             error: "trait_impl"
             starter: r#"namespace exercise
 

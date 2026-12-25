@@ -6,11 +6,11 @@ pub fn ownership() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "borrow"
             name: "Borrowed parameters"
-            idea: r#"Every value in Blood has exactly one owner. In the test, that is the variable `name`. The function `greet` only borrows the text: it can read it, but the test still owns it and can use it afterwards. A plain parameter such as `name: str` always borrows.
+            idea: r#"Every value in Blood has one owner. If you pass a value to a function, a plain parameter such as `name: str` only borrows it. `greet` can read the text, but the caller still owns it. That's why the test can use `name` after the call.
 
-A function can't give away what it has borrowed. `names.push(move name)`, for example, would put the text in a list, which would then be its new owner. The compiler reports `moved_read_param`.
+A function can't give away what it borrows. With `names.push(move name)`, for example, the text would belong to the list `names`. The compiler rejects that and reports `moved_read_param`.
 
-The function can store a copy instead. `name.clone()` makes one, and the caller keeps the original."#
+If the function has to store the text, it needs a copy of its own: `name.clone()`."#
             example: r#"fn greet(name: str) -> str { "Hi $name" }
 
 test "the caller keeps the value" {
@@ -26,16 +26,11 @@ test "the caller keeps the value" {
         bloodletter.core.Concept {
             id: "mutate"
             name: "Mutable parameters"
-            idea: r#"A function can't change a value that it borrows. With `mut` before the parameter, it can. `add_tax` in the example adds 2 to the variable of the caller, so `price` is 12 afterwards.
+            idea: r#"A function can change a value that it borrows if the parameter is marked `mut`. `add_tax` in the example adds 2 to the caller's `price`, which is 12 afterwards.
 
-You write `mut` in the function and also at the call: `add_tax(mut price)`. That way you can see at the call which values may change.
+The call needs `mut` too, as in `add_tax(mut price)`, so that you can see there that the value may change. If you put the value before the dot, as in `score.add_point()`, you leave it out.
 
-There is an error for each place:
-
-- `cannot_mutate_immutable_borrow`: `mut` is missing at the parameter.
-- `convention_mismatch`: it is missing at the call.
-
-If you call a method with a dot, as in `score.add_point()`, you leave out the `mut` at the call."#
+If `mut` is missing at the parameter, the compiler reports `cannot_mutate_immutable_borrow`. If it is missing at the call, it reports `convention_mismatch`."#
             example: r#"fn add_tax(mut price: u64) { price += 2 }
 
 test "changes the caller's variable" {
@@ -51,11 +46,11 @@ test "changes the caller's variable" {
         bloodletter.core.Concept {
             id: "move"
             name: "Moving ownership"
-            idea: r#"`post` in the example puts a letter in a box. Its parameter is marked `move`, so the function takes over the ownership of the letter and can pass it on. `box.push` does that. Now the letter belongs to the list `box`.
+            idea: r#"A parameter marked `move` takes ownership of the value. In the example, `post` gets a letter and moves it into the list `box`, which owns it from then on.
 
-After `post(mut box, move letter)`, the test can't use `letter` any more. If it tries, the compiler reports `use_after_move`, and shows the line in which the value was moved.
+After `post(mut box, move letter)`, the caller can't use `letter` any more. If it does, the compiler reports `use_after_move` and shows the line where the value was moved.
 
-If you still need something from the value, such as a name, read it before you move the value. Or move a copy: `post(mut box, move letter.clone())`."#
+If you still need something from the value, read it before you move it. Or move a copy, with `move letter.clone()`."#
             example: r#"struct Letter { to: str }
 
 fn post(
@@ -78,11 +73,11 @@ test "the letter is now in the box" {
         bloodletter.core.Concept {
             id: "clone"
             name: "Copying with clone"
-            idea: r#"`let copy = names` doesn't copy a list. It moves the list to `copy`, and you can't use `names` any more. Copying a long list or text takes time and memory, so Blood only does it if you ask for it.
+            idea: r#"`let copy = names` doesn't copy a list, so there is still only one. If you then change `copy`, the list is moved to it, and you can't use `names` any more. Copying a long list or text takes time and memory, so Blood only does it if you ask for it.
 
 `names.clone()` creates a second list with the same items. In the example, the copy gets a third name, and `names` still has two.
 
-You also need a copy if a function should return a changed version of something that it only borrows.
+A function that only borrows a value can't change it, so it also needs a copy if it should return a changed version.
 
 Numbers are different. They are always copied, and so are types with `@derive(Copy)`."#
             example: r#"test "changes only the copy" {
@@ -100,14 +95,11 @@ Numbers are different. They are always copied, and so are types with `@derive(Co
         bloodletter.core.Concept {
             id: "views"
             name: "Views"
-            idea: r#"`let first = names[0]` doesn't copy the name. `first` is a view: you read the name where it is, in the list.
+            idea: r#"A view lets you read a value where it is, without copying it. After `let first = names[0]`, `first` is a view of the first name in the list.
 
-While you still need the view, the list can't change, because the change could move or remove the name. In the example, `first` is used before the `push`, so that works. The other way round, the compiler reports `live_view`: cannot mutate or move `names` while view `first` borrows it.
+As long as you still use the view, you can't change the list, because the name could then be gone, or be stored somewhere else. In the example, `names.push` comes after the last use of `first`, so it works. If it came before that, the compiler would report `live_view`.
 
-If you get this error, you can do two things:
-
-- Finish everything that uses the view before you change the list.
-- Make a copy: `let first = names[0].clone()`."#
+Finish everything that uses the view before you change the list. Or make a copy: `let first = names[0].clone()`."#
             example: r#"test "uses the view before the change" {
     let names: Vec<str> = ["Ada", "Bo"]
     let first = names[0]
@@ -123,11 +115,11 @@ If you get this error, you can do two things:
         bloodletter.core.Concept {
             id: "returning-views"
             name: "Returning views and owned values"
-            idea: r#"A function can return a view, as `first_name` does. You can see that in its type, `-> view str`. The name belongs to the list of the caller, so it still exists after the call.
+            idea: r#"A function can return a view, as `first_name` does. You can see that in its type, `-> view str`. The name is in the caller's list, so it still exists after the call.
 
-`shout` creates a new text. If it returned a view of this text, there would be nothing left to read, because the text is freed at the end of the function. So it returns the text itself, `-> str`, and the caller becomes the owner.
+`shout` creates a new text. If it returned a view of it, the text would still belong to the function, and everything that belongs to a function is freed when it ends. So `shout` returns the text itself, `-> str`, and the caller becomes the owner.
 
-The error for both mistakes is `view_escapes`:
+There are two ways to get the error `view_escapes`:
 
 - You return a view of something that the function created. Change the type to `str`.
 - The type is `str`, but you return a view such as `names[0]`. Add `.clone()`, or change the type to `view str`."#
@@ -152,12 +144,12 @@ test "a view and a new value" {
             name: "Removing items from a list"
             idea: r#"You can read `jobs[0]`, but you can't take the item out with `move jobs[0]`, because the list would then have an empty place. The compiler reports `move_from_index`.
 
-These two methods return an item and remove it from the list:
+These two methods remove an item from the list and return it:
 
 - `jobs.pop()` takes the last item.
-- `jobs.remove(i)` takes the item at position `i`. The first position is 0. The items after it move up.
+- `jobs.remove(i)` takes the item at position `i`, and moves the later items one place forward. The first position is 0.
 
-Both fail if there is no such item, for example if the list is empty. `jobs.pop() ?? "none"` says what to use in that case. The subject "Handling failures" explains this in full."#
+Both fail if there is no such item, for example if the list is empty. With `??` you say what to use then, as you do with an `Option`: `jobs.pop() ?? "none"`. The subject "Handling failures" explains this in full."#
             example: r#"test "takes the last item" {
     let jobs: Vec<str> = ["wash", "dry"]
     let last = jobs.pop() ?? "none"
@@ -172,11 +164,11 @@ Both fail if there is no such item, for example if the list is empty. `jobs.pop(
         bloodletter.core.Concept {
             id: "fields"
             name: "Moving a field out of a struct"
-            idea: r#"`take_note` in the example returns the note of a form. It only has the form for the time of the call, because `mut` doesn't make it the owner. When the function ends, every field must have a value again. If one is missing, the compiler reports `mut_place_empty`.
+            idea: r#"If you move a field out of a struct, you have to put another value in its place. `take_note` in the example moves the note out, and then sets `form.note` to an empty text.
 
-That's why the function first moves the note out, and then puts an empty text in its place.
+Without that second step, the compiler reports `mut_place_empty`. The form belongs to the caller, so it has to be complete when the function ends.
 
-`std.mem.take(mut form.note)` does both in one step. It returns the value and leaves an empty one: an empty text, an empty list, or 0 for a number."#
+`std.mem.take(mut form.note)` does both at once. It returns the value and leaves an empty one: an empty text, an empty list, or 0 for a number."#
             example: r#"struct Form { note: str }
 
 fn take_note(mut form: Form) -> str {
@@ -198,13 +190,13 @@ test "leaves an empty note" {
         bloodletter.core.Concept {
             id: "one-writer"
             name: "Reading and writing at the same time"
-            idea: r#"While one part of the code reads a value, no other part can change it. A loop such as `for price in prices` reads the list until it ends, so you can't add to `prices` inside the loop. The compiler reports `aliased_loop_source`: cannot mutate `prices` while iterating over it.
+            idea: r#"While a loop goes through a list, you can't add anything to that list. `for price in prices` reads `prices` until the loop ends, and while one part of the code reads a value, no other part can change it. The compiler reports `aliased_loop_source`.
 
-`add_total` in the example only calculates in the loop, and changes the list after it.
+That's why `add_total` in the example only adds up the prices inside the loop. It changes the list after the loop.
 
-If the loop finds several things to add, collect them in a second list. Then go through that list in a second loop and add them.
+If you want to add several things, collect them in a second list first. After the loop, go through the second list and add its items to the first.
 
-Changing the items themselves is possible, with `mut` in the loop: `for price in mut prices { price += 1 }`."#
+You can change the items themselves, if you write `mut` in the loop: `for price in mut prices { price += 1 }`."#
             example: r#"fn add_total(mut prices: Vec<u64>) {
     let total: u64 = 0
     for price in prices { total += price }
@@ -230,7 +222,7 @@ To use up a linear value, move it to a function that finishes with it, such as `
 
 `let Key { room } = move key` takes a struct apart. The key is used up, and its number is now in the variable `room`.
 
-In the standard library, open files and running tasks are linear. So the compiler finds a file that you never close."#
+In the standard library, open files are linear, for example. So the compiler finds a file that you never close."#
             example: r#"linear struct Key { room: u64 }
 
 fn give_back(move key: Key) -> u64 {

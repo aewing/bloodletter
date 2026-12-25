@@ -6,14 +6,14 @@ pub fn toolbox() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "parsing"
             name: "Converting text to numbers"
-            idea: r#"If someone types `12`, you get the text `"12"`, and you can't calculate with that. `std.num.parse_u64(text)` converts it to a number. There are similar functions for other types, such as `parse_i64` and `parse_f64`.
+            idea: r#"`std.num.parse_u64(text)` converts a text such as `"12"` to a number. Other types have their own functions, such as `parse_i64` and `parse_f64`.
 
 For whole numbers, there are two failures:
 
-- `std.Malformed`: the text isn't a number. Even a space is too much, so call `text.trim()` first if there may be one.
-- `std.Overflow`: the number is too large or too small for the type.
+- `std.Malformed`: the text isn't a number. A space also causes this, so call `text.trim()` first if there may be one.
+- `std.Overflow`: the number doesn't fit in the type.
 
-If you pass the failures on with `?`, list both. If you use a fallback, as in the second line of the example, you don't have to list any."#
+If you pass the failures on with `?`, list both, with a comma between them. With a fallback, as in the second line of the example, you don't have to list any."#
             example: r#"test "converts text to numbers" {
     assert std.num.parse_i64("-12")? == -12
     let degrees = std.num.parse_i64("cold") ?? 0
@@ -27,11 +27,9 @@ If you pass the failures on with `?`, list both. If you use a fallback, as in th
         bloodletter.core.Concept {
             id: "sets"
             name: "Sets"
-            idea: r#"A set is a collection without duplicates. If you insert a value that is already in it, the set doesn't change.
+            idea: r#"A `Set` is a collection without duplicates. `guests.insert("Ada")` adds a value and returns `true`. If the value is already in the set, nothing changes and the result is `false`. `guests.contains("Ada")` checks for a value without adding it.
 
-`guests.insert("Ada")` also tells you what happened. It returns `true` if the value is new, and `false` if it was already there. `guests.contains("Ada")` checks for a value and doesn't insert it.
-
-A list has `contains` too, but it has to compare all the items one by one. A set finds a value much faster if there are many."#
+A list has `contains` too, but it compares one item after another. With many values, a set is much faster."#
             example: r#"test "adds each name once" {
     let guests: Set<str> = Set.new()
     assert guests.insert("Ada")
@@ -46,11 +44,11 @@ A list has `contains` too, but it has to compare all the items one by one. A set
         bloodletter.core.Concept {
             id: "files"
             name: "Reading and writing files"
-            idea: r#"`std.sys.Fs.read_text(path)?` returns the contents of a file as text. `std.sys.write_text(path, text)?` writes a text to a file. If the file already exists, its old contents are replaced.
+            idea: r#"`std.sys.Fs.read_text(path)?` reads a file as text. `std.sys.write_text(path, text)?` creates a file, or replaces the contents if it already exists.
 
-A function that reads a file is hard to test, because the test needs that file. It is easier if only a small part of your program uses files. In the example, `title` uses a service `Notes`. In the real program, the layer for `Notes` reads files. In the test, the layer `Fixed` always returns `Milk`.
+Code that uses files directly is hard to test, because the test needs those files too. It is easier with a small service of your own, such as `Notes` in the example. Only the layer that implements it uses files, and the rest of your code uses `Notes`. A test can then provide a layer that returns fixed text.
 
-The exercise can't use real files, so it has a service like this too."#
+The exercise can't use real files, so it has a service like this one."#
             example: r#"service Notes { fn read(name: str) -> str }
 
 fn title(note: str) -> str needs { Notes } {
@@ -91,11 +89,9 @@ This is important if somebody else can choose the path, such as a visitor of you
         bloodletter.core.Concept {
             id: "durations"
             name: "Durations"
-            idea: r#"Does 500 mean seconds or milliseconds? To avoid such mix-ups, Blood has a type for a length of time, `std.time.Duration`. You create one with the unit in the name: `std.time.seconds(2)` or `std.time.millis(250)`.
+            idea: r#"A length of time has its own type, `std.time.Duration`. You create one with a function for the unit, such as `std.time.seconds(2)` or `std.time.millis(250)`.
 
-You can compare durations with different units, as in the example.
-
-You can't compare a duration with a plain number. The compiler reports: expected `std.time.Duration`, found `u64`."#
+You can compare two durations, even if you used different units. You can't compare a duration with a plain number, because a number has no unit. The compiler reports: expected `std.time.Duration`, found `u64`."#
             example: r#"test "compares different units" {
     let short = std.time.millis(900)
     let long = std.time.seconds(2)
@@ -135,7 +131,7 @@ With `@derive(std.Json)` above a struct, you can convert it in both directions:
 - `std.json.encode(pet)` returns the JSON for a pet.
 - `std.json.decode<Pet>(text)?` returns a `Pet`. The type in `<>` says what you expect.
 
-`decode` fails if a field is missing. A field can only be missing if it is an `Option` or has a default value. If the JSON has more fields than the struct, they are ignored."#
+`decode` fails if a field is missing, unless it is an `Option` or has a default value. Fields that the struct doesn't have are ignored."#
             example: r#"@derive(std.Json)
 struct Pet { name: str, age: u64 }
 
@@ -327,7 +323,7 @@ test "greets by name, or a stranger" {
             id: "paths-1"
             concept: "paths"
             title: "Path in the backup folder"
-            prompt: "The backup of `notes/today.txt` should be `backup/today.txt`: another folder, but the same file name. `backup_of` uses the whole path instead of the file name. If the path has no file name, return `backup/unnamed`. (`std.path.join` doesn't work in the exercises, so insert the name in the text, as the code does now.)"
+            prompt: "The backup of `notes/today.txt` should be `backup/today.txt`: another folder, but the same file name. `backup_of` uses the whole path instead of the file name. If the path has no file name, return `backup/unnamed`. The engine that runs the exercises can't run `std.path.join`, so insert the name in a text, as the code does now."
             starter: r#"namespace exercise
 
 /// Where the copy of the file at `path` goes.
@@ -355,7 +351,7 @@ test "only the file name counts" {
             id: "paths-2"
             concept: "paths"
             title: "Check that a path stays in a folder"
-            prompt: "Visitors of a website can see the photos in the folder `photos`. If someone asks for `../secret.txt`, `photo` returns a path outside that folder. Normalise the path, and return `.None` if the result doesn't start with `photos/`."
+            prompt: "Visitors of a website can see the photos in the folder `photos`. If someone asks for `../secret.txt`, `photo` returns a path outside that folder. Normalise the path, and return the result if it still starts with `photos/`. Otherwise return `.None`."
             starter: r#"namespace exercise
 
 /// The path of a visitor's photo, if it is in `photos`.
@@ -418,7 +414,7 @@ test "slow means more than half a second" {
             id: "dates-1"
             concept: "dates"
             title: "Due date"
-            prompt: "A library lends books for 14 days. If you borrow one on `2028-02-20`, `due` should return `2028-03-05`. Two things are missing: `parse_date` can fail, and the function should pass that failure on. And nothing adds the 14 days."
+            prompt: "A library lends books for 14 days. If you borrow one on `2028-02-20`, `due` should return `2028-03-05`. The code doesn't add the 14 days yet. It also doesn't handle the failure of `parse_date`. Pass that on."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -457,7 +453,7 @@ test "refuses a day that doesn't exist" {
             id: "dates-2"
             concept: "dates"
             title: "Is it the weekend?"
-            prompt: "Is a date on a weekend? `is_weekend` should return `true` for a Saturday and a Sunday, and `false` for the other days. Get the day with `std.time.weekday(date)`."
+            prompt: "`is_weekend` should return `true` for a Saturday or a Sunday, and `false` for any other day. Get the day with `std.time.weekday(date)`."
             starter: r#"namespace exercise
 
 /// Whether `date` is a Saturday or a Sunday.
@@ -595,7 +591,7 @@ test "says so when there is no city" {
             id: "json-parts-2"
             concept: "json-parts"
             title: "Default port"
-            prompt: "If the settings have no field `port`, `port` should return 8080. At the moment it fails. It should still fail if there is a port that isn't a number, so `??` doesn't work here. Use `u64_or`."
+            prompt: "If the settings don't contain a port, the function should return 8080. At the moment it fails. It should still fail if there is a port that isn't a number, so `??` doesn't work here. Use `u64_or`."
             starter: r#"namespace exercise
 
 /// The port in `settings`, or 8080.

@@ -86,7 +86,7 @@ pub fn checking_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "tests-1"
             concept: "tests"
             title: "Fix a failing test"
-            prompt: r#"`initials("Ada Lovelace")` should return `AL`, but it returns whole words. The test at the end of the file fails because of that. `word[0..1]` is the first letter of a word. (For letters like `é`, that take two bytes, it would be `word[0..2]`. Ignore them here.) The program stops if the word is empty, so leave out empty words."#
+            prompt: r#"`initials("Ada Lovelace")` should return `AL`, but it returns whole words, and the test at the end of the file fails. `word[0..1]` is the first letter of a word. (This only works for letters of one byte, so not for `é`.) An empty word has no first letter, and `word[0..1]` would stop the program, so skip empty words."#
             starter: r#"namespace exercise
 
 /// The first letter of each word in `name`.
@@ -168,7 +168,7 @@ test "no guests, no sweets, no crash" {
             id: "budgets-1"
             concept: "budgets"
             title: "Count words without allocating"
-            prompt: "`count_words` creates a list of words to count them, but its budget doesn't allow that. Count the spaces instead, and add 1. `text.byte(i)` is the byte at position `i`, and a space is `' '`."
+            prompt: "`count_words` creates a list of words to count them, but its budget doesn't allow that. Count the spaces instead, and add 1. `text.len()` is the number of bytes in the text, `text.byte(i)` is the byte at position `i`, and a space is `' '`."
             starter: r#"namespace exercise
 
 /// How many words `text` has. It must not ask for memory.

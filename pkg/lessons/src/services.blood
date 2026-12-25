@@ -6,13 +6,11 @@ pub fn services() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "needs"
             name: "Using services"
-            idea: r#"Files, the time and the network come from outside your program. In Blood, you reach them through a service, which is a list of functions. The service `Clock` in the example has one, `hour`.
+            idea: r#"Files, the clock and the network are services in Blood. A service is a list of functions, such as `Clock` in the example, which has the function `hour`.
 
-A function that uses a service says so after its return type: `needs { Clock }`. So does every function that calls it. `sign` doesn't use the clock directly, but it calls `is_open`. If you leave this out, the compiler reports `service_wiring`.
+A function that uses a service lists it after the return type: `needs { Clock }`. `sign` has to list it too, because it calls `is_open`. If the service isn't listed, the compiler reports `service_wiring`. So you can see at the top of a function if it can use files or the network, even if another function does that for it.
 
-So the first line of a function tells you if it can use the network or your files, even if that happens somewhere deeper in the code.
-
-`layer` and `provide` choose the clock that the test uses. The next two lessons explain them."#
+A function doesn't list a service that it provides itself, as the test does here. The next two lessons explain `layer` and `provide`."#
             example: r#"service Clock { fn hour() -> u64 }
 
 fn is_open() -> bool needs { Clock } {
@@ -40,13 +38,13 @@ test "open in the morning" {
         bloodletter.core.Concept {
             id: "layers"
             name: "Implementing a service with a layer"
-            idea: r#"A service only says which functions there are, and what they take and return. The code for them is in a layer. `layer Always(..): Weather` in the example is one for the service `Weather`.
+            idea: r#"A layer contains the code for a service. The service `Weather` in the example only says that there is a function `report`, and what it takes and returns. The layer `Always` says what the function does.
 
-There can be several layers for the same service. A program could have one that asks a weather station. In a test, `Always` is more useful, because you know in advance what it returns.
+A service can have several layers. A program could have one that asks a weather station, and its tests one like `Always`, which returns the same temperature for every city.
 
-A layer can have parameters, here `degrees`. You give them a value when you use the layer: `Always(20)`.
+A layer can have parameters. You set them where you use the layer, as in `Always(20)`.
 
-A layer needs all functions of its service. If one is missing, the compiler reports `layer_service_mismatch`, with the name of the function."#
+A layer has to contain every function of its service. If one is missing, the compiler reports `layer_service_mismatch`."#
             example: r#"service Weather { fn report(city: str) -> str }
 
 layer Always(degrees: u64): Weather {
@@ -66,11 +64,11 @@ test "the same weather everywhere" {
         bloodletter.core.Concept {
             id: "providing"
             name: "Providing a layer"
-            idea: r#"The test in the example calls `invite`, but shouldn't send a real mail. `provide { FakeMail } { .. }` makes sure of that. Everything in the second pair of braces uses the layer `FakeMail` for the service `Mail`. This includes the functions that are called from there, such as `invite`. Their code stays the same.
+            idea: r#"`provide { FakeMail } { .. }` decides which layer is used for a service. All code in the second pair of braces uses `FakeMail`, and so do the functions that it calls. That's why the test in the example can call `invite` without sending a real mail.
 
-A program does the same in `main`, with the real layers.
+A program usually provides its real layers once, in `main`.
 
-If you call `invite` without a `provide` around it, and without `needs { Mail }`, the compiler reports `service_wiring`."#
+If a function uses a service that it neither provides nor lists under `needs`, the compiler reports `service_wiring`."#
             example: r#"service Mail { fn send(to: str) -> str }
 
 layer FakeMail: Mail {

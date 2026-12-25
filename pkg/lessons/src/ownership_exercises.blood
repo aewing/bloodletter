@@ -92,7 +92,7 @@ test "a single point changes the caller's score too" {
             id: "move-1"
             concept: "move"
             title: "Read before you move"
-            prompt: "Write down the name before the letter is gone: `post_and_name` should post a letter and return who it is for. It moves the letter to `post` and reads `letter.to` after that, when it no longer has the letter. Change the order."
+            prompt: "Write down the name before the letter is gone: `post_and_name` should post a letter and return who it is for. It moves the letter first, and reads `letter.to` when it no longer has the letter. Read the name first, and keep it in a variable."
             error: "use_after_move"
             starter: r#"namespace exercise
 
@@ -237,7 +237,7 @@ test "makes a label that outlives the call" {
             id: "elements-1"
             concept: "elements"
             title: "Take the next job"
-            prompt: "`next_job` should take the first job out of the list and return it, or return `idle` if there are no jobs. `move jobs[0]` doesn't compile. Use `remove` with a fallback. Then you no longer need the `if`."
+            prompt: "`next_job` should take the first job out of the list and return it, or return `idle` if there are no jobs. `move jobs[0]` doesn't compile. Use `remove`, with `??` for the empty list. Then you no longer need the `if`."
             error: "move_from_index"
             starter: r#"namespace exercise
 
@@ -309,7 +309,7 @@ test "a sent draft starts again empty" {
             id: "one-writer-1"
             concept: "one-writer"
             title: "Add to a list after a loop"
-            prompt: "Every word should get an echo: `echo` turns the list `hey, you` into `hey, you, hey!, you!`. The code adds to `words` while the loop is still reading it. Collect the new words in a second list, and add them after the loop."
+            prompt: "Every word should get an echo: `echo` turns the list `hey, you` into `hey, you, hey!, you!`. The code adds to `words` while the loop is still reading it. Collect the new words in a second list, and add them after the loop. The list `words` needs texts of its own, so add a `.clone()` of each."
             error: "aliased_loop_source"
             starter: r#"namespace exercise
 

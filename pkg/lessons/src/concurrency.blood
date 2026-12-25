@@ -32,7 +32,7 @@ test "adds both results" {
         bloodletter.core.Concept {
             id: "parallel-lists"
             name: "Processing a list in parallel"
-            idea: r#"`std.tasks.par_map` calls a closure for every item of a list and returns a list of the results. It does several items at the same time, one on each core of the processor. (A core can run code independently of the others.)
+            idea: r#"`std.tasks.par_map` calls a closure for every item of a list and returns a list of the results. It works on several items at the same time, one on each core of the processor. (A core can run code independently of the others.)
 
 The results are in the same order as the items, even if a later one is finished first.
 
@@ -168,7 +168,7 @@ test "keeps the order" {
             id: "scopes-1"
             concept: "scopes"
             title: "Join a task"
-            prompt: "While a task bakes a cake, `party` counts the snacks. But it never waits for the cake, so the compiler rejects the code. Join the task, and add the slices of the cake to the snacks."
+            prompt: "While a task bakes a cake, `party` counts the snacks. But it never joins the task, so the compiler rejects the code. Join it, and add the slices of the cake to the snacks."
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 

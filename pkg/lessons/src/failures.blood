@@ -6,11 +6,11 @@ pub fn failures() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "failing"
             name: "Functions that can fail"
-            idea: r#"`username` in the example accepts names with a length of up to 8. For a longer name it fails. `fail TooLong { by: 3 }` ends the function at once, without a result.
+            idea: r#"A function that can fail lists its failures after the return type: `fails { TooLong }`. `fail TooLong { by: 3 }` ends the function at once, without a result.
 
-The failure is a type that you define yourself, usually a struct. Its fields can say more about the problem. Here, `by` is how much too long the name is.
+A failure is a type of your own, usually a struct with details about the problem. Here, `by` is how much too long the name is.
 
-After the return type, the function lists every failure that it can end with: `fails { TooLong }`. If you leave this out, the compiler reports `unhandled_failure`. So whoever calls the function can see what can go wrong.
+If a function doesn't list a failure, the compiler reports `unhandled_failure`. So you can always see at the top of a function what can go wrong.
 
 The test needs the `?` because `username` can fail. The next lesson explains it."#
             example: r#"struct TooLong { by: u64 }
@@ -67,11 +67,9 @@ test "uses the result" {
         bloodletter.core.Concept {
             id: "fallbacks"
             name: "Fallback values"
-            idea: r#"In the example there is no row 12, so `seats(12)` fails. With `seats(row) ?? 0`, the result is 0 in that case. `??` works for a call that can fail in the same way as for an `Option`.
+            idea: r#"`seats(row) ?? 0` is 0 if the call fails. It is the same `??` that you use for an `Option`. `seats_or_none` therefore always has a result, and doesn't have to list the failure.
 
-`seats_or_none` always has a result, so it doesn't list any failures.
-
-With `??` you can't see why the call failed. Use it if the same value is right for every failure. If not, handle them one by one, as in the next lesson."#
+You don't see why the call failed, so only use `??` if the same value is right for every failure. The next lesson shows how to handle each one separately."#
             example: r#"struct NoSuchRow {}
 
 fn seats(row: u64) -> u64 fails { NoSuchRow } {
@@ -125,13 +123,11 @@ test "both outcomes" {
         bloodletter.core.Concept {
             id: "cleanup"
             name: "Cleaning up with defer"
-            idea: r#"Some things have to be undone at the end, such as closing a file or, in the example, switching off a lamp. `defer lamp.on = false` does this. The code after `defer` doesn't run right away. It runs when the block ends, no matter how: after the last line, with `return`, or because a call with `?` failed.
+            idea: r#"`defer` runs code at the end of a block, no matter how the block ends: after its last line, with `return`, or because a call with `?` failed. In the example, `defer lamp.on = false` switches the lamp off in all these cases.
 
-Write the `defer` directly after the step that it undoes. If the block ends before it gets to the `defer`, the code never runs.
+Write the `defer` directly after the step that it belongs to. For example, close a file with a `defer` right after you open it. If the block ends before it gets to the `defer`, that code doesn't run.
 
-If there are several, the last one runs first.
-
-`errdefer` is the same, but only runs if the block ends with a failure."#
+If there are several, the last one runs first. `errdefer` only runs if the block ends with a failure."#
             example: r#"struct Lamp { on: bool }
 
 fn read(mut lamp: Lamp, tired: bool) -> u64 {
@@ -330,7 +326,7 @@ test "every outcome has a message" {
             id: "cleanup-1"
             concept: "cleanup"
             title: "Always close the door"
-            prompt: "After `visit`, the door should always be closed. But if `look_around` fails, the function ends there, and never gets to `door.close()`. Use `defer`, directly after the line that opens the door."
+            prompt: "After `visit`, the door should always be closed. But if `look_around` fails, the function ends there, and never gets to `door.close()`. Use `defer` directly after the line that opens the door. Then you no longer need the last line."
             starter: r#"namespace exercise
 
 /// Goes in, looks around and closes the door again.
