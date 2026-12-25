@@ -51,7 +51,7 @@ With an `if` at the end, it only uses the items for which the condition is true.
 
 Your own functions can take closures too. A parameter `f: u64 -> u64` is a function that takes a `u64` and returns one. If there are other parameters, the closure comes after the parentheses: `twice(4) { x => x + 3 }`.
 
-You can't store a closure in a variable. `let f = { w => w + 1 }` doesn't compile."#
+To store a closure in a variable, write its type: `let add: fn(u64) -> u64 = { x => x + 1 }`. That only works if it doesn't use variables from the code around it."#
             example: r#"test "looks for a long word" {
     let limit: u64 = 5
     let words = ["tea", "coffee"]
