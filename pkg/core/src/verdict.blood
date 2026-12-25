@@ -62,6 +62,7 @@ pub fn stop_words(detail: str) -> str {
     }
     if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
     if detail.contains("timed out") { return "It ran for too long, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("(trap 13)") { return "Too many calls were waiting for each other, so it was stopped. Look for a function that calls itself, or two that call each other." }
     if detail.contains("(trap 10)") { return "It asked for more memory than its `@budget` allows." }
     if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
     detail.clone()

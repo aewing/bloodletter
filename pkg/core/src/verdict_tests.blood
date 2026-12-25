@@ -22,6 +22,7 @@ test "a mistake in the code hides what it broke in the tests" {
 
 test "says in plain words why runaway code was stopped" {
     assert stop_words("the VM stopped without a verdict (trap 7)").contains("never ends")
+    assert stop_words("the VM stopped without a verdict (trap 13)").contains("calls itself")
     assert stop_words("case timed out after 5000 ms").contains("never ends")
     assert stop_words("VM byte cap spent (67108864)").contains("memory")
     assert stop_words("assertion_failed: 1 != 2") == "assertion_failed: 1 != 2"

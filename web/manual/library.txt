@@ -287,8 +287,8 @@ Adds the bytes of a text at the end.
 Returns the contents as text. Fails if they aren't valid UTF-8.
 > assert buffer.to_str()? == ""
 
-=== files | Files and the system | files, needs, providing
-These functions use services, so a function that calls them has to list the service under `needs`. A program gets the real files, output and arguments by writing `provide { std.sys.Host } { .. }` in `main`.
+=== files | Files and the system | files, needs, providing, main, arguments
+These functions use services, so a function that calls them has to list the service under `needs`. In a program, `main` lists the services that it needs, such as `needs { std.sys.Fs }`, and gets the real ones.
 
 The examples use replacements that exist only in memory: `provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Test } { .. }`. Tests can do the same, and then never touch real files.
 --- native
