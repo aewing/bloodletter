@@ -6,13 +6,15 @@ pub fn basics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "functions"
             name: "Functions and return values"
-            idea: r#"A function is a piece of code with a name. It takes values, called parameters, and returns a value. You write the type of each parameter after its name, and the type of the result after `->`. A type says what kind of value something is: `u64` is a whole number from 0 up.
+            idea: r#"`double` below is a function: a piece of code with a name. It takes a number and returns twice that number. The test calls it with 4 and checks that the result is 8.
 
-An expression is code that has a value, such as `n * 2`. The last expression between `{` and `}` is the return value, so you don't need `return` there. Lines don't need a semicolon at the end.
+`n` is a parameter, the name for the number that `double` is given. The type after it says what kind of value that is: `u64` means a whole number from 0 up. The type after `->` is that of the result.
 
-`let` stores a value under a name, so that the lines after it can use the value.
+A function returns the value of its last expression. An expression is code that has a value, such as `n * 2`. `return` is only needed to leave a function early. Semicolons are optional.
 
-Each file in this course starts with `namespace` and the name of the group that its code belongs to. `pub` marks a function that is meant for other programs to use. You don't have to change either one in the exercises."#
+`let total = n * 2` stores the value under a name for the lines after it. The line itself has no value. If it comes last, you get the error: expected `u64`, found `()`. The `()` means no value.
+
+Leave `namespace` and `pub` in the exercises as they are."#
             example: r#"fn double(n: u64) -> u64 { n * 2 }
 
 test "doubles a number" {
@@ -26,9 +28,16 @@ test "doubles a number" {
         bloodletter.core.Concept {
             id: "numbers"
             name: "Number types and conversion"
-            idea: r#"Blood has several number types. `u8` and `u64` hold whole numbers from 0 up, `i64` also holds negative ones, and `f64` holds decimals. The digits are the size in bits, so a `u8` goes up to 255.
+            idea: r#"These are the most common types for numbers:
 
-Blood doesn't convert between number types automatically. Call a conversion method such as `to_u64()`. A plain `5` takes the type that the code around it expects, and `5u64` names the type. Write an `f64` with a decimal point: `5.0`."#
+- `u8`: whole numbers from 0 to 255
+- `u64`: whole numbers from 0 to about 18 billion billion
+- `i64`: whole numbers that can be negative
+- `f64`: decimals, always with a point, such as `5.0`
+
+The digits say how many bits (zeros and ones) the number is stored in. There are sizes in between, such as `u32`. A plain `5` gets the type that the code around it expects, and `5u64` is always a `u64`.
+
+Blood never converts a number unless you tell it to. If you leave out `.to_u64()` in the example, the compiler, which checks and translates your code, reports `expected u8, found u64: convert it with .to_u8()`. That advice is wrong here, because the 1000 in the test doesn't fit in a `u8`. Convert the smaller type to the larger one."#
             example: r#"fn total(small: u8, big: u64) -> u64 {
     small.to_u64() + big
 }
@@ -42,31 +51,15 @@ test "adds two number types" {
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
-            id: "overflow"
-            name: "Integer overflow"
-            idea: r#"Every whole-number type has a smallest and a largest value. When a result is outside that range, the program stops with the error `integer_overflow`. For example, `200 + 100` doesn't fit in a `u8`, and `3 - 5` doesn't fit in a `u64`, which can't be negative.
-
-To avoid it, compare the numbers before you calculate, or convert them to a larger type first."#
-            example: r#"fn seats_left(seats: u64, sold: u64) -> u64 {
-    if sold > seats { return 0 }
-    seats - sold
-}
-
-test "never goes below zero" {
-    assert seats_left(50, 20) == 30
-    assert seats_left(50, 60) == 0
-}
-"#
-            topic: "traps"
-            needs: ["numbers"]
-            errors: []
-        },
-        bloodletter.core.Concept {
             id: "choices"
             name: "Choosing with if and else"
-            idea: r#"`if` runs one branch or the other, depending on a condition. In Blood, `if` is an expression: it has a value, so you can store the result or return it. All branches must have the same type.
+            idea: r#"In the example, a parcel costs 9 to send if it weighs more than 10, and otherwise 4.
 
-`let` declares a local variable. You can assign a new value to it later."#
+`if` checks the condition `weight > 10`. If it is true, the code in the first `{` and `}` runs, and if not, the code after `else`. These two parts are called branches.
+
+In Blood, `if` is an expression: its value is that of the branch that ran. You can store it, as the example does with `cost`, or return it. Both branches must have the same type. (Blood has no `? :`.)
+
+`else if` adds a third case. If nothing should happen otherwise, you can leave out `else`, but then the `if` has no value."#
             example: r#"fn shipping(weight: u64) -> u64 {
     let cost = if weight > 10 { 9 } else { 4 }
     cost
@@ -82,19 +75,47 @@ test "heavy parcels cost more" {
             errors: ["type_mismatch"]
         },
         bloodletter.core.Concept {
-            id: "loops"
-            name: "Loops and ranges"
-            idea: r#"`for i in 0..n` runs its body once for each number from 0 up to, but not including, `n`. To include `n`, write `0..=n`. `for x in xs` goes through the items of a list.
+            id: "overflow"
+            name: "Integer overflow"
+            idea: r#"A `u8` can't be larger than 255. If you add 200 and 100 and both are a `u8`, the program stops with the error `integer_overflow`. The same happens if you subtract 5 from 3 and both are a `u64`, because that type has no negative numbers.
 
-`while` repeats as long as its condition is true. `break` ends a loop early."#
-            example: r#"fn sum_to(n: u64) -> u64 {
-    let total: u64 = 0
-    for i in 1..=n { total += i }
-    total
+To avoid it, compare the numbers before you calculate, as the example does. If the result is too large for the type, you can also convert the numbers to a larger one first.
+
+When you convert back, make sure that the result fits, because a conversion never stops the program. With `to_u8()`, 256 becomes 0 and 300 becomes 44, because after 255 the count starts again at 0."#
+            example: r#"fn distance(from: u64, to: u64) -> u64 {
+    if from > to { from - to } else { to - from }
 }
 
-test "adds 1 + 2 + 3" {
-    assert sum_to(3) == 6
+test "is the same in both directions" {
+    assert distance(3, 8) == 5
+    assert distance(8, 3) == 5
+}
+"#
+            topic: "traps"
+            needs: ["numbers", "choices"]
+            errors: []
+        },
+        bloodletter.core.Concept {
+            id: "loops"
+            name: "Loops and ranges"
+            idea: r#"A loop runs the same code several times. The example folds a sheet of paper, which doubles the number of layers each time.
+
+- `for i in 0..n` runs the code between `{` and `}` once for each number from 0 up to, but not including, `n`. If `n` is 3, `i` is 0, 1 and 2.
+- `for i in 0..=n` includes `n`.
+- `for price in prices` goes through a list, such as `[3, 9, 4]`. Each time, `price` is another item.
+- `while` repeats as long as a condition is true.
+- `break` ends a loop early.
+
+You can give a `let` variable a new value. `layers *= 2` is short for `layers = layers * 2`, and `+=` adds in the same way."#
+            example: r#"fn fold(times: u64) -> u64 {
+    let layers: u64 = 1
+    for i in 0..times { layers *= 2 }
+    layers
+}
+
+test "each fold doubles the layers" {
+    assert fold(0) == 1
+    assert fold(3) == 8
 }
 "#
             topic: "language"
@@ -104,17 +125,21 @@ test "adds 1 + 2 + 3" {
         bloodletter.core.Concept {
             id: "text"
             name: "Building text"
-            idea: r#"Text has the type `str`. Inside double quotes, `$name` inserts the value of a variable and `${age + 1}` inserts the result of an expression.
+            idea: r#"`receipt("Tea", 3, 1)` in the example returns `Tea: 4 euros`.
 
-`text.push("more")` adds to the end of a text. `text.len()` returns its length in bytes. A letter such as `é` takes more than one byte."#
-            example: r#"fn receipt(item: str, price: u64) -> str {
-    let line = "$item: ${price + 2}"
-    line.push(" today")
+Text is written between double quotes and has the type `str`. In a text, `$item` is replaced by the value of `item`. If you want to calculate something first, put it in braces: `${price + tip}`. For a real dollar sign, write `$$`.
+
+`line.push(" euros")` adds to the end of `line`. It changes `line` itself, so you don't have to store the result.
+
+`line.len()` returns the length in bytes. That isn't always the number of letters, because an `é` takes two."#
+            example: r#"fn receipt(item: str, price: u64, tip: u64) -> str {
+    let line = "$item: ${price + tip}"
+    line.push(" euros")
     line
 }
 
-test "shows the item and the price" {
-    assert receipt("Tea", 3) == "Tea: 5 today"
+test "adds the tip to the price" {
+    assert receipt("Tea", 3, 1) == "Tea: 4 euros"
 }
 "#
             topic: "language"
@@ -131,7 +156,7 @@ pub fn basics_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "functions-1"
             concept: "functions"
             title: "Minutes to seconds"
-            prompt: "`seconds` should return the number of seconds in `minutes`. It calculates the number but doesn't return it. Make the calculation the last expression in the function."
+            prompt: "`seconds(90)` should return 5400, the number of seconds in 90 minutes. The calculation is right, but the last line is a `let`, which has no value. Make the calculation itself the last line."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -160,7 +185,7 @@ test "a minute has 60 seconds" {
             id: "functions-2"
             concept: "functions"
             title: "Area of a frame"
-            prompt: "A square picture frame has an outer side and an inner side. Write `frame` so that it returns the area between the two squares. For example, `frame(5, 3)` is 25 - 9 = 16. Use the function `square`."
+            prompt: "A square picture frame has an outer side and an inner side. `frame` should return the area of the wood, so the outer square minus the opening in the middle: `frame(5, 3)` is 25 - 9 = 16. There is already a function `square` that you can call for both."
             starter: r#"namespace exercise
 
 pub fn square(side: u64) -> u64 { side * side }
@@ -192,7 +217,7 @@ test "the frame is what is left of the outer square" {
             id: "numbers-1"
             concept: "numbers"
             title: "Add a person's weight"
-            prompt: "`step_in` should add one person's weight to the load of a lift. `load` is a `u64` and `kilos` is a `u8`, so the compiler refuses to add them. Convert `kilos` to a `u64`."
+            prompt: "A lift carries a `load`, and somebody who weighs `kilos` steps in. `step_in` should return the new load, but `load` is a `u64` and `kilos` is a `u8`. Convert `kilos`."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -217,66 +242,10 @@ test "adds the person to the load" {
 "#
         },
         bloodletter.core.Exercise {
-            id: "overflow-1"
-            concept: "overflow"
-            title: "Average of two numbers"
-            prompt: "`halfway` should return the number halfway between `a` and `b`. For large values the program stops, because `a + b` doesn't fit in a `u8`. Convert both to a larger type before you add them, and convert the result back with `.to_u8()`."
-            starter: r#"namespace exercise
-
-/// The value halfway between two brightness levels.
-pub fn halfway(a: u8, b: u8) -> u8 {
-    (a + b) / 2
-}
-"#
-            solution: r#"namespace exercise
-
-/// The value halfway between two brightness levels.
-pub fn halfway(a: u8, b: u8) -> u8 {
-    ((a.to_u64() + b.to_u64()) / 2).to_u8()
-}
-"#
-            tests: r#"namespace exercise
-
-test "works for dark and bright" {
-    assert halfway(10, 20) == 15
-    assert halfway(250, 254) == 252
-    assert halfway(255, 255) == 255
-}
-"#
-        },
-        bloodletter.core.Exercise {
-            id: "overflow-2"
-            concept: "overflow"
-            title: "Health after a hit"
-            prompt: "`hit` should return the health that is left after some damage, and never less than 0. Right now the program stops when `damage` is greater than `health`. Return 0 in that case."
-            starter: r#"namespace exercise
-
-/// The health left after a hit.
-pub fn hit(health: u64, damage: u64) -> u64 {
-    health - damage
-}
-"#
-            solution: r#"namespace exercise
-
-/// The health left after a hit.
-pub fn hit(health: u64, damage: u64) -> u64 {
-    if damage > health { 0 } else { health - damage }
-}
-"#
-            tests: r#"namespace exercise
-
-test "health stops at zero" {
-    assert hit(10, 3) == 7
-    assert hit(10, 10) == 0
-    assert hit(3, 5) == 0
-}
-"#
-        },
-        bloodletter.core.Exercise {
             id: "choices-1"
             concept: "choices"
             title: "Ticket price"
-            prompt: "Tickets are free for children under 12 and cost 8 for everyone else. One branch of the `if` returns text and the other a number, so the code doesn't compile. Make both branches return a number."
+            prompt: "Children under 12 get in for free, and everyone else pays 8. For children, the code has the text `free` where it should have a number, and the compiler rejects that. A free ticket costs 0."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -305,7 +274,7 @@ test "children get in for free" {
             id: "choices-2"
             concept: "choices"
             title: "Keep a number in range"
-            prompt: "Write `clamp`. It returns `low` if `n` is less than `low`, `high` if `n` is greater than `high`, and otherwise `n` itself. For example, `clamp(42, 0, 10)` is 10."
+            prompt: "`clamp(42, 0, 10)` should return 10, because 42 is above the range from 0 to 10. A number below the range becomes `low`, one above it becomes `high`, and one inside it stays as it is. Write `clamp`."
             starter: r#"namespace exercise
 
 /// `n`, but never less than `low` or more than `high`.
@@ -330,10 +299,66 @@ test "stays in range" {
 "#
         },
         bloodletter.core.Exercise {
+            id: "overflow-1"
+            concept: "overflow"
+            title: "Average of two numbers"
+            prompt: "`halfway` returns the number halfway between two brightness levels. It works for 10 and 20. With 250 and 254 the program stops, because their sum doesn't fit in a `u8`. Convert both to `u64` before you add them. The result is never above 255, so you can safely use `.to_u8()` on it."
+            starter: r#"namespace exercise
+
+/// The value halfway between two brightness levels.
+pub fn halfway(a: u8, b: u8) -> u8 {
+    (a + b) / 2
+}
+"#
+            solution: r#"namespace exercise
+
+/// The value halfway between two brightness levels.
+pub fn halfway(a: u8, b: u8) -> u8 {
+    ((a.to_u64() + b.to_u64()) / 2).to_u8()
+}
+"#
+            tests: r#"namespace exercise
+
+test "works for dark and bright" {
+    assert halfway(10, 20) == 15
+    assert halfway(250, 254) == 252
+    assert halfway(255, 255) == 255
+}
+"#
+        },
+        bloodletter.core.Exercise {
+            id: "overflow-2"
+            concept: "overflow"
+            title: "Health after a hit"
+            prompt: "A player with a `health` of 3 takes 5 `damage`. Health never goes below 0, so `hit` should return 0, but the program stops instead. Compare the two numbers first."
+            starter: r#"namespace exercise
+
+/// The health left after a hit.
+pub fn hit(health: u64, damage: u64) -> u64 {
+    health - damage
+}
+"#
+            solution: r#"namespace exercise
+
+/// The health left after a hit.
+pub fn hit(health: u64, damage: u64) -> u64 {
+    if damage > health { 0 } else { health - damage }
+}
+"#
+            tests: r#"namespace exercise
+
+test "health stops at zero" {
+    assert hit(10, 3) == 7
+    assert hit(10, 10) == 0
+    assert hit(3, 5) == 0
+}
+"#
+        },
+        bloodletter.core.Exercise {
             id: "loops-1"
             concept: "loops"
             title: "Stack of cans"
-            prompt: "A stack of cans has 1 can in the top row, 2 in the second row, 3 in the third, and so on. `cans(4)` should return 1 + 2 + 3 + 4 = 10, but it leaves out the last row. Fix the range."
+            prompt: "A stack of cans has 1 can in the top row, 2 in the row below, then 3, and so on. With 4 rows that's 1 + 2 + 3 + 4 = 10 cans, but `cans(4)` returns 6, because the loop ends before the bottom row. Fix the range."
             starter: r#"namespace exercise
 
 /// How many cans a stack with `rows` rows has.
@@ -365,7 +390,7 @@ test "counts every row" {
             id: "loops-2"
             concept: "loops"
             title: "Highest score"
-            prompt: "Write `best`. It returns the highest number in `scores`, or 0 if the list is empty. For example, `best([3, 9, 4])` is 9."
+            prompt: "`best` should return the highest number in `scores`, for example 9 for `[3, 9, 4]`. So far it always returns 0. Go through the list. Whenever a score is higher than `top`, store it in `top`."
             starter: r#"namespace exercise
 
 /// The highest of `scores`, or 0 when there are none.
@@ -398,7 +423,7 @@ test "finds the highest score" {
             id: "text-1"
             concept: "text"
             title: "Name badge"
-            prompt: r#"Write `badge`. It returns a person's name and their age next year. For example, `badge("Ada", 35)` returns `Ada (36 next year)`. Insert both values in the text with `$`."#
+            prompt: r#"Visitors get a badge with their name and their age next year. `badge("Ada", 35)` should return `Ada (36 next year)`, but the code has the words "name" and "age" where the values should be. Insert the values with `$`."#
             starter: r#"namespace exercise
 
 /// The text on a visitor's badge.
@@ -425,7 +450,7 @@ test "shows the name and the next age" {
             id: "text-2"
             concept: "text"
             title: "Progress bar"
-            prompt: "Write `bar`. It draws a progress bar with `done` equals signs and then dots, `width` characters in total, between square brackets. For example, `bar(2, 5)` returns `[==...]`. Add to `line` with `push`."
+            prompt: "Write `bar`, which draws a progress bar out of text. `bar(2, 5)` returns `[==...]`: 5 characters between the brackets. The first 2 are done, so they are `=`, and the others are dots. The first bracket is already in `line`. Add the rest with `push`."
             starter: r#"namespace exercise
 
 /// A bar such as `[==...]`: `done` marks out of `width`.

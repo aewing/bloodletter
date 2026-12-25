@@ -67,6 +67,7 @@ Write for someone who is new to programming, in a way that doesn't slow down som
 - Use the same word for the same thing: a function returns a value, a call fails, the compiler rejects code.
 - Keep the text of a lesson under 160 words. Commands, settings and rare cases go on a page in the manual, such as `web/manual/programs.md`.
 - Give each lesson one short example. It must not contain the answer to its exercises. `verify` runs it, but not the text. Check each claim in the text with `blood show`, or with a small program that would fail if the claim were false.
+- The example and the exercises use only what this lesson or an earlier one explains, such as `else if` or `+=`.
 - A rule in the text must also hold for the lesson's example and exercises. If it has an exception that they show, state the exception.
 - `web/manual/library.txt` holds the manual's pages about the standard library. The same rules apply. `tools/manual.mjs` adds the signatures and runs the examples.
 - `web/manual/editors.md` lists extensions for editors. Before you add one, look at what its published package contains, downloads and runs. Say what it needs, and prefer one that uses the learner's own Blood.
