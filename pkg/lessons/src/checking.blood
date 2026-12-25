@@ -6,9 +6,13 @@ pub fn checking() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "tests"
             name: "Writing tests"
-            idea: r#"A `test` block has a name and some code that checks your functions. You can put it in the same file as the code. `assert` checks that a condition is true. If it is false, the test fails, and for `==` it shows you both values.
+            idea: r#"Every example in this course has a test. You can write your own in the same file as your code. A `test` has a name, and `assert` checks that a condition is true.
 
-If you use `?` in a test and the call fails, the test fails as well."#
+If it isn't, the test fails. With `==`, you see both values. For `assert add(1, 2) == 4`, the message contains `3 != 4`.
+
+One test for the normal case isn't enough. Also try unusual values, such as 0, an empty text or an empty list, because functions often go wrong there.
+
+If a call can fail, put `?` after it. The test then fails if the call does."#
             example: r#"fn add(a: u64, b: u64) -> u64 { a + b }
 
 test "adds two numbers" {
@@ -23,9 +27,11 @@ test "adds two numbers" {
         bloodletter.core.Concept {
             id: "contracts"
             name: "Preconditions with requires"
-            idea: r#"`requires` states a condition that must be true when a function is called. If the compiler can see that a call breaks it, the code doesn't compile. Otherwise the condition is checked when the program runs, and the program stops if it is false.
+            idea: r#"A number can't be divided by 0. `share` in the example therefore has a precondition, `requires by > 0`: whoever calls it has to make sure that `by` isn't 0.
 
-`ensures` does the same for the function's result."#
+If the compiler can see that a call breaks this rule, as in `share(3, 0)`, the code doesn't compile. The error is `contract_violation_static`. In other cases, the condition is checked when the program runs. If it is false, the program stops with `requires_violation`.
+
+`ensures` is a condition for the result. With `ensures { r => r <= n }`, the program stops if the result `r` is larger than `n`."#
             example: r#"fn share(n: u64, by: u64) -> u64
 requires by > 0 {
     n / by
@@ -42,9 +48,16 @@ test "divides the total" {
         bloodletter.core.Concept {
             id: "budgets"
             name: "Limiting memory allocation"
-            idea: r#"When a program creates a list or a text, it asks for memory while it runs. This is called heap allocation, and it takes time. `@budget(max_heap_allocs: 0)` above a function means that it must not allocate any. If it does, the program stops.
+            idea: r#"To create a list, a program has to ask for memory while it runs. This is a heap allocation. It takes time, so you may want to avoid it in code that runs very often.
 
-Calculating with numbers and reading through views doesn't allocate. Building a new text or list does."#
+`@budget(max_heap_allocs: 0)` sets a limit for the function below it. If the function allocates more often than that, the program stops with `heap_budget_exceeded`.
+
+These things allocate:
+
+- creating a list with items in it, also with `split` or `.clone()`
+- creating a text that is longer than 23 bytes
+
+Calculating and reading don't. `count_zeros` in the example only goes through a list that already exists."#
             example: r#"@budget(max_heap_allocs: 0)
 fn count_zeros(numbers: Vec<u64>) -> u64 {
     let zeros: u64 = 0
@@ -73,7 +86,7 @@ pub fn checking_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "tests-1"
             concept: "tests"
             title: "Fix a failing test"
-            prompt: "`initials` should return the first letter of each word. The test at the end of the file shows an example, and it fails. Fix `initials`. Your code also has to work for an empty name."
+            prompt: r#"`initials("Ada Lovelace")` should return `AL`, but it returns whole words, and the test at the end of the file fails. `word[0..1]` is the first letter of a word. (This only works for letters of one byte, so not for `é`.) An empty word has no first letter, and `word[0..1]` would stop the program, so skip empty words."#
             starter: r#"namespace exercise
 
 /// The first letter of each word in `name`.
@@ -115,7 +128,7 @@ test "works for any number of words" {
             id: "contracts-1"
             concept: "contracts"
             title: "Meet a precondition"
-            prompt: "`share` requires at least one child, but `party` calls it with 0 when there are no guests. Return 0 in that case. Otherwise, share the sweets among the guests."
+            prompt: "You can only call `share` with at least one child. If there are no guests, `party` calls it with 0, and the compiler rejects that. Return 0 in this case, without calling `share`."
             error: "contract_violation_static"
             starter: r#"namespace exercise
 
@@ -155,7 +168,7 @@ test "no guests, no sweets, no crash" {
             id: "budgets-1"
             concept: "budgets"
             title: "Count words without allocating"
-            prompt: "`count_words` splits the text to count the words. That creates a list, and the budget doesn't allow it. Count the spaces instead: the number of words is one more than that. `text.byte(i)` reads one byte, and a space is `' '`."
+            prompt: "`count_words` creates a list of words to count them, but its budget doesn't allow that. Count the spaces instead, and add 1. `text.len()` is the number of bytes in the text, `text.byte(i)` is the byte at position `i`, and a space is `' '`."
             starter: r#"namespace exercise
 
 /// How many words `text` has. It must not ask for memory.

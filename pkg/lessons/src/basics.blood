@@ -57,6 +57,8 @@ test "adds two number types" {
 
 `if` checks the condition `weight > 10`. If it is true, the code in the first `{` and `}` runs, and if not, the code after `else`. These two parts are called branches.
 
+A condition is a `bool`, which is `true` or `false`. You can write `==` for equal and `!=` for not equal, and combine conditions with `&&` (and), `||` (or) and `!` (not).
+
 In Blood, `if` is an expression: its value is that of the branch that ran. You can store it, as the example does with `cost`, or return it. Both branches must have the same type. (Blood has no `? :`.)
 
 `else if` adds a third case. If nothing should happen otherwise, you can leave out `else`, but then the `if` has no value."#
@@ -102,7 +104,7 @@ test "is the same in both directions" {
 
 - `for i in 0..n` runs the code between `{` and `}` once for each number from 0 up to, but not including, `n`. If `n` is 3, `i` is 0, 1 and 2.
 - `for i in 0..=n` includes `n`.
-- `for price in prices` goes through a list, such as `[3, 9, 4]`. Each time, `price` is another item.
+- `for price in prices` goes through a list, such as `[3, 9, 4]`. Each time, `price` is another item. The type of a list of `u64` is `Vec<u64>`.
 - `while` repeats as long as a condition is true.
 - `break` ends a loop early.
 
