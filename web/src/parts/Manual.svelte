@@ -114,6 +114,15 @@
 							<p class="also"><a href={link('learn', c.id)}>Open the lesson</a></p>
 						</section>
 					{/each}
+				{:else if page.kind === 'own'}
+					<h1>{page.name}</h1>
+					<div class="prose">{@html html(page.intro)}</div>
+					{#each page.parts as part (part.id)}
+						<section {@attach show(part.id)}>
+							<h2>{part.name}</h2>
+							<div class="prose">{@html html(part.words)}</div>
+						</section>
+					{/each}
 				{:else}
 					<p class="note">This is Blood's own guide, unchanged. It is written for experienced developers and AI agents.</p>
 					<div class="prose" {@attach colourAll}>{@html text(page.text)}</div>

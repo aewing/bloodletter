@@ -32,6 +32,12 @@
 		</p>
 		<p>The course needs no account. The tutor is optional: it uses an AI service or program that you choose and connect yourself.</p>
 
+		<h2>Writing your own programs</h2>
+		<p>
+			The course needs no other editor. To write programs of your own, use the editor you like. The manual lists the
+			<a href={link('manual', 'editors')}>extensions for editors</a> that know Blood.
+		</p>
+
 		<h2>What happens on your device</h2>
 		<p>
 			{#if desktop}

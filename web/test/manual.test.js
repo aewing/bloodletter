@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { guides } from '../src/lib/guides.js';
+import { readPage } from '../src/lib/own-page.js';
 import { openStudy } from '../src/lib/study-module.js';
 
 const manual = JSON.parse(readFileSync(new URL('../src/generated/manual.json', import.meta.url)));
@@ -22,5 +23,18 @@ test('every function in the manual has a description, an example and its signatu
 	for (const entry of manual.library.flatMap((page) => page.entries)) {
 		assert.ok(entry.about && entry.usage.startsWith(`${entry.call}(`), entry.symbol);
 		assert.ok(entry.example || entry.symbol.startsWith('std.tasks.Task.'), `${entry.symbol} has no example`);
+	}
+});
+
+test('the page about editors says something in every part and links safely', () => {
+	const { intro, parts } = readPage(readFileSync(new URL('../manual/editors.md', import.meta.url), 'utf8'));
+	assert.ok(intro);
+	assert.ok(parts.length > 5);
+	assert.equal(new Set(parts.map((part) => part.id)).size, parts.length);
+	for (const { id, words } of parts) {
+		assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+		assert.ok(words, id);
+		// The desktop app opens only these in the browser.
+		for (const [, address] of words.matchAll(/\]\(([^)]*)\)/g)) assert.match(address, /^https:\/\//);
 	}
 });
