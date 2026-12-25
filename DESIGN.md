@@ -58,7 +58,7 @@ An **exercise** belongs to one concept and has a prompt, starting code, a soluti
 
 A **pack** holds the concepts and exercises for one language or library, where its manual comes from, and how to check code. Blood is one pack and each library is another. Keep this boundary clear, but don't build support for other languages before Blood works.
 
-The manual has four parts. The pages about the language are made of the lessons. The pages about the standard library are ours, for learners, with signatures from the pinned toolchain and examples that it runs. The pages about the learner's own programs are ours too, and cover what the course doesn't need, such as extensions for editors. Blood's own guides come last, unchanged, because they are written for people and AI agents who know the language. The tutor reads those.
+The manual has four parts. The pages about the language are made of the lessons. The pages about the standard library are ours, for learners, with signatures from the pinned toolchain and examples that it runs. The pages about the learner's own programs are ours too, and cover what the course doesn't need, such as Blood's commands and extensions for editors. Blood's own guides come last, unchanged, because they are written for people and AI agents who know the language. The tutor reads those.
 
 The Blood pack takes its facts from the pinned toolchain: `blood guide TOPIC --json`, `share/skill/std.sig`, `share/skill/pkg.sig`, `share/skill/references/errors.md`, and for changes `share/migrations/UPGRADE.md` and `share/migrations/api-diff.txt`.
 

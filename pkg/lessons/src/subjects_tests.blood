@@ -22,3 +22,8 @@ test "every concept has an exercise, and every exercise a concept that names its
         }
     }
 }
+
+/// Details that people look up later go in the manual, such as `web/manual/programs.md`.
+test "every lesson is short" {
+    for c in concepts() { assert std.text.split_whitespace(c.idea).len() <= 160 }
+}

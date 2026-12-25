@@ -39,7 +39,7 @@ Exercises can't use files, the network or C code, and they are stopped if they r
 
 [DESIGN.md](DESIGN.md) explains how it fits together. [AGENTS.md](AGENTS.md) has the setup and conventions.
 
-The code editor is Monaco with [`monaco-blood`](https://github.com/aewing/monaco-blood), our npm package that adds Blood to it. Other projects can use it as well. The manual's page about [editors](https://bloodletter.vibes.dev/#/manual/editors) lists extensions for VS Code, JetBrains IDEs, Zed, Neovim and others.
+The code editor is Monaco with [`monaco-blood`](https://github.com/aewing/monaco-blood), our npm package that adds Blood to it. Other projects can use it as well. The manual says how to [make a program](https://bloodletter.vibes.dev/#/manual/programs), and its page about [editors](https://bloodletter.vibes.dev/#/manual/editors) lists extensions for VS Code, JetBrains IDEs, Zed, Neovim and others.
 
 ## License
 

@@ -117,6 +117,7 @@
 				{:else if page.kind === 'own'}
 					<h1>{page.name}</h1>
 					<div class="prose">{@html html(page.intro)}</div>
+					{#if page.lessons.length}{@render lessons(page.lessons)}{/if}
 					{#each page.parts as part (part.id)}
 						<section {@attach show(part.id)}>
 							<h2>{part.name}</h2>

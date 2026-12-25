@@ -26,9 +26,9 @@ test('every function in the manual has a description, an example and its signatu
 	}
 });
 
-test('the page about editors says something in every part and links safely', () => {
-	const { intro, parts } = readPage(readFileSync(new URL('../manual/editors.md', import.meta.url), 'utf8'));
-	assert.ok(parts.length > 5);
+for (const name of ['programs', 'editors']) test(`our page about ${name} says something in every part and links safely`, () => {
+	const { intro, parts } = readPage(readFileSync(new URL(`../manual/${name}.md`, import.meta.url), 'utf8'));
+	assert.ok(parts.length > 4);
 	assert.equal(new Set(parts.map((part) => part.id)).size, parts.length);
 	for (const { id, words } of [{ id: 'intro', words: intro }, ...parts]) {
 		assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
