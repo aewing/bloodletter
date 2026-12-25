@@ -7,7 +7,7 @@ pub fn ownership_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "borrow-1"
             concept: "borrow"
             title: "Add a name to a team"
-            prompt: "`join` should add `name` to the team. It tries to move `name` into the list, but `name` is borrowed and still belongs to the caller. Add a copy instead. Don't change the signature."
+            prompt: "`join` should add `name` to a team, and the caller should still have the name afterwards. The code tries to move `name` into the list, but the function only borrows it. Add a copy instead. The parameters are fine as they are."
             error: "moved_read_param"
             starter: r#"namespace exercise
 
@@ -43,7 +43,7 @@ test "the team gets a copy and the caller keeps the name" {
             id: "mutate-1"
             concept: "mutate"
             title: "Add points to a score"
-            prompt: "`play_round` should add 3 points to the caller's score. `Score.add_point` changes the score, but its parameter isn't marked `mut`. Add `mut` to the parameter and to the call."
+            prompt: "A round is worth 3 points, so `play_round` should turn a score of 10 into 13. It calls `Score.add_point`, which isn't allowed to change the score, because its parameter has no `mut`. Add it there and at the call."
             error: "cannot_mutate_immutable_borrow"
             starter: r#"namespace exercise
 
@@ -92,7 +92,7 @@ test "a single point changes the caller's score too" {
             id: "move-1"
             concept: "move"
             title: "Read before you move"
-            prompt: "`post_and_name` should post a letter and return the name of the person it is addressed to. It reads `letter.to` after moving the letter into `post`, which isn't allowed. Read the name first."
+            prompt: "Write down the name before the letter is gone: `post_and_name` should post a letter and return who it is for. It moves the letter to `post` and reads `letter.to` after that, when it no longer has the letter. Change the order."
             error: "use_after_move"
             starter: r#"namespace exercise
 
@@ -140,7 +140,7 @@ test "the letter is posted and its receiver returned" {
             id: "clone-1"
             concept: "clone"
             title: "Sort a copy"
-            prompt: "`sorted` should return the names in order and leave the caller's list unchanged. It tries to sort `names`, which is borrowed. Make a copy, sort the copy and return it."
+            prompt: "`sorted` should return the names in alphabetical order, without changing the caller's list. It only borrows `names`, so it can't sort that list. Sort a copy and return it."
             error: "cannot_mutate_immutable_borrow"
             starter: r#"namespace exercise
 
@@ -172,7 +172,7 @@ test "sorts a copy and leaves the original alone" {
             id: "views-1"
             concept: "views"
             title: "Use a view before a change"
-            prompt: "`add_and_measure` should add a name to the list and return the length of the first name. It creates a view of the first name, changes the list, and then uses the view. Get the length before you change the list."
+            prompt: "Look at the order of the three lines in `add_and_measure`. The function gets a view of the first name, adds a name to the list, and then uses the view to get the length. That isn't allowed, because the list has changed. Get the length first. It is a number, not a view."
             error: "live_view"
             starter: r#"namespace exercise
 
@@ -205,7 +205,7 @@ test "measures the first name and adds the new one" {
             id: "returning-views-1"
             concept: "returning-views"
             title: "Return new text"
-            prompt: "`label` should return a text such as `item 7`. It returns a view of `text`, but `text` is freed when the function returns. Change the return type so that the function returns the text itself."
+            prompt: "`label(7)` should return the text `item 7`. The function creates this text itself, so it can't return a view of it. Return the text, by changing the type of the result."
             error: "view_escapes"
             starter: r#"namespace exercise
 
@@ -237,7 +237,7 @@ test "makes a label that outlives the call" {
             id: "elements-1"
             concept: "elements"
             title: "Take the next job"
-            prompt: "`next_job` should remove the first job from the list and return it, or return `idle` if the list is empty. `move jobs[0]` isn't allowed. Use `remove`, and `??` for the case that there is no job."
+            prompt: "`next_job` should take the first job out of the list and return it, or return `idle` if there are no jobs. `move jobs[0]` doesn't compile. Use `remove` with a fallback. Then you no longer need the `if`."
             error: "move_from_index"
             starter: r#"namespace exercise
 
@@ -270,7 +270,7 @@ test "takes jobs in order until none are left" {
             id: "fields-1"
             concept: "fields"
             title: "Send a draft"
-            prompt: "`send` should return the lines of the draft and leave the draft with an empty list, so it can be used again. It moves `lines` out and leaves nothing in its place. Use `std.mem.take`."
+            prompt: "After `send`, the draft should have an empty list of lines, so that someone can write the next letter. The caller gets the old lines. At the moment, the function moves `lines` out and puts nothing in its place. `std.mem.take` does both."
             error: "mut_place_empty"
             starter: r#"namespace exercise
 
@@ -309,7 +309,7 @@ test "a sent draft starts again empty" {
             id: "one-writer-1"
             concept: "one-writer"
             title: "Add to a list after a loop"
-            prompt: "`echo` should add a copy of every word with `!` to the end of the list, so `hey, you` becomes `hey, you, hey!, you!`. It adds to `words` while looping over it. Collect the new words in a second list first, and add them after the loop."
+            prompt: "Every word should get an echo: `echo` turns the list `hey, you` into `hey, you, hey!, you!`. The code adds to `words` while the loop is still reading it. Collect the new words in a second list, and add them after the loop."
             error: "aliased_loop_source"
             starter: r#"namespace exercise
 
@@ -341,7 +341,7 @@ test "echoes each word once" {
             id: "linear-1"
             concept: "linear"
             title: "Return both tickets"
-            prompt: "`visit` gets two tickets from the cloakroom, one for a coat and one for a hat. A ticket is a linear value, so each one must be given back with `hand_back`. Right now only one is. Give back the other one too."
+            prompt: "You leave a coat and a hat at a cloakroom, and get a ticket for each. Tickets are linear, so `visit` has to give back both with `hand_back`. It only gives back the one for the coat. Add the other."
             error: "linear_not_consumed"
             starter: r#"namespace exercise
 

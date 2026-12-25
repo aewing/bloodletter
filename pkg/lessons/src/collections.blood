@@ -6,11 +6,15 @@ pub fn collections() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "lists"
             name: "Lists"
-            idea: r#"`Vec<T>` is a list of values of type `T` that can grow. Write the type when you create one: `let xs: Vec<str> = ["a"]`. Without it you get an array, which has a fixed length.
+            idea: r#"`Vec<str>` is a list of texts. In general, `Vec<T>` is a list with items of the type `T`.
 
-`xs.push(x)` adds an item at the end, and `xs.len()` returns the number of items. Positions start at 0.
+Write the type when you create one, as in the first line of the example. Without it you get an array. An array has a fixed length, so you can't add to it.
 
-`xs[i]` reads the item at position `i`, but stops the program if there is no such item. `xs.get_view(i)` returns an `Option` instead: `.None` if the position doesn't exist."#
+- `queue.push("Bo")` adds an item at the end.
+- `queue.len()` is the number of items.
+- `queue[1]` is the second item, because positions start at 0.
+
+If there is no item at a position, `queue[5]` stops the program with `bounds_check: index 5 out of bounds for len 2`. If you aren't sure that it exists, use `queue.get_view(5)`. It returns an `Option`, which is `.None` in this case."#
             example: r#"test "reads a list safely" {
     let queue: Vec<str> = ["Ada"]
     queue.push("Bo")
@@ -25,9 +29,11 @@ pub fn collections() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "list-building"
             name: "List comprehensions"
-            idea: r#"A list comprehension creates a new list from an existing one. `[n * 2 for n in numbers]` calculates `n * 2` for each item.
+            idea: r#"`[n * 2 for n in numbers]` creates a new list. It goes through `numbers`, calculates `n * 2` for each item, and puts the results in the list. This is called a list comprehension. You could also write a loop with `push`, but this is shorter.
 
-Add `if` at the end to keep only some of the items. The original list doesn't change."#
+With an `if` at the end, you only get the items for which the condition is true. In the example, `large` has the numbers above 3.
+
+`numbers` itself doesn't change."#
             example: r#"test "doubles and filters" {
     let numbers: Vec<u64> = [1, 4, 6]
     let doubled = [n * 2 for n in numbers]
@@ -43,9 +49,13 @@ Add `if` at the end to keep only some of the items. The original list doesn't ch
         bloodletter.core.Concept {
             id: "closures"
             name: "Closures"
-            idea: r#"A closure is a small function without a name that you write directly in a call. In `{ w => w.len() > 5 }`, `w` is the parameter and the part after `=>` is the result. A closure can also use the local variables around it.
+            idea: r#"A closure is a small function without a name. You write it directly in a call, as in `words.any { w => w.len() > limit }`. `w` is its parameter, and the code after `=>` is its result. It can also use variables from the code around it, here `limit`.
 
-Many list methods take one. For example, `any` returns `true` if the closure is true for at least one item. You can only pass a closure to a function. You can't store it in a variable."#
+`any` calls the closure for one item after another, and returns `true` if the result is `true` for at least one. `all` returns `true` if it is `true` for every item.
+
+Your own functions can take closures too. A parameter `f: u64 -> u64` is a function that takes a `u64` and returns one, and you call it with `f(3)`.
+
+You can't store a closure in a variable. `let f = { w => w + 1 }` doesn't compile."#
             example: r#"test "looks for a long word" {
     let limit: u64 = 5
     let words = ["tea", "coffee"]
@@ -59,16 +69,19 @@ Many list methods take one. For example, `any` returns `true` if the closure is 
         bloodletter.core.Concept {
             id: "sorting"
             name: "Sorting"
-            idea: r#"`xs.sort()` sorts a list of numbers or text from low to high. It changes the list itself.
+            idea: r#"`ages.sort()` sorts numbers from low to high, and texts by the alphabet, with capital letters before small ones. It changes the list itself and returns nothing.
 
-To sort by something else, use `sort_by` with a closure that compares two items, `a` and `b`. `a.age.cmp(b.age)` sorts from low to high. Swap `a` and `b` to sort from high to low."#
+For another order there is `sort_by`. It takes a closure with two items, `a` and `b`, that says which one comes first:
+
+- `{ a, b => a.cmp(b) }` sorts from low to high.
+- `{ a, b => b.cmp(a) }` sorts from high to low.
+
+If the items are structs, compare a field, such as `a.age.cmp(b.age)`."#
             example: r#"test "sorts up and down" {
     let ages: Vec<u64> = [30, 4, 12]
     ages.sort()
     assert ages == [4, 12, 30]
-    ages.sort_by {
-        (a: u64, b: u64) -> Ordering => b.cmp(a)
-    }
+    ages.sort_by { a, b => b.cmp(a) }
     assert ages == [30, 12, 4]
 }
 "#
@@ -79,9 +92,11 @@ To sort by something else, use `sort_by` with a closure that compares two items,
         bloodletter.core.Concept {
             id: "maps"
             name: "Maps"
-            idea: r#"A map stores values by key. In a `Map<str, u64>`, each key is a text and each value is a number.
+            idea: r#"A map stores values that you find again by a key. In the example, the keys are the names of drinks and the values are prices, so the type is `Map<str, u64>`. `Map.new()` creates an empty map.
 
-`insert(key, value)` adds a value, or replaces the one that is there. `lookup(key)` returns a copy of the value as an `Option`, which is `.None` if the key isn't in the map. `get_view(key)` does the same with a view instead of a copy."#
+- `prices.insert("tea", 3)` stores a price. If there already is one for `"tea"`, the new one replaces it.
+- `prices.lookup("tea")` returns a copy of the value. It is an `Option`, because the key may not be in the map.
+- `prices.get_view("tea")` returns a view instead of a copy. Use it if the values are large."#
             example: r#"test "stores and finds a price" {
     let prices: Map<str, u64> = Map.new()
     prices.insert("tea", 3)
@@ -96,9 +111,15 @@ To sort by something else, use `sort_by` with a closure that compares two items,
         bloodletter.core.Concept {
             id: "splitting"
             name: "Splitting and joining text"
-            idea: r#"`line.split(",")` cuts a text at every comma and returns the pieces as a list. `piece.trim()` removes the spaces at both ends. `std.text.join(pieces, ", ")` combines a list into one text, with `, ` between the pieces.
+            idea: r#"`"Ada, Bo".split(",")` cuts a text at every comma and returns a list of the pieces. The comma is gone, but the space after it isn't: the second piece is `" Bo"`.
 
-These functions return new text. The original doesn't change."#
+`trim()` removes spaces, tabs and line breaks from both ends of a text.
+
+If there is nothing between two commas, that piece is an empty text. `"a,,b".split(",")` has three pieces. You can find the empty ones with `piece.is_empty()`.
+
+`std.text.join(parts, " &")` goes the other way. It makes one text from a list, and puts ` &` between the pieces.
+
+All of these return new text. The original doesn't change."#
             example: r#"test "splits, trims and joins" {
     let parts = "Ada, Bo".split(",")
     assert parts.len() == 2
@@ -121,7 +142,7 @@ pub fn collections_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "lists-1"
             concept: "lists"
             title: "Find a seat"
-            prompt: "`sitting_at` should return the name of the guest at `seat`, or `nobody` if there is no such seat. Right now the program stops if the seat doesn't exist. Use `guests.get_view(seat)`, and turn the view into owned text with `to_owned()`."
+            prompt: "`sitting_at` returns the name of the guest on a seat. If the seat doesn't exist, the program stops, but it should return `nobody`. `guests.get_view(seat)` returns the name as an `Option` with a view in it. `to_owned()` turns the view into a text that you can return."
             starter: r#"namespace exercise
 
 /// Who sits at `seat`, or `nobody`.
@@ -149,7 +170,7 @@ test "an empty seat is nobody" {
             id: "lists-2"
             concept: "lists"
             title: "Running total"
-            prompt: "Write `totals`. Each number in the result is the sum of all the numbers up to that position. For example, `totals([2, 3, 4])` is `[2, 5, 9]`."
+            prompt: "`totals([2, 3, 4])` should return `[2, 5, 9]`: 2, then 2 + 3, then 2 + 3 + 4. Go through the numbers, keep the sum so far in a variable, and add it to the result each time."
             starter: r#"namespace exercise
 
 /// The sum so far after each of `numbers`.
@@ -184,7 +205,7 @@ test "adds up as it goes" {
             id: "list-building-1"
             concept: "list-building"
             title: "Price tags"
-            prompt: "Write `tags` with a list comprehension. It returns a text such as `5 coins` for each price, and skips prices that are 0. For example, `tags([5, 0, 12])` returns `5 coins` and `12 coins`."
+            prompt: "Write `tags` with a list comprehension. It makes price tags for a shop, but not for things that are free: `tags([5, 0, 12])` returns `5 coins` and `12 coins`."
             starter: r#"namespace exercise
 
 /// A tag for everything that costs something.
@@ -211,7 +232,7 @@ test "free things get no tag" {
             id: "closures-1"
             concept: "closures"
             title: "Check for allergies"
-            prompt: "Write `is_safe`. It returns `true` if none of the ingredients is in `allergies`. Use `any` with a closure, and `allergies.contains(x)` to check one ingredient."
+            prompt: "A dish is safe if none of its `ingredients` is in the list of `allergies`. Write `is_safe` with `any` and a closure. `allergies.contains(x)` is `true` if `x` is in the list."
             starter: r#"namespace exercise
 
 /// Whether a dish with `ingredients` is safe for someone with `allergies`.
@@ -240,7 +261,7 @@ test "one bad ingredient is enough" {
             id: "closures-2"
             concept: "closures"
             title: "Apply a function twice"
-            prompt: "`twice` should call the function `f` on `n`, and then call `f` again on the result. Right now it calls `f` only once. The type `u64 -> u64` means a function that takes a `u64` and returns a `u64`."
+            prompt: "`twice` should call `f` two times: first with `n`, and then with the result of the first call. If `f` adds 3, then 1 becomes 4, and 4 becomes 7. The second call is missing."
             starter: r#"namespace exercise
 
 /// `f` applied to the result of `f(n)`.
@@ -271,14 +292,14 @@ test "applies it two times" {
             id: "sorting-1"
             concept: "sorting"
             title: "Sort by price"
-            prompt: "`by_price` should put the cheapest item first. Right now the most expensive one comes first. Change the comparison."
+            prompt: "The cheapest item should come first, but `by_price` puts the most expensive one there. What it compares is right. Change the order."
             starter: r#"namespace exercise
 
 pub struct Item { pub name: str, pub price: u64 }
 
 /// Puts the cheapest item first.
 pub fn by_price(mut items: Vec<Item>) {
-    items.sort_by { (a: Item, b: Item) -> Ordering => b.price.cmp(a.price) }
+    items.sort_by { a, b => b.price.cmp(a.price) }
 }
 "#
             solution: r#"namespace exercise
@@ -287,7 +308,7 @@ pub struct Item { pub name: str, pub price: u64 }
 
 /// Puts the cheapest item first.
 pub fn by_price(mut items: Vec<Item>) {
-    items.sort_by { (a: Item, b: Item) -> Ordering => a.price.cmp(b.price) }
+    items.sort_by { a, b => a.price.cmp(b.price) }
 }
 "#
             tests: r#"namespace exercise
@@ -304,7 +325,7 @@ test "the cheapest comes first" {
             id: "maps-1"
             concept: "maps"
             title: "Look up the stock"
-            prompt: "`in_stock` should return how many of an item there are, or 0 if the item isn't in the map. `lookup` returns an `Option`, so add a fallback."
+            prompt: "`in_stock` should return how many of an item there are. `lookup` returns an `Option<u64>` and not a number, so the code doesn't compile. If the item isn't in the map, there are 0 of it."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -334,7 +355,7 @@ test "things that aren't there are out of stock" {
             id: "maps-2"
             concept: "maps"
             title: "Count votes"
-            prompt: "Write `count`. It returns a map with the number of votes for each name. For each vote, look up the count so far, add 1 and insert the new count."
+            prompt: "Three votes for `Ada`, `Bo` and `Ada` again should give a map with 2 for `Ada` and 1 for `Bo`. Write `count`. For each vote, look up the number so far, add 1 and insert the result. If a name isn't in the map yet, start at 0. The map needs its own copy of the name."
             starter: r#"namespace exercise
 
 /// The number of votes for each name.
@@ -369,7 +390,7 @@ test "counts every vote" {
             id: "splitting-1"
             concept: "splitting"
             title: "Clean up tags"
-            prompt: r#"Write `tidy`. It takes tags separated by commas, removes the extra spaces and the empty tags, and joins the rest with `, `. For example, `" tea ,, green"` becomes `"tea, green"`."#
+            prompt: r#"Someone typed `" tea ,, green"` in a field for tags. `tidy` should turn that into `"tea, green"`. Split the text at the commas, trim each tag, leave out the empty ones, and join the rest with `, `."#
             starter: r#"namespace exercise
 
 /// The tags in `text`, neatly separated.

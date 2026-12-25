@@ -6,9 +6,13 @@ pub fn failures() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "failing"
             name: "Functions that can fail"
-            idea: r#"A function that can fail lists its possible failures after the return type: `fails { TooLong }`. A failure is a type of your own, usually a struct with details about the problem.
+            idea: r#"`username` in the example accepts names with a length of up to 8. For a longer name it fails. `fail TooLong { by: 3 }` ends the function at once, without a result.
 
-`fail TooLong { by: 3 }` ends the function with that failure. The compiler rejects a `fail` that isn't listed, so the signature always shows callers what can go wrong."#
+The failure is a type that you define yourself, usually a struct. Its fields can say more about the problem. Here, `by` is how much too long the name is.
+
+After the return type, the function lists every failure that it can end with: `fails { TooLong }`. If you leave this out, the compiler reports `unhandled_failure`. So whoever calls the function can see what can go wrong.
+
+The test needs the `?` because `username` can fail. The next lesson explains it."#
             example: r#"struct TooLong { by: u64 }
 
 fn username(name: str) -> str
@@ -30,9 +34,15 @@ test "accepts a short name" {
         bloodletter.core.Concept {
             id: "passing-on"
             name: "Passing failures on with ?"
-            idea: r#"When you call a function that can fail, you have to handle the failure or pass it on to your own caller. To pass it on, write `?` after the call. If the call succeeds, you get its result. If it fails, your function ends with the same failure.
+            idea: r#"If you call a function that can fail, you have to do something about the failure. The simplest thing is to pass it on, with `?` after the call.
 
-Your own function can now fail too, so list the failure in its signature."#
+In the example, `first` fails if the list is empty. `first(xs)?` then ends `double_first` as well, with the same failure. If `first` doesn't fail, `first(xs)?` is its result.
+
+Now `double_first` can fail too, so it also needs `fails { Empty }`.
+
+If you forget the `?` or the `fails`, the error is `unhandled_failure`. Its message says which of the two is missing.
+
+A test doesn't have to list failures. If a call with `?` fails there, the test fails."#
             example: r#"struct Empty {}
 
 fn first(xs: Vec<u64>) -> u64
@@ -57,9 +67,11 @@ test "uses the result" {
         bloodletter.core.Concept {
             id: "fallbacks"
             name: "Fallback values"
-            idea: r#"`call() ?? value` uses `value` if the call fails. Your function then no longer needs to list the failure.
+            idea: r#"In the example there is no row 12, so `seats(12)` fails. With `seats(row) ?? 0`, the result is 0 in that case. `??` works for a call that can fail in the same way as for an `Option`.
 
-You don't find out why the call failed, so use this only when the same value is right for every failure."#
+`seats_or_none` always has a result, so it doesn't list any failures.
+
+With `??` you can't see why the call failed. Use it if the same value is right for every failure. If not, handle them one by one, as in the next lesson."#
             example: r#"struct NoSuchRow {}
 
 fn seats(row: u64) -> u64 fails { NoSuchRow } {
@@ -83,9 +95,11 @@ test "a missing row has no seats" {
         bloodletter.core.Concept {
             id: "catching"
             name: "Handling each failure"
-            idea: r#"`try { .. } catch { .. }` runs code that can fail and handles each kind of failure separately. Inside `try`, put `?` after each call that can fail. Each `catch` branch names a failure and can read its fields.
+            idea: r#"With `try` and `catch`, you decide for each failure what happens. `sign` in the example always returns a text. If `enter` succeeds, that is `Welcome`. If it fails with `Closed`, the line `Closed { opens } => ..` runs, and can use the field `opens`.
 
-Like `match`, `catch` must cover every failure that can happen."#
+Calls that can fail still need a `?` inside `try`. There it doesn't end the function, but jumps to `catch`.
+
+`catch` has to cover every failure that is possible, like a `match`. If one is missing, the compiler reports `non_exhaustive_match` and names it. If you only want to handle some of them, end with `_ => ?`, which passes the others on to the caller."#
             example: r#"struct Closed { opens: u64 }
 
 fn enter(hour: u64) -> str fails { Closed } {
@@ -111,9 +125,13 @@ test "both outcomes" {
         bloodletter.core.Concept {
             id: "cleanup"
             name: "Cleaning up with defer"
-            idea: r#"`defer` runs a statement when the current block ends. It doesn't matter how the block ends: normally, with `return` or with a failure. Write it right after the step that needs cleaning up, such as opening a file.
+            idea: r#"Some things have to be undone at the end, such as closing a file or, in the example, switching off a lamp. `defer lamp.on = false` does this. The code after `defer` doesn't run right away. It runs when the block ends, no matter how: after the last line, with `return`, or because a call with `?` failed.
 
-`errdefer` runs only if the block ends with a failure. If a block has several `defer` statements, the last one runs first."#
+Write the `defer` directly after the step that it undoes. If the block ends before it gets to the `defer`, the code never runs.
+
+If there are several, the last one runs first.
+
+`errdefer` is the same, but only runs if the block ends with a failure."#
             example: r#"struct Lamp { on: bool }
 
 fn read(mut lamp: Lamp, tired: bool) -> u64 {
@@ -143,7 +161,7 @@ pub fn failures_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "failing-1"
             concept: "failing"
             title: "Declare a failure"
-            prompt: "`pack` returns the new weight of a suitcase, and fails with `TooHeavy` if it is over 23. The signature doesn't list that failure, so the code doesn't compile. Add it after the return type."
+            prompt: "A suitcase can weigh up to 23 kilos. `pack` adds an item to it, and fails with `TooHeavy` if that is too much. The compiler rejects this, because the function doesn't list the failure. Add it after the return type."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -180,7 +198,7 @@ test "says by how much it is too heavy" {
             id: "passing-on-1"
             concept: "passing-on"
             title: "Add two dice"
-            prompt: "`roll_two` should return the sum of two dice. `die` can fail, and `roll_two` should pass that failure on. Add `?` to both calls, and add the failure to the signature."
+            prompt: "`roll_two` adds two dice. `die` fails if a number isn't from 1 to 6, and `roll_two` should then fail in the same way. Change both calls, and list the failure."
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -225,7 +243,7 @@ test "adds real dice and passes on the bad one" {
             id: "fallbacks-1"
             concept: "fallbacks"
             title: "Number of copies"
-            prompt: "`copies` converts what someone typed into a number. If they typed nothing, or something that isn't a number, it should return 1. Add that fallback."
+            prompt: r#"`copies` gets what someone typed in the field "Number of copies". `parse_u64` turns it into a number, but fails if it is empty or a word such as `lots`. The result should be 1 then."#
             error: "unhandled_failure"
             starter: r#"namespace exercise
 
@@ -254,7 +272,7 @@ test "one copy unless told otherwise" {
             id: "catching-1"
             concept: "catching"
             title: "Handle a second failure"
-            prompt: "`withdraw` can fail in two ways, but `message` handles only `TooLittle`. Add a branch for `Locked`. If the account is locked until day 4, the message is `Locked until day 4`."
+            prompt: "A bank refuses to pay out for two reasons: you don't have enough money, or your account is locked. `message` only has a line for the first. Add one for `Locked`. For an account that is locked until day 4, the message is `Locked until day 4`."
             error: "non_exhaustive_match"
             starter: r#"namespace exercise
 
@@ -312,7 +330,7 @@ test "every outcome has a message" {
             id: "cleanup-1"
             concept: "cleanup"
             title: "Always close the door"
-            prompt: "`visit` opens a door, looks around and closes the door. If `look_around` fails, `?` ends the function early and the door stays open. Use `defer` right after opening the door, so that it is closed in both cases."
+            prompt: "After `visit`, the door should always be closed. But if `look_around` fails, the function ends there, and never gets to `door.close()`. Use `defer`, directly after the line that opens the door."
             starter: r#"namespace exercise
 
 /// Goes in, looks around and closes the door again.

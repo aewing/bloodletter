@@ -6,9 +6,11 @@ pub fn generics() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "generic-functions"
             name: "Generic functions"
-            idea: r#"A generic function works with more than one type. `<T>` after the name declares a type parameter, and you use `T` where you would write a type. The compiler works out what `T` is from each call.
+            idea: r#"`count` in the example works for a list of numbers, a list of texts, or any other list. Such a function is called generic.
 
-Inside the function, `T` could be any type, so you can only do things that work for every type. The next lesson shows how to ask for more."#
+`<T>` after the name makes it generic. `T` is a name for a type that is decided at each call: in the first call it is `u64`, and in the second `str`. You don't have to say so, because the compiler can see it from the list. In the function, you write `T` wherever you would write that type.
+
+You can only do things with a `T` that work for every type, such as passing it on or returning it. Comparing two of them doesn't work for every type. The next lesson explains how to do that."#
             example: r#"fn count<T>(xs: Vec<T>) -> u64 { xs.len() }
 
 test "counts any list" {
@@ -25,14 +27,22 @@ test "counts any list" {
         bloodletter.core.Concept {
             id: "bounds"
             name: "Trait bounds"
-            idea: r#"A bound limits which types a generic function accepts. In return, you can do more with them inside the function. `<T: Eq>` accepts only types that can be compared, so you can use `==`. `<T: Ord>` accepts only types that have an order, so you can use `<` and sort them.
+            idea: r#"Not all types have an order, so a function for any type `T` can't use `<`. The compiler reports `trait_impl`: no impl of the required trait for `T`.
 
-Without the bound, the compiler rejects the comparison."#
-            example: r#"fn same<T: Eq>(a: T, b: T) -> bool { a == b }
+With `<T: Ord>`, as in the example, the function only accepts types that have an order, and can use `<`. This is called a bound. Numbers and texts have an order. For your own type, add `@derive(Eq, Ord)`.
+
+These are the most common bounds:
+
+- `Eq`: you can use `==` and `!=`.
+- `Ord`: you can use `<` and `>`, and sort a list of them.
+- `Show`: you can insert the value in a text.
+
+If you need two of them, write `<T: Eq + Show>`."#
+            example: r#"fn in_order<T: Ord>(a: T, b: T) -> bool { a < b }
 
 test "compares numbers and text" {
-    assert same(4u64, 4u64)
-    assert !same("tea", "coffee")
+    assert in_order(3u64, 4u64)
+    assert !in_order("tea", "coffee")
 }
 "#
             topic: "language"
@@ -42,9 +52,13 @@ test "compares numbers and text" {
         bloodletter.core.Concept {
             id: "traits"
             name: "Traits"
-            idea: r#"A trait is a list of functions that a type can implement. `impl Area for Square` provides those functions for `Square`.
+            idea: r#"A trait is a list of functions that different types can have. The trait `Area` in the example has one function, `area`. `Self` is the type that gets the function.
 
-A generic function with the bound `<T: Area>` accepts every type that implements the trait, and can call the trait's functions on it."#
+`impl Area for Square` contains the code of `area` for a `Square`. For a circle you would write another `impl`, with another calculation.
+
+`paint` accepts every type that has the trait, because of the bound `<T: Area>`. It can call `thing.area()` without knowing whether the thing is a square or something else.
+
+If you call `paint` with a type that doesn't have the trait, the compiler reports `trait_impl`, and says which `impl` is missing."#
             example: r#"trait Area { fn area(s: Self) -> u64 }
 
 struct Square { side: u64 }
@@ -77,7 +91,7 @@ pub fn generics_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "generic-functions-1"
             concept: "generic-functions"
             title: "Pick one of two values"
-            prompt: "`pick` returns `a` or `b`, but it only works for text. Make it generic, so that it works for two values of any type: add `<T>` after the name, and replace `str` with `T`."
+            prompt: "`pick` returns one of two texts. `sooner` calls it with two numbers, and that doesn't compile. Make `pick` work for every type: add `<T>` after its name, and write `T` instead of `str`."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -113,7 +127,7 @@ test "picks numbers, text and lists" {
             id: "bounds-1"
             concept: "bounds"
             title: "Count matching items"
-            prompt: "`times` counts how often `wanted` is in the list. It compares values with `==`, but not every type `T` supports that. Add a bound to `T`."
+            prompt: "How often is a value in a list? `times` counts that, and compares with `==`. But `T` could be a type that has no `==`, so the compiler rejects it. Add the right bound."
             error: "trait_impl"
             starter: r#"namespace exercise
 
@@ -148,7 +162,7 @@ test "counts numbers and words" {
             id: "traits-1"
             concept: "traits"
             title: "Shipping costs"
-            prompt: "`Letter` implements the trait `Cost`, but `Crate` doesn't. Write the `impl` for `Crate`. A crate costs 5, plus 2 for each kilo."
+            prompt: "Shipping a letter costs 1. Shipping a crate costs 5, plus 2 for each kilo, but there is no code for that yet. Write the `impl` of `Cost` for `Crate`. The one for `Letter` shows how."
             error: "trait_impl"
             starter: r#"namespace exercise
 
