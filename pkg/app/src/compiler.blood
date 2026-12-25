@@ -8,6 +8,8 @@ pub struct Trouble { pub message: str }
 pub shareable service Compiler {
     /// Compiles `code` and runs `tests` against it.
     fn judge(code: str, tests: str) -> bloodletter.core.Verdict fails { Trouble };
+    /// Compiles the example of a lesson, whose `main` may print and read its arguments, and runs its tests.
+    fn judge_example(code: str) -> bloodletter.core.Verdict fails { Trouble };
     /// Has Blood prepare its library, which it does once on every computer and which takes the longest.
     fn prepare() fails { Trouble };
     /// The text of one topic of the manual.
@@ -21,6 +23,8 @@ pub const MAX_CODE_BYTES: u64 = 65536
 
 /// No files, network, environment or C code: see "Running code" in DESIGN.md.
 priv const EXERCISE_PACKAGE: str = "Package { name: \"exercise\", caps: [], test_caps: [] }\n"
+/// Blood's own engine runs the tests, and it can't print or read arguments for real.
+priv const EXAMPLE_PACKAGE: str = "Package { name: \"exercise\", caps: [.Env, .Stdio], test_caps: [] }\n"
 priv const TEST_SECONDS: str = "10"
 priv const RUN_LIMIT_NS: u64 = 60_000_000_000
 
@@ -56,32 +60,11 @@ pub fn Toolchain.find() -> Toolchain needs { std.sys.Env, std.sys.Fs, std.sys.Pr
 
 pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.Process } {
     fn judge(code: str, tests: str) -> bloodletter.core.Verdict fails { Trouble } {
-        if code.len() > MAX_CODE_BYTES || tests.len() > MAX_CODE_BYTES {
-            fail Trouble { message: "The code is too long. The limit is $MAX_CODE_BYTES bytes." }
-        }
-        try {
-            let dir = std.r#test.TempDir.new_in(tools.tmp, "bloodletter")?
-            defer std.r#test.TempDir.close_quiet(move dir)
-            let path = dir.path().clone()
-            std.sys.write_text("$path/package.blood", EXERCISE_PACKAGE)?
-            std.sys.write_text("$path/exercise.blood", code)?
-            std.sys.write_text("$path/exercise_tests.blood", tests)?
-            std.sys.Fs.make_dir_all("$path/tmp")?
-            let checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
-            if checked.stdout.trim() == "" {
-                // It was stopped, either by this code or while it prepared its library.
-                prepare_library(tools)?
-                checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
-            }
-            if bloodletter.core.verdict_of_check(checked.stdout) is .Some(v) { return v }
-            // Blood's own engine runs the tests, so nobody needs a C compiler.
-            let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], path, "$path/tmp")?
-            if bloodletter.core.verdict_of_test(tested.stdout) is .Some(v) { return v }
-            fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
-        } catch {
-            std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
-            Trouble { message } => fail Trouble { message },
-        }
+        judge_package(tools, EXERCISE_PACKAGE, code, tests)?
+    }
+
+    fn judge_example(code: str) -> bloodletter.core.Verdict fails { Trouble } {
+        judge_package(tools, EXAMPLE_PACKAGE, code, "namespace exercise\n")?
     }
 
     fn prepare() fails { Trouble } { prepare_library(tools)? }
@@ -99,6 +82,36 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
         let words = out.stdout.split(" ")
         if words.len() < 2 { fail Trouble { message: "`blood --version` gave no version." } }
         words[1].trim()
+    }
+}
+
+/// Compiles `code` in a package with `manifest`, and runs `tests` against it.
+priv fn judge_package(tools: Toolchain, manifest: str, code: str, tests: str) -> bloodletter.core.Verdict needs { std.sys.Fs, std.sys.Process } fails { Trouble } {
+    if code.len() > MAX_CODE_BYTES || tests.len() > MAX_CODE_BYTES {
+        fail Trouble { message: "The code is too long. The limit is $MAX_CODE_BYTES bytes." }
+    }
+    try {
+        let dir = std.r#test.TempDir.new_in(tools.tmp, "bloodletter")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = dir.path().clone()
+        std.sys.write_text("$path/package.blood", manifest)?
+        std.sys.write_text("$path/exercise.blood", code)?
+        std.sys.write_text("$path/exercise_tests.blood", tests)?
+        std.sys.Fs.make_dir_all("$path/tmp")?
+        let checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+        if checked.stdout.trim() == "" {
+            // It was stopped, either by this code or while it prepared its library.
+            prepare_library(tools)?
+            checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+        }
+        if bloodletter.core.verdict_of_check(checked.stdout) is .Some(v) { return v }
+        // Blood's own engine runs the tests, so nobody needs a C compiler.
+        let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], path, "$path/tmp")?
+        if bloodletter.core.verdict_of_test(tested.stdout) is .Some(v) { return v }
+        fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
+    } catch {
+        std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
+        Trouble { message } => fail Trouble { message },
     }
 }
 

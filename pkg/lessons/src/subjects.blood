@@ -55,6 +55,13 @@ pub fn subjects() -> Vec<Subject> {
             exercises: services_exercises()
         },
         Subject {
+            id: "programs"
+            name: "Programs and packages"
+            about: "Starting a program, and dividing its code into namespaces and packages."
+            concepts: programs()
+            exercises: programs_exercises()
+        },
+        Subject {
             id: "generics"
             name: "Generics and traits"
             about: "Functions that work with many types."

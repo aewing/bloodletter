@@ -13,7 +13,7 @@ The app is a `.deb` package for Ubuntu 22.04 and later. Other systems based on D
 
 ## What you get
 
-- **A course.** 57 short lessons in eleven subjects, from functions and loops to concurrency, files and JSON, with 74 exercises. Each lesson explains one thing with a short example, names the compiler errors you may see and links to the manual.
+- **A course.** 63 short lessons in twelve subjects, from functions and loops to packages, concurrency, files and JSON, with 84 exercises. Each lesson explains one thing with a short example, names the compiler errors you may see and links to the manual.
 - **The real compiler.** Blood itself checks your code and runs the tests. On the website it runs inside the page, and the app brings its own copy, so there is nothing to install.
 - **A tutor.** It sees your lesson, your code and what the compiler said, and it nudges before it tells. It can try code with the compiler before it shows you any.
 - **A memory.** Solving something alone counts for more than solving it with help, and lessons come back for review just before you'd forget them.
