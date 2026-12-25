@@ -55,6 +55,11 @@ for (const engine of (process.env.BROWSERS ?? 'chromium,firefox,webkit').split('
 			await page.getByPlaceholder('Search the manual').fill('trim');
 			await page.getByRole('link', { name: 'text.trim' }).click();
 			await page.getByText('Removes the spaces and line breaks at both ends.').waitFor();
+			await page.getByPlaceholder('Search the manual').fill('neovim');
+			await page.getByRole('link', { name: 'Neovim', exact: true }).click();
+			await page.getByRole('heading', { level: 1, name: 'Editors' }).waitFor();
+			await page.waitForFunction(() => [...document.querySelectorAll('h2')].some((h) => h.textContent === 'Neovim' && h.getBoundingClientRect().top >= 0 && h.getBoundingClientRect().bottom <= innerHeight));
+			await page.getByRole('link', { name: 'files and instructions for Neovim' }).waitFor();
 
 			// The bare address now leads back to the exercise that is left, and the name in the corner to the home page.
 			await page.goto(home);

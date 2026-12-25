@@ -1,6 +1,8 @@
 // The pages of the manual, for the list, the search and the links from lessons.
+import editors from '../../manual/editors.md?raw';
 import manual from '../generated/manual.json';
 import { guides } from './guides.js';
+import { readPage } from './own-page.js';
 
 /** The name of a function, from how it is called. */
 const nameOf = (entry) => entry.call.replace(/<.*>$/, '');
@@ -10,6 +12,8 @@ const library = manual.library.map((page) => ({
 	parts: page.entries.map((entry) => ({ id: entry.symbol, name: nameOf(entry), words: `${entry.symbol} ${entry.about}` })),
 	text: `${page.about}\n\n${page.entries.map((entry) => `${entry.usage}\n${entry.about}`).join('\n\n')}`
 }));
+
+const own = [{ kind: 'own', id: 'editors', name: 'Editors', about: 'Extensions for the editor you use, and packages for your own website.', ...readPage(editors) }];
 
 const original = manual.topics.filter((topic) => guides[topic.id] !== false).map((topic) => {
 	const [name, about] = guides[topic.id] ?? [topic.id, topic.about];
@@ -26,6 +30,7 @@ export function groupsOf(subjects) {
 	return [
 		{ name: 'Language', about: 'What each lesson explains, to look up later.', pages: language },
 		{ name: 'Standard library', about: 'The functions you need most, each with an example.', pages: library },
+		{ name: 'Your own programs', about: 'How to write Blood outside this course.', pages: own },
 		{ name: "Blood's own guides", about: 'Written by the makers of Blood for experienced developers and AI agents. They are short on explanation.', pages: original }
 	];
 }
