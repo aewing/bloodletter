@@ -62,7 +62,7 @@ Blood is new, so don't write it from memory.
 Write for someone who is new to programming, in a way that doesn't slow down someone who isn't.
 
 - Name a lesson after the standard term, such as "Closures" or "Integer overflow", so that people can look it up.
-- Say what the thing is first, then its rules, then its limits. Explain each term where it first appears.
+- Say early what the thing is. A lesson can also begin with its example, or with the problem that the thing solves. Explain each term where it first appears.
 - Say literally what the code does. No metaphors, slogans, riddles, rhetorical questions or clever closing lines. Code doesn't promise, forget or keep secrets.
 - Use the same word for the same thing: a function returns a value, a call fails, the compiler rejects code.
 - Keep the text of a lesson under 160 words. Commands, settings and rare cases go on a page in the manual, such as `web/manual/programs.md`.
@@ -70,7 +70,9 @@ Write for someone who is new to programming, in a way that doesn't slow down som
 - A rule in the text must also hold for the lesson's example and exercises. If it has an exception that they show, state the exception.
 - `web/manual/library.txt` holds the manual's pages about the standard library. The same rules apply. `tools/manual.mjs` adds the signatures and runs the examples.
 - `web/manual/editors.md` lists extensions for editors. Before you add one, look at what its published package contains, downloads and runs. Say what it needs, and prefer one that uses the learner's own Blood.
-- An exercise says what the function should do, with a sample result if it helps, then what is wrong now, then what to use.
+- An exercise says what the function should do, what is wrong now and what to use, with a sample result if it helps. Vary the order and the wording. Exercises that all follow one script are tiring to read.
+- Show what the learner will see: the output, or the compiler's message for a likely mistake. Copy it from a real run.
+- To find out if a new wording is better, show both versions to readers in random order, without saying which is new. Ask which one a beginner and an experienced developer understand better.
 
 ## Changes
 

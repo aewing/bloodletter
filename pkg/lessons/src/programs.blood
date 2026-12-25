@@ -6,13 +6,13 @@ pub fn programs() -> Vec<bloodletter.core.Concept> {
         bloodletter.core.Concept {
             id: "main"
             name: "The main function"
-            idea: r#"`main` is the function in which a program starts. It has no parameters, and when it returns, the program ends.
+            idea: r#"A Blood program starts in the function `main` and ends when `main` returns.
 
-Save the program below as `trip.blood` and enter `blood run trip.blood` in a terminal, which is a window for typing commands. It prints `That costs 30 euros.` and, because of the `\n`, starts a new line. The exercises need no terminal, because a test can call `main` like any other function.
+To try the example on your own computer, save it as `trip.blood`, open a terminal (a window for typing commands) in the same folder and enter `blood run trip.blood`. It prints `That costs 30 euros.` Without the `\n`, the terminal's next output would be on the same line.
 
-The caller of a function normally provides the layers that it needs. When a program starts, `main` has no caller, so Blood gives it the real layers of the services in `std.sys`. For a service that you wrote, `main` usually needs a `provide` block.
+So far, the caller of a function has provided its layers. When a program starts, `main` has no caller, so Blood provides the real layers of its own services, such as the one of `std.sys.Stdio` that prints. It doesn't know which layer you want for a service of your own, so you usually provide that one in `main`.
 
-`main` can return a `u8`, the exit status. The program that started yours can read this number: 0 means that everything worked, and any other number means that something went wrong. If `main` fails, the status is 1."#
+`main` can return a `u8`, the exit status. Other programs use it to find out if yours worked: 0 if it did, any other number if it didn't. If `main` fails, it is 1. If it returns nothing, it is 0."#
             example: r#"fn cost(km: u64) -> u64 { km * 12 / 100 }
 
 pub fn main() needs { std.sys.Stdio }
@@ -31,13 +31,19 @@ test "250 km cost 30 euros" {
         bloodletter.core.Concept {
             id: "arguments"
             name: "Command-line arguments"
-            idea: r#"Command-line arguments are the words that someone types after a program's name. `blood run trip.blood -- 250` starts the program below with one argument, `250`. For a finished program called `trip`, it is just `trip 250`. `std.os.args()` returns the arguments as a list of text.
+            idea: r#"Command-line arguments are the words that someone types after a program's name, like the `250` in `trip 250`. While you work on it, you enter `blood run trip.blood -- 250`. The `--` only separates your program's arguments from those of `blood run`.
 
-Someone may type nothing, too many words, or `far` instead of a number. In the example, `distance` returns `.None` for all of these. `main` then prints `usage: trip KM`, in which `KM` stands for a number, and returns 1. `eprintln` prints to standard error, a second output for problems. It ignores failures, so it needs no `?`.
+`std.os.args()` returns the arguments as a list of text and needs `std.sys.Env`. If you enter `far` instead of `250`, the example returns 1 and prints:
 
-Only `main` calls `std.os.args()`, which needs `std.sys.Env`. `distance` gets the list as a parameter, so a test can pass it any list and needs no layer.
+```
+usage: trip KM
+```
 
-An argument that starts with `--`, such as `--long`, is usually an option, which changes what the program does. This has nothing to do with the type `Option`."#
+`KM` is where the number should go. `distance` returns `.None` for `far`, for no arguments and for more than one. `main` then prints this line with `eprintln`, which uses standard error, a second output for problems. `eprintln` ignores its own failures, so there is no `?`.
+
+`distance` could call `std.os.args()` itself, but then its tests would need a layer. As it is, they just pass a list.
+
+Many programs also have options: arguments such as `--long` that change what the program does. (The type `Option` is something else.)"#
             example: r#"fn distance(args: Vec<str>) -> Option<u64> {
     if args.len() != 1 { return .None }
     try { .Some(std.num.parse_u64(args[0])?) } catch { _ => .None }
@@ -66,27 +72,30 @@ test "expects one number" {
         bloodletter.core.Concept {
             id: "namespaces"
             name: "Namespaces"
-            idea: r#"A namespace is a named group of code. Functions in separate namespaces can have the same name: the car has a `cost`, and so has the train.
+            idea: r#"In the example, the car and the train both have a function called `cost`. That works because the two are in different namespaces.
 
-The line `namespace trip.fuel` puts the code below it in the namespace `trip.fuel`. Only this line decides it, not the name of the file or folder, and several files can have the same line.
+A namespace is a named group of code. `namespace trip.car` puts everything below it into the group `trip.car`, up to the next such line. The example has three of these lines, but most files have only one, at the top. What the file is called makes no difference, and several files can share a namespace.
 
-Inside a namespace you use short names, such as `litres`. From another namespace you write the full name, `trip.fuel.litres`. Blood has no `import` line, which many other languages use for this.
+Inside its own namespace, a function needs only its short name. From elsewhere you use the full name, as in `trip.car.cost(km)`, and there is nothing to import. If you write just `cost` there, the compiler answers `cost is not bound; did you mean trip.car.cost or trip.train.cost?`
 
-`trip` and `trip.fuel` are two separate namespaces, although their names begin the same. Code in `trip.fuel` has to write `trip.cost`, not `cost`. The other way round there is a shortcut: code in `trip` may write `fuel.litres`.
+`trip.car` looks like a part of `trip`, but code in `trip.car` can't use the short names of `trip`. The other way round there is a shortcut: in `trip`, you can write `train.cost` for `trip.train.cost`."#
+            example: r#"namespace trip.car
 
-The example has two namespaces in one file. Usually these would be two files."#
-            example: r#"namespace trip.fuel
+pub fn cost(km: u64) -> u64 { km * 12 }
 
-pub fn litres(km: u64) -> u64 { km * 6 / 100 }
+namespace trip.train
+
+pub fn cost(km: u64) -> u64 { 500 + km * 8 }
 
 namespace trip
 
-fn cost(km: u64, cents_per_litre: u64) -> u64 {
-    trip.fuel.litres(km) * cents_per_litre / 100
+fn is_train_cheaper(km: u64) -> bool {
+    train.cost(km) < trip.car.cost(km)
 }
 
-test "300 km cost 27 euros" {
-    assert cost(300, 150) == 27
+test "the train is cheaper for long trips" {
+    assert is_train_cheaper(200)
+    assert !is_train_cheaper(50)
 }
 "#
             topic: "language"
@@ -96,9 +105,19 @@ test "300 km cost 27 euros" {
         bloodletter.core.Concept {
             id: "packages"
             name: "Packages"
-            idea: r#"A package is a folder with code and a file called `package.blood`, the manifest. A finished program needs a package. So does code that several programs share, which is called a library.
+            idea: r#"Say you write a second program that has to know how much fuel a trip takes. If you copy the function `litres`, you'll have to fix every mistake twice. If you move it to a package of its own, both programs can use it.
 
-The manifest says what the package is called and what it uses:
+A package is a folder with a file `package.blood`, the manifest. The code in the example belongs to two packages:
+
+```
+workspace.blood
+fuel/package.blood
+fuel/fuel.blood
+trip/package.blood
+trip/main.blood
+```
+
+This is the manifest of `trip`:
 
 ```
 Package {
@@ -108,11 +127,9 @@ Package {
 }
 ```
 
-`entry` is the function in which the program starts. A library needs none. `deps` lists the dependencies, which are the packages that this one uses. They can be your own, or packages that others have published.
+`entry` is the function in which the program starts. `fuel` has none, since it is a library: code for other packages. `deps` lists the packages that `trip` uses. Blood finds `fuel` through `workspace.blood`, which says `Workspace { members: ["fuel", "trip"] }`.
 
-A package normally uses its own name as its namespace, so `trip` now calls `fuel.litres`. In the last lesson, the same words were short for `trip.fuel.litres`.
-
-The example shows the code of both packages, without their folders and manifests."#
+A package normally uses its own name as its namespace, so `fuel.litres` is a full name here, not short for `trip.fuel.litres`."#
             example: r#"namespace fuel
 
 pub fn litres(km: u64) -> u64 { km * 6 / 100 }
@@ -134,13 +151,18 @@ test "300 km cost 27 euros" {
         bloodletter.core.Concept {
             id: "visibility"
             name: "Visibility: pub and priv"
-            idea: r#"`pub` and `priv` say which code may use something. If it is `pub`, or has neither word, everyone can use it. If it is `priv`, only code nearby can, so you can change it later without breaking other code:
+            idea: r#"Everything is public in Blood unless you mark it `priv`. The tank in the example takes at most 50 litres, and `fill` never puts in more. But if `level` were public, any code could write `tank.level = 80`. Because it is `priv`, only code in the namespace `fuel` can change it. In `trip`, that line gives the error `sealed_field_write`.
 
-- A `priv` function, type or constant: the same file, and files of the package with the same namespace.
-- A `priv` method: the same file.
-- A `priv` field: only code in the struct's own namespace can change the field or create the struct. The rest of the package can read the field, and other packages can't.
+For the same reason, `trip` can't create a tank with `Tank { level: 80 }`. It has to call `fuel.Tank.new`. The rest of the package can still read a `priv` field, but other packages can't.
 
-In the example, a tank holds at most 50 litres. `level` is `priv`, so `trip` can't set it to 80, although it is in the same file. It has to call `fill`, which stops at 50. You can call a method such as `fill` from any namespace without its full name."#
+You can mark other things `priv` too:
+
+- A function, type or constant can then be used only in its file, and in files of the package with the same namespace.
+- A method can be called only in its file.
+
+The word `pub` only shows that something is public on purpose.
+
+`tank.fill(30)` needs no full name: Blood looks for `fill` in the type's namespace."#
             example: r#"namespace fuel
 
 pub struct Tank { priv level: u64 }
@@ -170,13 +192,25 @@ test "a tank never holds more than 50 litres" {
         bloodletter.core.Concept {
             id: "capabilities"
             name: "Capabilities"
-            idea: r#"A capability allows a package to get the real layer of a service that reaches outside the program: `.Stdio` for printing, `.Env` for arguments, `.Fs` for files, `.Net` for the network.
+            idea: r#"`csv` is a package that you can download to read tables. You may want to know if it also opens your files or uses the network. By default it can't: a downloaded package gets a real layer only if your manifest allows it. Such a permission is called a capability.
 
-If the manifest lists capabilities, the package can get only those real layers. With `caps: [.Env, .Stdio]`, the compiler rejects a `main` that also needs files. Without a list, `main` gets every real layer it needs.
+Common ones are `.Stdio` for printing, `.Env` for arguments and environment variables, `.Fs` for files and `.Net` for the network. This manifest lists two:
 
-A package that you download gets none unless you allow them. The package `csv` works with text in memory and needs none, so it can't open a file on its own.
+```
+Package {
+    name: "trip"
+    entry: "trip.main"
+    caps: [.Env, .Stdio]
+    deps: [Dep {
+        name: "csv"
+        source: .Blood
+    }]
+}
+```
 
-If you write a library, don't provide real layers in it. List the services in `needs`, and let the caller provide the layers. The function in the example reads an environment variable, a setting that someone can give a program when they start it. `std.sys.Env.Empty` is a layer without any settings."#
+These two are for `trip` itself. If `main` also needed files, the compiler would reject it. Without `caps`, `main` gets what it needs. `csv` gets nothing, unless you put a separate `caps` in its `Dep`.
+
+A library should leave real layers to its caller. `currency` in the example needs `std.sys.Env`, and the test provides `std.sys.Env.Empty`, a layer without environment variables (settings for a program)."#
             example: r#"pub fn currency() -> str needs { std.sys.Env } {
     std.os.env("TRIP_CURRENCY") ?? "euros"
 }
@@ -199,7 +233,7 @@ pub fn programs_exercises() -> Vec<bloodletter.core.Exercise> {
             id: "main-1"
             concept: "main"
             title: "Return the exit status"
-            prompt: "Another program starts this one before a backup, and only makes the backup if the exit status is 0. `status` works out the number, but the compiler rejects `main`, because its signature has no return type. Fix the signature."
+            prompt: "A backup program runs this small program before it copies anything, and looks at its exit status, which is 0 only if there is enough space. `main` already ends with the right number, but its signature has no return type, so the compiler rejects it. Fix the signature."
             error: "type_mismatch"
             starter: r#"namespace exercise
 
@@ -237,7 +271,7 @@ test "main returns the status" {
             id: "main-2"
             concept: "main"
             title: "Provide a layer in main"
-            prompt: "The program now asks the service `Disk` how much space is free. `Disk` isn't part of Blood, so Blood doesn't know which layer `main` should get, and the compiler rejects it. Provide `BackupDisk` in `main`. After that, `main` doesn't need `Disk` from anyone else."
+            prompt: "In the last exercise, the free space was always 4 GB. This program asks `Disk`, a service of our own, and so Blood has no layer to give to `main`. Provide `BackupDisk` in `main`. Then delete `needs { Disk }` from its signature, because `main` now provides it itself."
             error: "service_wiring"
             starter: r#"namespace exercise
 
@@ -289,7 +323,7 @@ test "a full disk gives 1" {
             id: "arguments-1"
             concept: "arguments"
             title: "Check the number of arguments"
-            prompt: "`rename a.txt b.txt` gives a file a new name. `problem` returns the line that the program prints to standard error, or `.None` if the arguments are fine. It already notices when both names are the same. If someone types only one name, it reads past the end of the list and the program stops. Return `usage: rename OLD NEW` unless there are exactly two arguments."
+            prompt: "`rename OLD NEW` renames a file. Someone enters `rename a.txt` and forgets the new name. `problem` should return the line to print to standard error, but it reads `args[1]`, which doesn't exist, and the program stops. Return `usage: rename OLD NEW` unless there are exactly two arguments. The rest of `problem` is fine."
             starter: r#"namespace exercise
 
 pub fn problem(args: Vec<str>) -> Option<str> {
@@ -326,7 +360,7 @@ test "too few or too many names" {
             id: "arguments-2"
             concept: "arguments"
             title: "Find an option"
-            prompt: "`count` returns the number of words among the arguments. With the option `--long`, it should count only words with more than 4 letters, so `tea --long coffee` gives 1. The option can come anywhere, and it isn't a word to count. `args.contains(..)` tells you whether a text is in the list. `len()` gives the number of letters, as long as none of them has an accent."
+            prompt: "`count` returns the number of words among the arguments. Add an option: if one of the arguments is `--long`, count only words with more than 4 letters, so `tea --long coffee` gives 1. `--long` can be anywhere in the list and is never counted itself. `args.contains(..)` tells you if it is there. `len()` counts bytes, but none of the words have accents, so that's also the number of letters."
             starter: r#"namespace exercise
 
 pub fn count(args: Vec<str>) -> u64 {
@@ -363,7 +397,7 @@ test "with the option, only long words count" {
             id: "namespaces-1"
             concept: "namespaces"
             title: "Use the full name"
-            prompt: "`describe` should return a distance as text, such as `42 km`. The compiler rejects it, because `to_km` is in another namespace. Use its full name."
+            prompt: "`describe(42000)` should return `42 km`. There is a function that converts metres, `to_km`, but it is in another namespace, so its short name doesn't work here."
             error: "unbound_name"
             starter: r#"namespace exercise.units
 
@@ -396,38 +430,38 @@ test "returns kilometres" {
             id: "namespaces-2"
             concept: "namespaces"
             title: "Two functions with one name"
-            prompt: "`is_cheaper` should tell whether the train costs less than the car for a distance. It always returns `false`, because both calls of `cost` reach the same function. Make it compare the train with the car."
-            starter: r#"namespace exercise.car
+            prompt: "A swimming pool opens earlier in summer than in winter, and `earlier` should return by how many hours. It always returns 0, because both calls reach the same `opens`. Take the opening hour in winter, and subtract the one in summer."
+            starter: r#"namespace exercise.winter
 
-/// The cost in cents.
-pub fn cost(km: u64) -> u64 { km * 12 }
+/// The hour at which the pool opens.
+pub fn opens(weekend: bool) -> u64 { if weekend { 11 } else { 9 } }
 
-namespace exercise.train
+namespace exercise.summer
 
-/// The cost in cents.
-pub fn cost(km: u64) -> u64 { 500 + km * 8 }
+/// The hour at which the pool opens.
+pub fn opens(weekend: bool) -> u64 { if weekend { 8 } else { 7 } }
 
-/// Whether the train costs less than the car.
-pub fn is_cheaper(km: u64) -> bool { cost(km) < cost(km) }
+/// How many hours earlier the pool opens in summer than in winter.
+pub fn earlier(weekend: bool) -> u64 { opens(weekend) - opens(weekend) }
 "#
-            solution: r#"namespace exercise.car
+            solution: r#"namespace exercise.winter
 
-/// The cost in cents.
-pub fn cost(km: u64) -> u64 { km * 12 }
+/// The hour at which the pool opens.
+pub fn opens(weekend: bool) -> u64 { if weekend { 11 } else { 9 } }
 
-namespace exercise.train
+namespace exercise.summer
 
-/// The cost in cents.
-pub fn cost(km: u64) -> u64 { 500 + km * 8 }
+/// The hour at which the pool opens.
+pub fn opens(weekend: bool) -> u64 { if weekend { 8 } else { 7 } }
 
-/// Whether the train costs less than the car.
-pub fn is_cheaper(km: u64) -> bool { cost(km) < exercise.car.cost(km) }
+/// How many hours earlier the pool opens in summer than in winter.
+pub fn earlier(weekend: bool) -> u64 { exercise.winter.opens(weekend) - opens(weekend) }
 "#
             tests: r#"namespace exercise
 
-test "the train is cheaper for long trips" {
-    assert exercise.train.is_cheaper(200)
-    assert !exercise.train.is_cheaper(50)
+test "the summer hour is subtracted from the winter hour" {
+    assert exercise.summer.earlier(true) == 3
+    assert exercise.summer.earlier(false) == 2
 }
 "#
         },
@@ -435,7 +469,7 @@ test "the train is cheaper for long trips" {
             id: "packages-1"
             concept: "packages"
             title: "Use a library"
-            prompt: "`total` returns the sum of some prices as text. The prices are in cents, and 205 cents should give `2.05`, but it returns `2.5`. The library `money` has a function that gets this right. An exercise is a single package, so you find the code of `money` in the tests file. Call that function in `total`."
+            prompt: "`total` adds up prices in cents and returns the sum as text. For 205 cents that should be `2.05`, but it is `2.5`. The library `money` has a function that gets this right, so call that one. An exercise has only one package, which is why the code of `money` is in the tests file."
             starter: r#"namespace exercise
 
 pub fn total(prices: Vec<u64>) -> str {
@@ -475,7 +509,7 @@ test "the cents always have two digits" {
             id: "visibility-1"
             concept: "visibility"
             title: "Leave a private field alone"
-            prompt: "`commute` drives a car to work and back. It adds the distance to `km` itself, and the compiler rejects that, because `km` is `priv` and `commute` is in another namespace. `Car` has a method for this. Use it."
+            prompt: "`commute` drives a car to work and back, and adds the distance to `km` directly. It isn't allowed to, because `km` is `priv` and `commute` is in another namespace. Look for a method of `Car` that does the same."
             error: "sealed_field_write"
             starter: r#"namespace exercise.garage
 
@@ -521,7 +555,7 @@ test "two days of driving to work" {
             id: "visibility-2"
             concept: "visibility"
             title: "Use what is public"
-            prompt: "`ticket` should return the text on a cinema ticket, such as `Nosferatu, row 3, seat 4`. It calls `seats.row`, which is `priv`, and the text leaves out the seat. Read the namespace `seats` in the tests file. It has one `pub` function, which returns the row and the seat together."
+            prompt: "`ticket` should return something like `Nosferatu, row 3, seat 4`. The code leaves out the seat. It doesn't compile either, because `seats.row` is `priv`. The namespace `seats` is in the tests file. Read it, and use the function that is `pub`."
             error: "unbound_name"
             starter: r#"namespace exercise
 
@@ -558,7 +592,7 @@ test "a ticket has the film, the row and the seat" {
             id: "capabilities-1"
             concept: "capabilities"
             title: "Let the caller provide the layer"
-            prompt: "`report` is part of a library with `caps: []`, so it isn't allowed to provide `std.sys.SystemStdio`, the real layer for printing. Don't provide a layer here. Say in the signature which service `report` needs, so that the caller provides it."
+            prompt: "`report` belongs to a library with `caps: []`, so the compiler won't let it provide `std.sys.SystemStdio`, the layer that really prints. Leave that to the caller: take out the `provide` block, and say in the signature which service `report` needs."
             error: "service_wiring"
             starter: r#"namespace exercise
 
