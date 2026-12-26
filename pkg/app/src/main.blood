@@ -10,13 +10,13 @@ priv const USAGE: str = "usage: bloodletter mcp          serve an AI app over st
 priv const MAX_LINE_BYTES: u64 = 4_194_304
 
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         provide { Compiler.Live(Toolchain.find()) } { run() }
     }
 }
 
 /// Does what the arguments ask, for the program's `main` and the desktop app's.
-pub fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+pub fn run() -> u8 needs { Compiler, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
     let args = std.os.args()
     let command = if args.len() > 0 { args[0].clone() } else { "" }
     try {
@@ -57,38 +57,58 @@ priv fn serve(beside: bool) needs { Compiler, std.sys.Clock, std.sys.Env, std.sy
     }
 }
 
+/// What `verify` checks: the example of a lesson, or an exercise.
+priv enum Item {
+    Example(bloodletter.core.Concept)
+    Exercise(bloodletter.core.Exercise)
+}
+
 /// Checks the lessons' examples and the built-in exercises that `wanted` names, or all of them, and
 /// prints what is wrong. A name is the id of a subject, a concept or an exercise.
-priv fn verify(wanted: Vec<str>) -> u8 needs { Compiler, std.sys.Stdio } fails { Trouble, std.sys.IoError } {
-    let used: Vec<str> = []
-    let bad: u64 = 0
-    for s in bloodletter.lessons.subjects() {
+priv fn verify(wanted: Vec<str>) -> u8 needs { Compiler, std.sys.Stdio, std.tasks.Tasks } fails { Trouble, std.sys.IoError } {
+    let known: Vec<str> = []
+    let subjects: Vec<Vec<Item>> = []
+    for s in move bloodletter.lessons.subjects() {
+        let items: Vec<Item> = []
+        known.push(s.id.clone())
         for c in s.concepts {
-            let named = false
-            for id in wanted {
-                if id == s.id || id == c.id {
-                    named = true
-                    used.push(id.clone())
-                }
-            }
-            if named || wanted.is_empty() { if !show(c.id, problems_of_example(c)?)? { bad += 1 } }
+            known.push(c.id.clone())
+            if wanted.is_empty() || wanted.contains(s.id) || wanted.contains(c.id) { items.push(.Example(c.clone())) }
         }
         for e in s.exercises {
-            let named = false
-            for id in wanted {
-                if id == s.id || id == e.concept || id == e.id {
-                    named = true
-                    used.push(id.clone())
-                }
-            }
-            if !named && !wanted.is_empty() { continue }
-            if !show(e.id, problems_of(e)?)? { bad += 1 }
+            known.push(e.id.clone())
+            if wanted.is_empty() || wanted.contains(s.id) || wanted.contains(e.concept) || wanted.contains(e.id) { items.push(.Exercise(e.clone())) }
         }
+        subjects.push(move items)
     }
     for id in wanted {
-        if !used.contains(id) { fail Trouble { message: "No built-in subject, concept or exercise is called `$id`." } }
+        if !known.contains(id) { fail Trouble { message: "No built-in subject, concept or exercise is called `$id`." } }
+    }
+    // Otherwise each of the first checks would prepare the library for itself.
+    Compiler.prepare()?
+    let bad: u64 = 0
+    for items in subjects {
+        let found = std.tasks.par_map_dynamic(items, 1) { item => problems_of_item(item) }
+        for i in 0..items.len() {
+            let id = match items[i] { .Example(c) => c.id.clone(), .Exercise(e) => e.id.clone() }
+            match found[i] {
+                .Ok(problems) => if !show(id, problems)? { bad += 1 },
+                .Err(trouble) => fail Trouble { message: trouble.message.clone() },
+            }
+        }
     }
     if bad == 0 { 0 } else { 1 }
+}
+
+priv fn problems_of_item(item: Item) -> std.Result<Vec<str>, Trouble> needs { Compiler } {
+    try {
+        .Ok(match item {
+            .Example(c) => problems_of_example(c)?,
+            .Exercise(e) => problems_of(e)?,
+        })
+    } catch {
+        Trouble { message } => .Err(Trouble { message })
+    }
 }
 
 /// Prints the result for `id`, and says whether it is fine.

@@ -15,12 +15,12 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   version:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     outputs:
       new: ${{ steps.look.outputs.new }}
     steps:
@@ -39,17 +39,11 @@ jobs:
     needs: version
     if: github.event_name == 'pull_request' || needs.version.outputs.new
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 26 }
-      - run: tools/setup.sh
-      - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - run: npm ci --ignore-scripts
-        working-directory: web
-      - run: tools/web-assets.sh
+      - uses: ./.github/actions/web
       - run: npm test
         working-directory: web
       - run: npm run build
@@ -64,7 +58,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -84,13 +78,20 @@ jobs:
       matrix:
         runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-22.04-arm, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: package-*, path: out, merge-multiple: true }
+      # GitHub's computers get Ubuntu's packages from Azure, which is sometimes too slow. Ubuntu's own server
+      # is the next one in the list.
       - run: |
+          package=./out/$(ls out | grep "_$(dpkg --print-architecture).deb")
           sudo apt-get update
-          sudo apt-get install -y xvfb xdotool "./out/$(ls out | grep "_$(dpkg --print-architecture).deb")"
+          if ! sudo timeout 60 apt-get install -y --download-only xvfb xdotool "$package"; then
+            find /etc/apt -name apt-mirrors.txt -exec sudo sed -i /azure/d {} +
+            sudo apt-get update
+          fi
+          sudo apt-get install -y xvfb xdotool "$package"
       - name: Every exercise
         run: |
           mkdir "$RUNNER_TEMP/home"
@@ -109,7 +110,7 @@ jobs:
   mac:
     needs: pages
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -124,7 +125,7 @@ jobs:
   install-mac:
     needs: mac
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: mac, path: out }
@@ -150,7 +151,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [version, install]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
     permissions:
       contents: write
     steps:

@@ -26,7 +26,7 @@ tools/package.sh                # the desktop app, in out/app and as a package
 
 The website's compiler is the npm package [`blood-web`](https://github.com/vibesdotdev/blood-web). Change the compiler there, not here. Its Blood version has to be the one this repo is pinned to, and `npm test` checks that.
 
-`npm run test:browsers` in `web` makes a first visit to the built website in Chromium, Firefox and WebKit. `BROWSERS=chromium` tries only that one.
+`npm run test:browsers` in `web` makes a first visit to the built website in Chromium, Firefox and WebKit. `BROWSERS=chromium` tries only that one. The `check` workflow runs it in Playwright's container image, which has all three.
 
 `npm run test:live` in `web` tries the tutor with a real model: set `TUTOR_ADDRESS`, `TUTOR_MODEL` and, if needed, `TUTOR_KEY`. The `tutor` workflow does the same on GitHub.
 
@@ -78,6 +78,7 @@ Write for someone who is new to programming, in a way that doesn't slow down som
 ## Changes
 
 - Work on a branch and open a pull request. The `check` workflow must pass.
+- Every job in a workflow has a `timeout-minutes` of 10 at most. About three times what it normally takes is enough: some of GitHub's computers are twice as slow as others. If a job gets too slow, split it into jobs that run at the same time.
 - Say in the pull request what you tested and what you didn't.
 - Never commit keys, tokens or a learner's progress file.
 - Committed files hold no personal names, quotes from conversations or dated decision notes. State the rule itself.

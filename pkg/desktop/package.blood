@@ -6,7 +6,7 @@ Package {
     entry: "bloodletter.desktop.main"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     deps: [
-        Dep { name: "bloodletter.app", caps: [.Clock, .Env, .Fs, .Process, .Stdio] }
+        Dep { name: "bloodletter.app", caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio] }
         Dep { name: "bloodletter.core" }
         Dep { name: "bloodletter.study" }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
