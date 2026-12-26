@@ -1,6 +1,7 @@
 # Builds the desktop app for Linux and publishes it as a release, whenever `main` has a version
 # that isn't out yet. The version comes from pkg/app/src/mcp.blood.
-# A pull request that changes how the app is packaged runs all of it except the last step.
+# A pull request that raises the version or changes how the app is packaged runs all of it except the last
+# step.
 name: release
 
 on:
@@ -8,7 +9,7 @@ on:
     branches: [main]
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/release.yml, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/mac/**, pkg/desktop/native/**]
+    paths: [.github/workflows/release.yml, pkg/app/src/mcp.blood, tools/package.sh, pkg/desktop/linux/**, pkg/desktop/mac/**, pkg/desktop/native/**]
 
 permissions:
   contents: read
