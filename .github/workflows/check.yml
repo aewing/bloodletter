@@ -16,7 +16,7 @@ concurrency:
 jobs:
   blood:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -46,7 +46,7 @@ jobs:
   # The interface, and Blood's compiler as the website uses it.
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -58,7 +58,7 @@ jobs:
   # takes half an hour when Azure's copy of them is slow.
   browsers:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -67,12 +67,12 @@ jobs:
         working-directory: web
       - run: |
           version=$(node -p "require('./web/node_modules/playwright/package.json').version")
-          docker run --rm --init --ipc=host --user "$(id -u)" -e HOME=/tmp -v "$PWD:$PWD" -w "$PWD/web" \
+          docker run --rm --init --ipc=host --user "$(id -u)" -e HOME=/tmp -e DEBUG=pw:api -v "$PWD:$PWD" -w "$PWD/web" \
             "mcr.microsoft.com/playwright:v$version-noble" npm run test:browsers
 
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

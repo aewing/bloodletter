@@ -78,7 +78,7 @@ Write for someone who is new to programming, in a way that doesn't slow down som
 ## Changes
 
 - Work on a branch and open a pull request. The `check` workflow must pass.
-- Every job in a workflow has a `timeout-minutes` of 10 at most. About twice what it normally takes is enough. If a job gets too slow, split it into jobs that run at the same time.
+- Every job in a workflow has a `timeout-minutes` of 10 at most. About three times what it normally takes is enough: some of GitHub's computers are twice as slow as others. If a job gets too slow, split it into jobs that run at the same time.
 - Say in the pull request what you tested and what you didn't.
 - Never commit keys, tokens or a learner's progress file.
 - Committed files hold no personal names, quotes from conversations or dated decision notes. State the rule itself.

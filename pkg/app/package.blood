@@ -3,7 +3,7 @@ Package {
     name: "bloodletter.app"
     src: "src"
     entry: "bloodletter.app.main"
-    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+    caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio]
     deps: [
         Dep { name: "bloodletter.core" }
         Dep { name: "bloodletter.lessons" }
