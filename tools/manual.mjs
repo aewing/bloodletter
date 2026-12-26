@@ -2,7 +2,7 @@
 // library from `web/manual/library.txt`, with the real signatures, and Blood's own guides. The guides are
 // written for AI agents and experienced developers. It stops if a function doesn't exist or an example fails.
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,15 +34,17 @@ const { BLOOD_CC, ...env } = process.env;
 
 /** Runs the examples of some pages, in a package of their own. */
 async function tryExamples(pages, ...options) {
-	const dir = mkdtempSync(join(tmpdir(), 'bloodletter-manual-'));
+	const work = mkdtempSync(join(tmpdir(), 'bloodletter-manual-'));
+	const dir = join(work, 'package');
 	try {
+		mkdirSync(dir);
 		writeFileSync(join(dir, 'package.blood'), 'Package { name: "library", caps: [], test_caps: [] }\n');
 		writeFileSync(join(dir, 'library.blood'), testsOf(pages));
-		await promisify(execFile)(program, ['test', ...options], { cwd: dir, env });
+		await promisify(execFile)(program, ['test', ...options], { cwd: dir, env: { ...env, BLOOD_DB: join(work, 'store') } });
 	} catch (error) {
 		throw Error(`An example in library.txt is wrong:\n${error.stdout ?? ''}${error.stderr ?? error.message}`);
 	} finally {
-		rmSync(dir, { recursive: true });
+		rmSync(work, { recursive: true });
 	}
 }
 await Promise.all([
