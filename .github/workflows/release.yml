@@ -87,7 +87,7 @@ jobs:
       - run: |
           package=./out/$(ls out | grep "_$(dpkg --print-architecture).deb")
           sudo apt-get update
-          if ! sudo timeout 1 apt-get install -y --download-only xvfb xdotool "$package"; then
+          if ! sudo timeout 60 apt-get install -y --download-only xvfb xdotool "$package"; then
             find /etc/apt -name apt-mirrors.txt -exec sudo sed -i /azure/d {} +
             sudo apt-get update
           fi
