@@ -1,0 +1,16 @@
+name: web
+description: Gets Node, Blood and the packages, and builds what the interface needs before Vite runs.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with: { node-version: 26 }
+    - run: tools/setup.sh
+      shell: sh
+    - run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      shell: sh
+    - run: npm ci --ignore-scripts
+      shell: sh
+      working-directory: web
+    - run: tools/web-assets.sh
+      shell: sh
