@@ -72,13 +72,13 @@ pub layer Compiler.Live(tools: Toolchain): Compiler needs { std.sys.Fs, std.sys.
     fn guide(topic: str) -> str fails { Trouble } {
         // A topic is an argument to `blood`, so nothing that looks like a flag may pass.
         if !bloodletter.core.is_id(topic) { fail Trouble { message: "`$topic` isn't a topic of the manual. `list` shows the topics." } }
-        let out = run_blood(tools, ["guide", topic.clone()], ANYWHERE, tools.tmp)?
+        let out = run_blood(tools, ["guide", topic.clone()], .None)?
         if out.status is .Code(0) { return out.stdout.clone() }
         fail Trouble { message: "The manual has no topic `$topic`. `list` shows the topics." }
     }
 
     fn version() -> str fails { Trouble } {
-        let out = run_blood(tools, ["--version"], ANYWHERE, tools.tmp)?
+        let out = run_blood(tools, ["--version"], .None)?
         let words = out.stdout.split(" ")
         if words.len() < 2 { fail Trouble { message: "`blood --version` gave no version." } }
         words[1].trim()
@@ -94,19 +94,17 @@ priv fn judge_package(tools: Toolchain, manifest: str, code: str, tests: str) ->
         let dir = std.r#test.TempDir.new_in(tools.tmp, "bloodletter")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let path = dir.path().clone()
-        std.sys.write_text("$path/package.blood", manifest)?
-        std.sys.write_text("$path/exercise.blood", code)?
-        std.sys.write_text("$path/exercise_tests.blood", tests)?
-        std.sys.Fs.make_dir_all("$path/tmp")?
-        let checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+        write_package(path, manifest, code)?
+        std.sys.write_text("$path/package/exercise_tests.blood", tests)?
+        let checked = run_blood(tools, ["--json", "check"], .Some(path.clone()))?
         if checked.stdout.trim() == "" {
             // It was stopped, either by this code or while it prepared its library.
             prepare_library(tools)?
-            checked = run_blood(tools, ["--json", "check"], path, "$path/tmp")?
+            checked = run_blood(tools, ["--json", "check"], .Some(path.clone()))?
         }
         if bloodletter.core.verdict_of_check(checked.stdout) is .Some(v) { return v }
         // Blood's own engine runs the tests, so nobody needs a C compiler.
-        let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], path, "$path/tmp")?
+        let tested = run_blood(tools, ["--json", "test", "--engine", "vm", "--timeout", TEST_SECONDS], .Some(path.clone()))?
         if bloodletter.core.verdict_of_test(tested.stdout) is .Some(v) { return v }
         fail Trouble { message: "Blood gave an answer that Bloodletter can't read:\n${tested.stdout}${tested.stderr}" }
     } catch {
@@ -120,28 +118,42 @@ priv fn prepare_library(tools: Toolchain) needs { std.sys.Fs, std.sys.Process } 
         let dir = std.r#test.TempDir.new_in(tools.tmp, "bloodletter")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let path = dir.path().clone()
-        std.sys.write_text("$path/package.blood", EXERCISE_PACKAGE)?
-        std.sys.write_text("$path/exercise.blood", "namespace exercise\n")?
-        std.sys.Fs.make_dir_all("$path/tmp")?
-        let _ = run_blood_within(tools, ["--json", "check"], path, "$path/tmp", PREPARING, PREPARE_LIMIT_NS)?
+        write_package(path, EXERCISE_PACKAGE, "namespace exercise\n")?
+        let _ = run_blood_within(tools, ["--json", "check"], .Some(path.clone()), PREPARING, PREPARE_LIMIT_NS)?
     } catch {
         std.sys.IoError { kind, path } => fail trouble_from_io(kind, path),
         Trouble { message } => fail Trouble { message },
     }
 }
 
-/// A folder outside every project. Blood obeys the `workspace.blood` of the folder it runs in, and
-/// the AI app may have started us inside a project that asks for another version of Blood.
-priv const ANYWHERE: str = "/"
-
-/// Runs `blood` in `dir` with only the environment it needs. It puts temporary files in `tmp`.
-priv fn run_blood(tools: Toolchain, args: Vec<str>, dir: str, tmp: str) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
-    run_blood_within(tools, args, dir, tmp, LIMITED, RUN_LIMIT_NS)?
+/// Writes a package with `code` into the temporary folder `work`. Blood keeps its own files beside the
+/// package, because it refuses to keep them in it.
+priv fn write_package(work: str, manifest: str, code: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for part in ["package", "store", "tmp"] { std.sys.Fs.make_dir_all("$work/$part")? }
+    std.sys.write_text("$work/package/package.blood", manifest)?
+    std.sys.write_text("$work/package/exercise.blood", code)?
 }
 
-priv fn run_blood_within(tools: Toolchain, args: Vec<str>, dir: str, tmp: str, limits: str, limit_ns: u64) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
+/// Runs `blood` with only the environment it needs, on the package in the temporary folder `work` if
+/// there is one.
+priv fn run_blood(tools: Toolchain, args: Vec<str>, work: Option<str>) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
+    run_blood_within(tools, args, work, LIMITED, RUN_LIMIT_NS)?
+}
+
+priv fn run_blood_within(tools: Toolchain, args: Vec<str>, work: Option<str>, limits: str, limit_ns: u64) -> std.sys.Output needs { std.sys.Process } fails { Trouble } {
     let env = tools.env.clone()
-    env.push("TMPDIR=$tmp")
+    // Blood obeys the `workspace.blood` of the folder it runs in, and the AI app may have started us inside
+    // a project that asks for another version of Blood. This folder is outside every project.
+    let dir = "/"
+    if work is .Some(path) {
+        dir = "$path/package"
+        env.push("TMPDIR=$path/tmp")
+        // Otherwise Blood keeps more than 100 MB in the learner's home folder for each package it checks,
+        // and never removes them.
+        env.push("BLOOD_DB=$path/store")
+    } else {
+        env.push("TMPDIR=${tools.tmp}")
+    }
     let program = tools.program.clone()
     let missing = "Can't run Blood at `$program`. Install Bloodletter again, or set BLOODLETTER_BLOOD to the path of a Blood compiler."
     let words: Vec<str> = ["-c", limits.clone(), "sh", program]
@@ -150,7 +162,7 @@ priv fn run_blood_within(tools: Toolchain, args: Vec<str>, dir: str, tmp: str, l
         std.sys.Process.run_status(std.sys.Command {
             program: "/bin/sh",
             args: move words,
-            cwd: dir.clone(),
+            cwd: move dir,
             env: .Some(move env),
             stdout: .Capture,
             stderr: .Capture,

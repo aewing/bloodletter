@@ -82,6 +82,10 @@ def check(name, ok, seen):
         sys.exit(1)
 
 
+def size_of(folder):
+    return sum(os.lstat(os.path.join(place, name)).st_size for place, _, names in os.walk(folder) for name in names)
+
+
 def main():
     program = os.path.abspath(sys.argv[1])
     with tempfile.TemporaryDirectory() as home:
@@ -211,6 +215,18 @@ def main():
         check("two apps at once lose nothing", text.count("Explained, not solved yet") == 10, text)
         for app in apps:
             app.close()
+
+    # The learner's computer, where nothing is prepared yet.
+    with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as user:
+        blood = os.environ.get("BLOODLETTER_BLOOD") or os.path.expanduser("~/.blood/bin/blood")
+        c = Client(program, home, HOME=user, BLOODLETTER_BLOOD=blood)
+        failed, text = c.call("submit_answer", exercise="borrow-1", code=WRONG, hinted=False)
+        check("prepares a new computer by itself", "a test fails" in text, text)
+        before = size_of(user)
+        for code in (BROKEN, WRONG, FIXED):
+            failed, text = c.call("submit_answer", exercise="borrow-1", code=code, hinted=False)
+        check("keeps nothing of an answer", text.startswith("Passed") and size_of(user) - before < 1_000_000, f"{text}\n{size_of(user) - before} bytes more")
+        c.close()
     print("the whole lesson works")
 
 
