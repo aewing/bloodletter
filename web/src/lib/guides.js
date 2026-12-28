@@ -17,5 +17,6 @@ export const guides = {
 	ffi: ['C code and WebAssembly', 'Calling C, being called from C, and WebAssembly builds.'],
 	style: ['Style', 'Common ways to write things, and ones to avoid.'],
 	naming: ['Naming', "The words that Blood's own code uses, and when."],
-	traps: ['Common mistakes', 'Compiler and runtime problems, and what Blood cannot do yet.']
+	traps: ['Common mistakes', 'Compiler and runtime problems, and what Blood cannot do yet.'],
+	upgrading: ['Upgrading', 'Moving a program to a newer version of Blood.']
 };

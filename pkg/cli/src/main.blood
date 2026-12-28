@@ -1,0 +1,7 @@
+namespace bloodletter.cli
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        provide { bloodletter.app.Compiler.Live(bloodletter.app.Toolchain.find()) } { bloodletter.app.run() }
+    }
+}

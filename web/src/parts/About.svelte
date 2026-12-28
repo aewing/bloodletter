@@ -15,7 +15,7 @@
 	<div class="prose">
 		<h1>About Blood and this course</h1>
 		<p>
-			<a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a> is a systems programming language: programs in it compile
+			<a href="https://github.com/anomalyco/blood" target="_blank" rel="noreferrer">Blood</a> is a general-purpose programming language: programs in it compile
 			to native code or WebAssembly. Like Rust, it checks at compile time who owns each value, so it needs no garbage collector. Unlike Rust, it has no
 			lifetime parameters. A function also lists the services it uses, such as files or the clock, so that tests can replace them.
 		</p>

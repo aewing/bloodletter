@@ -37,6 +37,7 @@ pub fn join(mut team: Team, name: str) {
     while i < team.names.len() { team.names.push("${team.names[i]}!"); i += 1 }
 }
 """
+CIRCULAR = FIXED.replace("    team", "    join(mut team, name)\n    team", 1)
 ENDLESS = FIXED.replace("    team", "    while true {}\n    team", 1)
 READS_FILES = FIXED.replace(
     "    team", '    provide { std.sys.Host } { let _ = std.sys.Fs.read_text("/etc/hostname") ?? "" }\n    team', 1
@@ -115,6 +116,8 @@ def main():
         check("explains a failed test", "a test fails" in text, text)
         failed, text = submit(ENDLESS)
         check("stops an endless loop", "Not yet" in text and "never ends" in text, text)
+        failed, text = submit(CIRCULAR)
+        check("stops a function that keeps calling itself", "Not yet" in text and "calls itself" in text, text)
         failed, text = submit(GREEDY)
         check("stops an answer that eats memory", "Not yet" in text and "too much memory" in text, text)
         failed, text = submit(READS_FILES)

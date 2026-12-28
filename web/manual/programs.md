@@ -51,15 +51,17 @@ Workspace {
 }
 ```
 
-`trip` can use `fuel` once its manifest has `deps: [Dep { name: "fuel" }]`. Enter `blood run` in the folder `trip`, because `fuel` has nothing to start.
+`trip` can use `fuel` once its manifest has `deps: [Dep { name: "fuel" }]`. Otherwise the compiler reports `undeclared_dep`. Enter `blood run` in the folder `trip`, because `fuel` has nothing to start.
 
 Code in `trip` then calls `fuel.litres`. If `trip` also has a namespace `trip.fuel`, `fuel.litres` means the function in that one, so give one of the two another name.
+
+A program can't be a library at the same time. If another package lists your program in its `deps`, Blood rejects the services that the program's `main` needs, with the error `service_wiring`. Move the code that both use to a library.
 
 If namespaces in different files of a library share a function, it can't be `priv`. There is no word for "only this package", so other packages can use that function too.
 
 ## Packages by others
 
-Blood has packages of its own, such as `csv` for tables and `md` for Markdown. `blood guide packages` lists them. `blood pkg add csv` adds `Dep { name: "csv", source: .Blood }` to the manifest and downloads the package, in the version that belongs to your Blood.
+Blood has packages of its own, such as `csv` for tables and `md` for Markdown. `blood guide packages` lists them, and `blood pkg search markdown` finds the ones about Markdown. `blood pkg add csv` adds `Dep { name: "csv", source: .Blood }` to the manifest and downloads the package, in the version that belongs to your Blood.
 
 Anyone can publish a package in a Git repository, a place on the web where code is kept. For a package on GitHub, name the owner, the repository and the version:
 

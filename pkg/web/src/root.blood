@@ -60,11 +60,11 @@ pub fn study_sidestepped(exercise: [u8], code: [u8]) -> u64 {
 /// `markdown` as HTML. HTML inside it is escaped.
 @export("study_html")
 pub fn study_html(markdown: [u8]) -> u64 {
-    let out = md.Out.new(markdown.len() * 2 + 64)
+    let out = Vec.with_capacity<u8>(markdown.len() * 2 + 64)
     let page = md.Renderer.html(md.Options.gfm())
     page.feed(markdown, mut out)
     page.finish_into(mut out)
-    answer(out.finish())
+    answer(out.into_str_lossy())
 }
 
 @export("study_len")

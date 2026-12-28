@@ -21,7 +21,7 @@
 			<div>
 				<h1>Learn the Blood programming language</h1>
 				<div class="prose">
-					<p>Blood is a new systems programming language. Its programs compile to native code or WebAssembly.</p>
+					<p>Blood is a new general-purpose programming language. Its programs compile to native code or WebAssembly.</p>
 					<p>
 						Bloodletter is a free course with short lessons and exercises. Blood's own compiler checks your code
 						{desktop ? 'on this computer. You need no account.' : 'in this page, so there is nothing to install. You need no account.'}

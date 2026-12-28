@@ -11,7 +11,7 @@ export PATH="$HOME/.blood/bin:$PATH"
 blood check                     # types and ownership
 blood test                      # all tests; add -k NAME for one
 blood lint                      # before finishing
-blood build pkg/app -o out/bloodletter
+blood build pkg/cli -o out/bloodletter
 out/bloodletter verify          # the built-in exercises; add a subject, concept or exercise for fewer
 tools/lesson_test.py out/bloodletter    # a whole lesson, as an AI app would do it
 ```

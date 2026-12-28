@@ -1,8 +1,7 @@
-/// The local program: runs the compiler, keeps progress and speaks MCP.
+/// What the command and the desktop app share: runs the compiler, keeps progress and speaks MCP.
 Package {
     name: "bloodletter.app"
     src: "src"
-    entry: "bloodletter.app.main"
     caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio]
     deps: [
         Dep { name: "bloodletter.core" }

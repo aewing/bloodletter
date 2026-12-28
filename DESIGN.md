@@ -24,7 +24,8 @@ One interface, the rules and lessons in Blood, and two ways to run them.
 | Interface (`web/`) | Svelte, compiled by Blood Runes, with Monaco as the code editor. |
 | Website | The interface, `bloodletter.web` and Blood's compiler, all in the page. Static files, no server. |
 | Desktop app (`bloodletter.desktop`) | One Blood program: a native window with the system's web view, the compiler beside it, the stored progress, the tools for AI agents, and the learner's own AI programs. |
-| `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and for a command of its own. |
+| `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and the command. |
+| `bloodletter.cli` | The command `bloodletter`, which is the program without a window. |
 | [`blood-web`](https://github.com/vibesdotdev/blood-web) | Blood's compiler for web pages, as an npm package with its own repository. |
 | [`monaco-blood`](https://github.com/aewing/monaco-blood) | Blood support for Monaco, as an npm package with its own repository. |
 
