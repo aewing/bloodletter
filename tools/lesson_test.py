@@ -221,8 +221,10 @@ def main():
 
     # The learner's computer, where nothing is prepared yet.
     with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as user:
+        # A packaged app has its own compiler and has to find it. Any other finds ours only if told.
+        packaged = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(program))), "lib/bloodletter/blood")
         blood = os.environ.get("BLOODLETTER_BLOOD") or os.path.expanduser("~/.blood/bin/blood")
-        c = Client(program, home, HOME=user, BLOODLETTER_BLOOD=blood)
+        c = Client(program, home, HOME=user, **({} if os.path.exists(packaged) else {"BLOODLETTER_BLOOD": blood}))
         failed, text = c.call("submit_answer", exercise="borrow-1", code=WRONG, hinted=False)
         check("prepares a new computer by itself", "a test fails" in text, text)
         before = size_of(user)
