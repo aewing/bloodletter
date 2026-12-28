@@ -1,0 +1,9 @@
+/// The `bloodletter` command: the local program without a window. It is a package of its own because
+/// Blood gives the whole machine only to a program that no other package depends on.
+Package {
+    name: "bloodletter.cli"
+    src: "src"
+    entry: "bloodletter.cli.main"
+    caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio]
+    deps: [Dep { name: "bloodletter.app", caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio] }]
+}

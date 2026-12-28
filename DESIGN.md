@@ -24,7 +24,8 @@ One interface, the rules and lessons in Blood, and two ways to run them.
 | Interface (`web/`) | Svelte, compiled by Blood Runes, with Monaco as the code editor. |
 | Website | The interface, `bloodletter.web` and Blood's compiler, all in the page. Static files, no server. |
 | Desktop app (`bloodletter.desktop`) | One Blood program: a native window with the system's web view, the compiler beside it, the stored progress, the tools for AI agents, and the learner's own AI programs. |
-| `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and for a command of its own. |
+| `bloodletter.app` | The compiler runner, the store and the MCP server, for the desktop app and the command. |
+| `bloodletter.cli` | The command `bloodletter`, which is the program without a window. |
 | [`blood-web`](https://github.com/vibesdotdev/blood-web) | Blood's compiler for web pages, as an npm package with its own repository. |
 | [`monaco-blood`](https://github.com/aewing/monaco-blood) | Blood support for Monaco, as an npm package with its own repository. |
 
@@ -32,7 +33,7 @@ There is no Electron and no bundled browser. The window uses WebKitGTK on Linux 
 
 It looks like blood-lang.org: the same fonts, black and red, and capitals for headings. It is dark until someone chooses the light theme. The home page says what the course is. Someone who has solved or read nothing yet sees it first, and everyone else goes straight to their next lesson. Code and signatures are never shown in capitals, because Blood tells capitals and small letters apart. A pass is green, so that it doesn't look like an error.
 
-**Website.** The `blood-web` package is Blood's own compiler as WebAssembly. It runs in a worker, checks against the released standard library and gives the same answers as the native compiler for every exercise. It arrives when the learner opens their first exercise, about 17 MB, and stays on their device, as the rest of the site does, so later visits need no connection. A new version arrives in the background. It is used from the next visit or reload, or at once when the learner chooses Update. Learners' code never leaves the page.
+**Website.** The `blood-web` package is Blood's own compiler as WebAssembly. It runs in a worker, checks against the released standard library and gives the same answers as the native compiler for every exercise. It arrives when the learner opens their first exercise, about 18 MB, and stays on their device, as the rest of the site does, so later visits need no connection. A new version arrives in the background. It is used from the next visit or reload, or at once when the learner chooses Update. Learners' code never leaves the page.
 
 **Desktop app.** The window shows the same interface from a private server inside the program. The server listens on the loopback address only, at a random port, and every address starts with a random key, so other pages and other users can't reach it. Browser storage belongs to a port, so the app keeps drafts, settings and keys in its own private files.
 

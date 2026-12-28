@@ -34,7 +34,7 @@
 <main>
 	<div class="page">
 		{#if learner.fresh}
-			<p class="new">Blood is a new systems programming language, and this course starts with the basics. <a href={link('about')}>About Blood and this course</a></p>
+			<p class="new">Blood is a new general-purpose programming language, and this course starts with the basics. <a href={link('about')}>About Blood and this course</a></p>
 		{/if}
 		<p class="status">{status}{#if due}, {due.toLowerCase()}{/if}</p>
 		<h1>{concept.name}</h1>

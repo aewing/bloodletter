@@ -21,11 +21,20 @@ test "a mistake in the code hides what it broke in the tests" {
 }
 
 test "says in plain words why runaway code was stopped" {
-    assert stop_words("the VM stopped without a verdict (trap 7)").contains("never ends")
-    assert stop_words("the VM stopped without a verdict (trap 13)").contains("calls itself")
+    assert stop_words("the VM stopped without a verdict (step_budget_exceeded)").contains("never ends")
+    assert stop_words("the VM stopped without a verdict (host_depth_limit)").contains("calls itself")
+    assert stop_words("the VM stopped without a verdict (heap_budget_exceeded)").contains("@budget")
     assert stop_words("case timed out after 5000 ms").contains("never ends")
     assert stop_words("VM byte cap spent (67108864)").contains("memory")
     assert stop_words("assertion_failed: 1 != 2") == "assertion_failed: 1 != 2"
+}
+
+test "names the failure that ended a test" {
+    let detail = "blood failure: test exercise.reads a number returned error std.Malformed (tag 2), propagated by '?' or 'fail'"
+    assert stop_words(detail) == "A call failed with `std.Malformed`, and the test passed the failure on with `?`."
+    let own = "blood failure: test exercise.t returned error exercise.TooLong (tag 1), propagated by '?' or 'fail'"
+    assert stop_words(own).contains("with `TooLong`,")
+    assert stop_words("blood failure: something new") == "blood failure: something new"
 }
 
 test "an answer that isn't JSON never counts as compiling" {

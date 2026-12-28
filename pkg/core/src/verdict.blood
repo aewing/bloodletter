@@ -60,12 +60,25 @@ pub fn stop_words(detail: str) -> str {
         "bounds_check" => return "bounds_check. An index was past the end."
         _ => {}
     }
-    if detail.contains("(trap 7)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
+    if detail.contains("(step_budget_exceeded)") { return "It ran for too many steps, so it was stopped. Look for a loop that never ends." }
     if detail.contains("timed out") { return "It ran for too long, so it was stopped. Look for a loop that never ends." }
-    if detail.contains("(trap 13)") { return "Too many calls were waiting for each other, so it was stopped. Look for a function that calls itself, or two that call each other." }
-    if detail.contains("(trap 10)") { return "It asked for more memory than its `@budget` allows." }
+    if detail.contains("(host_depth_limit)") { return "Too many calls were waiting for each other, so it was stopped. Look for a function that calls itself, or two that call each other." }
+    if detail.contains("(heap_budget_exceeded)") { return "It asked for more memory than its `@budget` allows." }
     if detail.contains("byte cap spent") { return "It used too much memory, so it was stopped. Look for something that keeps growing." }
+    if failure_of_test(detail) is .Some(failure) { return "A call failed with `$failure`, and the test passed the failure on with `?`." }
     detail.clone()
+}
+
+/// The type of the failure that ended a test, or `.None` if it ended in another way.
+priv fn failure_of_test(detail: str) -> Option<str> {
+    if !detail.starts_with("blood failure: test ") { return .None }
+    let marker = " returned error "
+    let from = (detail.find(marker) ?? detail.len()) + marker.len()
+    let to = detail.find(" (tag ") ?? 0
+    if from >= to { return .None }
+    let name = detail[from..to]
+    let own = "exercise."
+    .Some(if name.starts_with(own) { name[own.len()..].clone() } else { name.clone() })
 }
 
 priv fn parse(json: str) -> Option<std.json.Value> {

@@ -37,6 +37,7 @@ pub fn join(mut team: Team, name: str) {
     while i < team.names.len() { team.names.push("${team.names[i]}!"); i += 1 }
 }
 """
+CIRCULAR = FIXED.replace("    team", "    join(mut team, name)\n    team", 1)
 ENDLESS = FIXED.replace("    team", "    while true {}\n    team", 1)
 READS_FILES = FIXED.replace(
     "    team", '    provide { std.sys.Host } { let _ = std.sys.Fs.read_text("/etc/hostname") ?? "" }\n    team', 1
@@ -115,6 +116,8 @@ def main():
         check("explains a failed test", "a test fails" in text, text)
         failed, text = submit(ENDLESS)
         check("stops an endless loop", "Not yet" in text and "never ends" in text, text)
+        failed, text = submit(CIRCULAR)
+        check("stops a function that keeps calling itself", "Not yet" in text and "calls itself" in text, text)
         failed, text = submit(GREEDY)
         check("stops an answer that eats memory", "Not yet" in text and "too much memory" in text, text)
         failed, text = submit(READS_FILES)
@@ -218,8 +221,10 @@ def main():
 
     # The learner's computer, where nothing is prepared yet.
     with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as user:
+        # A packaged app has its own compiler and has to find it. Any other finds ours only if told.
+        packaged = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(program))), "lib/bloodletter/blood")
         blood = os.environ.get("BLOODLETTER_BLOOD") or os.path.expanduser("~/.blood/bin/blood")
-        c = Client(program, home, HOME=user, BLOODLETTER_BLOOD=blood)
+        c = Client(program, home, HOME=user, **({} if os.path.exists(packaged) else {"BLOODLETTER_BLOOD": blood}))
         failed, text = c.call("submit_answer", exercise="borrow-1", code=WRONG, hinted=False)
         check("prepares a new computer by itself", "a test fails" in text, text)
         before = size_of(user)
