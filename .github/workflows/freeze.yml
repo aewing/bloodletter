@@ -1,0 +1,53 @@
+# Temporary: finds out how often the lesson page freezes in WebKit, and where. Not for main.
+name: freeze
+on:
+  push:
+    branches: [claude/fervent-gates-rd8p5f]
+permissions:
+  contents: read
+concurrency:
+  group: freeze-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/web
+      - run: tools/freeze/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: dists, path: web/dist-*, retention-days: 2 }
+  hunt:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: base1, dist: base }
+          - { label: base2, dist: base }
+          - { label: base3, dist: base }
+          - { label: nosuggest, dist: nosuggest }
+          - { label: nocompiler, dist: nocompiler }
+          - { label: nosw, dist: base, args: --block-sw }
+          - { label: noconcurrentgc, dist: base, docker: -e JSC_useConcurrentGC=false }
+          - { label: noconcurrentjit, dist: base, docker: -e JSC_useConcurrentJIT=false }
+          - { label: noomg, dist: base, docker: -e JSC_useOMGJIT=false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dists, path: web }
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: sudo sysctl -w kernel.yama.ptrace_scope=0; which gdb || { sudo apt-get update -qq; sudo apt-get install -y -qq gdb; } >/dev/null
+      - run: docker pull -q "mcr.microsoft.com/playwright:v$(node -p "require('./web/node_modules/playwright/package.json').version")-noble"
+      - run: tools/freeze/hunt.sh ${{ matrix.label }} "${{ matrix.docker }}" --dist "$PWD/web/dist-${{ matrix.dist }}" --port 4400 --workers 1 --seconds 330 --short ${{ matrix.args }}
+      - if: always()
+        run: for f in out/freeze/trace-*; do [ -f "$f" ] && { echo "::group::$f"; cat "$f"; echo '::endgroup::'; }; done; true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "freeze-${{ matrix.label }}", path: out/freeze, if-no-files-found: ignore, retention-days: 3 }
