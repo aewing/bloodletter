@@ -49,7 +49,7 @@ The tutor sits beside the lesson. It sees the lesson, the learner's code, the te
 
 The tutor's guide and the tools' descriptions are what make an AI a tutor: teach one concept at a time, let the learner write the code, hint before answering, and believe the compiler over its own memory. Change them with the same care as code.
 
-The MCP server speaks two forms of the protocol. Since `2026-07-28` there is no handshake and every request names its version. Earlier versions start with `initialize`. AI apps move at their own speed, so keep both until the older ones are gone.
+The MCP server speaks two forms of the protocol. Since `2026-07-28` there is no handshake and every request names its version. Earlier versions start with `initialize`. AI apps move at their own speed, so keep both until the older ones are gone. We write the server ourselves because Blood's own `mcp` package starts at version `2025-06-18` and refuses several messages on one line, which `2025-03-26` allows. When nobody needs the older versions, use the package.
 
 ## Concepts, exercises and packs
 
