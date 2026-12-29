@@ -18,16 +18,36 @@ const patience = +arg('patience', 8000);
 
 async function once(n) {
 	const browser = await playwright[engine].launch();
-	let where = 'start'; const t0 = Date.now(); const marks = [];
+	let where = 'start', closing = false, crashed = false; const t0 = Date.now(); const marks = [];
 	const mark = (name) => { where = name; marks.push(`${name}@${Date.now() - t0}`); };
 	try {
 		const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(arg('block-sw') ? { serviceWorkers: 'block' } : {}) });
 		const page = await context.newPage();
+		page.on('crash', () => { crashed = true; console.log(`${label} run ${n}: page process crashed at "${where}" after ${Date.now() - t0} ms`); });
+		browser.on('disconnected', () => { if (!closing) console.log(`${label} run ${n}: browser disconnected at "${where}" after ${Date.now() - t0} ms`); });
 		page.on('pageerror', (error) => console.log(`${label}: page error ${error.message}`));
 		if (init) await page.addInitScript({ path: init });
 		if (arg('console')) page.on('console', (m) => console.log(`  [${n}]`, m.text()));
 		await page.goto(home + (arg('direct') ? '#/learn/functions' : ''));
 		if (!arg('direct')) await page.getByRole('link', { name: 'Start the first lesson' }).click();
+		if (arg('hover')) {
+			// Only the pointer, on and off the red button, a little longer than its transition takes.
+			await page.getByRole('heading', { level: 1, name: 'Functions and return values' }).waitFor();
+			await page.locator('.monaco-editor .view-line', { hasText: 'let total' }).waitFor();
+			const button = await page.getByRole('button', { name: 'Check my code' }).boundingBox();
+			tally.runs++;
+			const soon = (promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(Error('no answer')), patience))]);
+			mark('hover');
+			for (let k = 0; Date.now() < until && k < +arg('hover'); k++) {
+				await soon(page.mouse.move(button.x + 20, button.y + 10));
+				await page.waitForTimeout(150);
+				await soon(page.mouse.move(button.x + 20, button.y - 200 - (k % 7)));
+				await soon(page.waitForTimeout(150));
+				await soon(page.evaluate(() => 1));
+				tally.typed = (tally.typed ?? 0) + 1;
+			}
+			return;
+		}
 		const place = () => page.getByRole('button', { name: 'Check my code' }).boundingBox();
 		if (!arg('nofonts')) {
 			await page.getByRole('heading', { level: 1, name: 'Functions and return values' }).waitFor();
@@ -36,7 +56,7 @@ async function once(n) {
 		}
 		mark('first check');
 		await page.getByRole('button', { name: 'Check my code' }).click();
-		await page.getByText("It doesn't compile yet").waitFor({ timeout: 15_000 });
+		await page.getByText("It doesn't compile yet").waitFor({ timeout: 60_000 });
 		if (!arg('nofonts')) { await place(); await page.getByText('You have changed the code since this check.').waitFor({ state: 'detached' }); }
 		page.setDefaultTimeout(patience);
 		mark('click the line');
@@ -49,6 +69,27 @@ async function once(n) {
 		await page.getByText('You have changed the code since this check.').waitFor();
 		mark('second click');
 		await page.getByRole('button', { name: 'Check my code' }).click();
+		if (arg('retype')) {
+			tally.typed = (tally.typed ?? 0) + 1; tally.runs++;
+			for (let k = 1; Date.now() < until && k < +arg('retype'); k++) {
+				await page.getByText("It doesn't compile yet").waitFor();
+				mark(`start over ${k}`);
+				await page.getByRole('button', { name: 'Start over' }).click();
+				await page.getByRole('button', { name: 'Check my code' }).click();
+				await page.getByText("It doesn't compile yet").waitFor();
+				mark(`click the line ${k}`);
+				await page.locator('.monaco-editor .view-line', { hasText: 'let total' }).click();
+				await page.keyboard.press('End');
+				await page.keyboard.press('Enter');
+				mark(`type ${k}`);
+				await page.keyboard.type('total');
+				await page.getByText('You have changed the code since this check.').waitFor();
+				mark(`second click ${k}`);
+				await page.getByRole('button', { name: 'Check my code' }).click();
+				tally.typed++;
+			}
+			return;
+		}
 		if (arg('short')) {
 			mark('after the click');
 			for (let k = 0; k < 8; k++) { await Promise.race([page.evaluate(() => new Promise((done) => setTimeout(done, 60))), new Promise((_, no) => setTimeout(() => no(Error('evaluate got no answer')), patience))]); }
@@ -81,17 +122,18 @@ async function once(n) {
 			tally.typed++;
 		}
 	} catch (error) {
-		if (marks.at(-1)?.startsWith('done') || !/ \d+$/.test(where)) tally.runs++;
-		const alive = await Promise.race([browser.contexts()[0]?.pages()[0]?.evaluate(() => 1).catch(() => 0), new Promise((done) => setTimeout(() => done('no answer'), 4000))]);
-		if (alive === 'no answer') tally.hung++; else tally.other++;
+		if (where !== 'hover' && !/ \d+$/.test(where)) tally.runs++;
+		const alive = crashed ? 'crashed' : await Promise.race([browser.contexts()[0]?.pages()[0]?.evaluate(() => 1).catch(() => 0), new Promise((done) => setTimeout(() => done('no answer'), 4000))]);
+		if (alive === 'no answer') tally.hung++; else if (alive === 'crashed') tally.crashed = (tally.crashed ?? 0) + 1; else tally.other++;
 		console.log(`${label} run ${n}: ${alive === 'no answer' ? 'HUNG' : 'failed'} at "${where}": ${error.message.split('\n')[0]}`);
 		if (alive === 'no answer' && arg('trace')) {
 			// The host sees this file, takes stack traces and removes it.
 			const want = `${arg('trace')}/want-${tally.hung}`;
 			writeFileSync(want, where);
-			for (let k = 0; k < 90 && existsSync(want); k++) await new Promise((done) => setTimeout(done, 1000));
+			for (let k = 0; k < 40 && existsSync(want); k++) await new Promise((done) => setTimeout(done, 500));
 		}
 	} finally {
+		closing = true;
 		// A hung page makes close() wait for half a minute, so don't wait for it.
 		await Promise.race([browser.close(), new Promise((done) => setTimeout(done, 1500))]);
 	}
@@ -99,7 +141,7 @@ async function once(n) {
 let n = 0;
 setInterval(() => console.log(`${label}: so far ${tally.runs} runs, ${tally.hung} hung`), 30_000);
 await Promise.all(Array.from({ length: workers }, async () => { while (Date.now() < until) await once(++n); }));
-const line = `${label}: ${tally.hung} hung, ${tally.other} other failures, of ${tally.runs} pages and ${tally.typed ?? 0} typings that passed (${workers} at a time)`;
+const line = `${label}: ${tally.crashed ?? 0} crashed, ${tally.hung} hung, ${tally.other} other failures, of ${tally.runs} pages and ${tally.typed ?? 0} ${arg('hover') ? 'departures of the pointer' : 'typings'} that passed (${workers} at a time)`;
 console.log(line);
 if (log) appendFileSync(log, line + '\n');
 process.exit(0);

@@ -27,15 +27,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: base1, dist: base }
-          - { label: base2, dist: base }
-          - { label: base3, dist: base }
-          - { label: nosuggest, dist: nosuggest }
-          - { label: nocompiler, dist: nocompiler }
-          - { label: nosw, dist: base, args: --block-sw }
-          - { label: noconcurrentgc, dist: base, docker: -e JSC_useConcurrentGC=false }
-          - { label: noconcurrentjit, dist: base, docker: -e JSC_useConcurrentJIT=false }
-          - { label: noomg, dist: base, docker: -e JSC_useOMGJIT=false }
+          - { label: before-hover, dist: before, args: --workers 3 --hover 100000 }
+          - { label: after-hover1, dist: after, args: --workers 3 --hover 100000 }
+          - { label: after-hover2, dist: after, args: --workers 3 --hover 100000 }
+          - { label: before-type1, dist: before-fast, args: --workers 3 --retype 200 }
+          - { label: before-type2, dist: before-fast, args: --workers 3 --retype 200 }
+          - { label: after-type1, dist: after-fast, args: --workers 3 --retype 200 }
+          - { label: after-type2, dist: after-fast, args: --workers 3 --retype 200 }
+          - { label: after-type3, dist: after-fast, args: --workers 3 --retype 200 }
+          - { label: before-visit, dist: before, args: --workers 2 --short }
+          - { label: after-visit, dist: after, args: --workers 2 --short }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -44,10 +45,19 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: web
       - run: sudo sysctl -w kernel.yama.ptrace_scope=0; which gdb || { sudo apt-get update -qq; sudo apt-get install -y -qq gdb; } >/dev/null
+      - run: cat /proc/sys/kernel/core_pattern
       - run: docker pull -q "mcr.microsoft.com/playwright:v$(node -p "require('./web/node_modules/playwright/package.json').version")-noble"
-      - run: tools/freeze/hunt.sh ${{ matrix.label }} "${{ matrix.docker }}" --dist "$PWD/web/dist-${{ matrix.dist }}" --port 4400 --workers 1 --seconds 330 --short ${{ matrix.args }}
+      - run: tools/freeze/hunt.sh ${{ matrix.label }} "${{ matrix.docker }}" --dist "$PWD/web/dist-${{ matrix.dist }}" --port 4400 --seconds 330 ${{ matrix.args }}
       - if: always()
         run: for f in out/freeze/trace-*; do [ -f "$f" ] && { echo "::group::$f"; cat "$f"; echo '::endgroup::'; }; done; true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "freeze-${{ matrix.label }}", path: out/freeze, if-no-files-found: ignore, retention-days: 3 }
+  # The trigger alone, in the Safari that macOS brings. The desktop app's window uses the same WebKit there.
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo safaridriver --enable; sw_vers; DRIVER=safaridriver node tools/freeze/wd.mjs 12 tools/freeze/many.html
