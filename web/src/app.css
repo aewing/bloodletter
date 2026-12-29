@@ -57,4 +57,5 @@ a { color: var(--blood); text-underline-offset: 2px; }
 .monaco-editor .iPadShowKeyboard { width: 44px !important; min-width: 0 !important; height: 32px !important; margin: 0 !important; background-size: 28px !important; opacity: 0.8; }
 .monaco-editor.focused .iPadShowKeyboard { display: none; }
 
-@media (prefers-reduced-motion: no-preference) { button, a { transition: border-color 120ms, filter 120ms, color 120ms; } }
+/* Not `filter`: the WebKit in Playwright 1.63 and WebKitGTK 2.53 crashes when one fades to `none`. */
+@media (prefers-reduced-motion: no-preference) { button, a { transition: border-color 120ms, color 120ms; } }
